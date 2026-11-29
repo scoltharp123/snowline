@@ -2199,7 +2199,7 @@ function glanceHTML(C, slNow){
   const stTxt = !st? "None soon" : (st.a - C.nowIdx <= 3? `${fmtSnow(st.tot,0)} <small>now–${endW()}</small>` : (()=>{ const d1 = C.time[st.a].slice(0,10), d2 = C.time[st.b].slice(0,10), w = d => new Date(d+"T12:00").toLocaleDateString([], {weekday:"short"});
       return `${fmtSnow(st.tot,0)} ${d1===d2? wk(d1) : (d1===todayStr()? "now" : w(d1))+"–"+w(d2)}`; })());
   return `<div class="glance">
-    <div><span>${st && st.a - C.nowIdx <= 3? "This storm" : "Next storm"}</span><b class="num">${stTxt}</b></div>
+    ${S.mode!=="bc" && bigStorm(C)? "" : `<div><span>${st && st.a - C.nowIdx <= 3? "This storm" : "Next storm"}</span><b class="num">${stTxt}</b></div>`}
     <button class="gl-sl" id="glSL" type="button" aria-label="Open the snow level chart"><span>Snow level ›</span><b class="num">${fmtEl(slNow)}${(t => t? ` <i class="sl-ar ${t.dir<0? "dn" : "up"}">${t.dir<0? "↓" : "↑"}</i>` : "")(slTrend(C, 24))}</b></button><div id="glPack" hidden><span>Snowpack</span><b class="num"></b></div></div>`;
 }
 /* ---------- Confidence, in plain words: how sure we are about the next 5 days, and the realistic range ---------- */
@@ -4637,20 +4637,27 @@ function qStripHTML(C, SIM){
   return `<button class="qs" id="qStrip" type="button" aria-label="Ski quality, next three days. Opens the hour-by-hour chart">${days.map((d,di) => `<div class="qs-d"><div class="qs-b">${segs[di].map((v,h) => `<span class="qs-s${best && best.di===di && best.h===h? " best" : ""}" style="background:${isNum(v)? scoreColor(v) : "#1f2733"}"></span>`).join("")}</div><span>${d===todayStr()? "Today" : d===dateAdd(todayStr(),1)? "Tmrw" : dow(d)}</span></div>`).join("")}</button>`;
 }
 // When a real storm is coming: a small running-total chart with the spread, the number, and whether it's growing
+function bigStorm(C){ const st = findStorms(C)[0]; return st && st.a - C.nowIdx <= 24*5 && fxIn(st.tot) >= (imp()? 6 : 15)? st : null; }
 function renderStormMini(){
   const el = $("#stormMini"); if(!el || !S.ctx || S.mode==="bc") return;
   try{
-    const C = S.ctx.C, start = C.nowIdx, end = Math.min(C.time.length, start + 120), X = fxData(C, "tot", start, end), T = X.times;
-    const tot = X.blend.filter(isNum).at(-1) || 0, six = imp()? 6 : 15; if(tot < six){ el.innerHTML = ""; return; }
-    const lo = [], hi = []; T.forEach((t,k) => { const m = X.memAt(k); lo.push(m.length >= 5? m[Math.floor(m.length*.1)] : X.blend[k]); hi.push(m.length >= 5? m[Math.floor(m.length*.9)] : X.blend[k]); });
-    const k90 = X.blend.findIndex(v => v >= tot*0.9), t90 = T[k90 < 0? T.length-1 : k90], h90 = +t90.slice(11,13);
-    const by = `${dow(t90.slice(0,10))} ${h90 < 6? "early morning" : h90 < 12? "morning" : h90 < 17? "afternoon" : "night"}`;
-    const W = 330, H = 70, Y = v => 6 + (1 - v/Math.max(tot, hi.at(-1)||tot))*(H-12), Xp = k => (k/(T.length-1))*W;
-    const line = X.blend.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v||0).toFixed(1)}`).join("");
-    const band = hi.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v||0).toFixed(1)}`).join("") + lo.map((v,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(lo[k]||0).toFixed(1)}`).join("") + "Z";
-    const rng = (a,b) => a !== b? `most runs ${a}–${b}` : "the runs agree", f = v => fxSnowFmt(v).replace(/"$/,"″");
-    el.innerHTML = `<button class="card sm-st" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-h"><b class="num">${f(tot)}</b><span>by ${by}<small>${rng(f(lo.at(-1)), f(hi.at(-1)))}</small></span><span class="sm-tr" id="smTrend"></span></div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true"><path d="${band}" fill="rgba(96,165,250,.16)"/><path d="${line}" fill="none" stroke="#93c5fd" stroke-width="3" stroke-linejoin="round"/></svg></button>`;
+    const C = S.ctx.C, st = bigStorm(C); if(!st){ el.innerHTML = ""; return; }
+    // the same storm as "Next storm" in Snow Summary, so the numbers always agree
+    const start = C.nowIdx, a = Math.max(0, st.a - start), b = st.b - start, end = Math.min(C.time.length, st.b + 7), X = fxData(C, "tot", start, end), T = X.times;
+    const at = (arr, k) => isNum(arr[k])? arr[k] : 0, tot = fxIn(st.tot);
+    const runs = X.members.map(r => at(r, b) - at(r, a)).filter(v => v >= 0).sort((x,y)=>x-y);
+    const lo = runs.length >= 5? runs[Math.floor(runs.length*.1)] : tot, hi = runs.length >= 5? runs[Math.floor(runs.length*.9)] : tot;
+    const base0 = at(X.blend, a), k90 = X.blend.findIndex((v,k) => k >= a && v - base0 >= (at(X.blend, b) - base0)*0.9), t90 = T[k90 < 0? b : k90], h90 = +t90.slice(11,13);
+    const by = `${t90.slice(0,10)===todayStr()? "tonight" : dow(t90.slice(0,10))}${t90.slice(0,10)===todayStr()? "" : h90 < 6? " early morning" : h90 < 12? " morning" : h90 < 17? " afternoon" : " night"}`;
+    const startsTxt = a > 3? `${T[a].slice(0,10)===todayStr()? "Today" : dow(T[a].slice(0,10))} ${hl(+T[a].slice(11,13))} → ` : "by ";
+    // chart: the storm's own running total (zero before it starts), with the spread between runs as a band
+    const sTot = k => Math.max(0, at(X.blend, k) - base0), band = T.map((_,k) => { const r = X.members.map(m => at(m, k) - at(m, a)).filter(isNum).sort((x,y)=>x-y); return k < a || r.length < 5? [sTot(k), sTot(k)] : [Math.max(0, r[Math.floor(r.length*.1)]), r[Math.floor(r.length*.9)]]; });
+    const W = 330, H = 64, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
+    const line = T.map((_,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(sTot(k)).toFixed(1)}`).join("");
+    const area = band.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v[1]).toFixed(1)}`).join("") + band.map((_,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(band[k][0]).toFixed(1)}`).join("") + "Z";
+    const f = v => fxSnowFmt(v).replace(/"$/,"″"), rng = lo !== hi && f(lo) !== f(hi)? `most runs ${f(lo)}–${f(hi)}` : "the runs agree";
+    el.innerHTML = `<button class="card sm-st" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" fill="rgba(96,165,250,.16)"/><path d="${line}" fill="none" stroke="#93c5fd" stroke-width="3" stroke-linejoin="round"/></svg></button>`;
     $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
   }catch(e){ el.innerHTML = ""; }
 }
@@ -4664,7 +4671,7 @@ async function renderTrendTag(){
   const c1 = pick(1); if(!c1) return; const dd = c1[0] - c1[1], big = Math.abs(dd) >= Math.max(1, c1[1]*0.15);
   const txt = !big? "→ steady" : `${dd > 0? "↑ +" : "↓ −"}${fxSnowFmt(Math.abs(dd)).replace(/"$/,"″")}`, cls = !big? "st" : dd > 0? "up" : "dn";
   const t = $("#trendTag"); if(t){ t.className = "tt " + cls; t.textContent = txt; t.title = big? `${dd > 0? "More" : "Less"} snow than yesterday's forecast for the same days. Tap for the trend.` : "About the same as yesterday's forecast."; t.onclick = () => openFX("trend"); }
-  const sm = $("#smTrend"); if(sm && big){ sm.className = "sm-tr " + cls; sm.textContent = dd > 0? "Trending up ↑" : "Trending down ↓"; }
+  const sm = $("#smTrend"); if(sm && big){ sm.className = "sm-tr " + cls; sm.textContent = dd > 0? "↑ Growing" : "↓ Shrinking"; sm.title = "Compared with yesterday's forecast for the same hours"; }
 }
 function renderChange(C, complete){
   const el = $("#chgStrip"); if(!el || !S.loc) return; el.innerHTML = "";
