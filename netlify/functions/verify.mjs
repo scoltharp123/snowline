@@ -85,7 +85,7 @@ export default async (req) => {
     const [st] = await nearestStations(lat, lon, 1, 40);
     if (!st) return json({ status: "no-station" }, { cache: 86400 });
     const today = new Date().toISOString().slice(0, 10);
-    const cacheKey = `verify-v10-${st.id}-${today}`;
+    const cacheKey = `verify-v11-${st.id}-${today}`;
     const s = store("snowline-cache");
     try { const c = await s.get(cacheKey, { type: "json" }); if (c) return json(c, { cache: 21600 }); } catch (e) {}
 
@@ -188,7 +188,7 @@ export default async (req) => {
             return { start: x.days[0], end: x.days.at(-1), measured: r1(got), snowline: ok ? r1(s) : null, ongoing: !!x.ongoing }; })
           .filter(x => x.measured >= 2).reverse();
         const gp = stormsP.filter(x => x.snowline != null && !x.ongoing);
-        if (pk.length) (resort ||= { name: "Mt. Bachelor" }).plot = { days: pk.length, since: pk[0], storms: stormsP.slice(0, 6),
+        if (pk.length) (resort ||= { name: "Mt. Bachelor" }).plot = { days: pk.length, since: pk[0], storms: stormsP.slice(0, 6), daily: Object.fromEntries(pk.slice(-7).map(d => [d, pd[d]])),
           record: gp.length ? { storms: gp.length, within: gp.filter(x => Math.abs(x.snowline - x.measured) <= Math.max(2, 0.25 * x.measured)).length, avgErr: r1(gp.reduce((a, x) => a + Math.abs(x.snowline - x.measured), 0) / gp.length) } : null };
       } catch (e) {}
     }
