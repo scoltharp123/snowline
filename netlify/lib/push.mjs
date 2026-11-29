@@ -1,4 +1,5 @@
 import webpush from "web-push";
+import { plotHours, newSnow, pacific } from "./plot.mjs";
 import { store, getJSON, nearestStations, awdbData, daysAgo, ymd, newSnowFrom } from "./shared.mjs";
 
 export function vapid() {
@@ -388,4 +389,24 @@ export async function buildEve(sub) {
   const line = x => `${x.name}: ~${amt(x.snow)} by morning${x.stops != null && x.stops >= 6 && x.stops < 12 ? `, easing around ${hr(x.stops)}` : ""}`;
   return { title: `Tomorrow's the call ❄️ ${top.name}`, body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (cold ? "\nCold and light. Set the alarm." : "\nSet the alarm."),
     tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(sub.spots.find(s => shortName(s.name) === top.name)?.name || ""), dayKey };
+}
+
+// Powder morning: what Bachelor's snow plot actually measured overnight (5pm → now), sent around 5:30am.
+// One reading of the sensor serves every subscriber; only people following a Bachelor spot get it.
+export function plotOvernight(feed, now = Date.now()) {
+  const h = plotHours(feed), ks = Object.keys(h).sort(); if (ks.length < 6) return null;
+  const last = ks.at(-1), lastT = pacific(last + ":00"); if (!lastT || now - lastT > 3 * 3600e3) return null;   // stale sensor: say nothing
+  const day = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const y = new Date(now - 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const night = ks.filter(k => k >= `${y}T17` && k <= `${day}T07`); if (night.length < 6) return null;
+  return { inches: newSnow(night.map(k => h[k])), last3: newSnow(ks.slice(-4).map(k => h[k])), depth: h[last], day };
+}
+export function buildPowder(sub, ov) {
+  if (!ov || sub.prefs?.pmorn === false || sub.pmornSent === ov.day) return null;
+  const bach = (sub.spots || []).find(s => /^Mt\. Bachelor/.test(s.name)); if (!bach) return null;
+  const min = Math.max(2, Math.min(sub.prefs?.overnight ?? 4, 6)), metric = sub.prefs?.units === "metric";
+  if (ov.inches < min) return null;
+  const amt = v => metric ? Math.round(v * 2.54) + " cm" : Math.round(v) + '"';
+  return { title: `❄️ ${amt(ov.inches)} overnight at Bachelor`, tag: "powder-" + ov.day, url: "/?s=" + encodeURIComponent(bach.name),
+    body: `Measured at the snow plot by West Village${ov.last3 >= 0.5 ? ". Still snowing." : "."} ${amt(ov.depth)} on the ground.`, day: ov.day };
 }

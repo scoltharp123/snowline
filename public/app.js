@@ -516,12 +516,12 @@ function render(){
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">No signal · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
+    <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null}); })()}
     <div class="qleg" style="margin:8px 14px 0"><button class="qinfo" data-tip="quality" aria-label="What ski quality means">Ski quality <span>ⓘ</span></button><span><i style="background:#a78bfa"></i>Epic</span><span><i style="background:#38bdf8"></i>Great</span><span><i style="background:#86efac"></i>Good</span><span><i style="background:#fde68a"></i>Fair</span><span><i style="background:#fca5a5"></i>Poor</span></div>
     ${glance}
     ${D.ensPending? "" : agreeHTML(C, N, winTot, conf)}
     <button class="link fx-open" id="fxOpen" type="button">Explore every model ›</button>
-    <div id="trustLine"></div>
   </section>
   <div id="chgStrip"></div><div id="stormMini"></div>
   ${verdict? "" : `<div id="ncStrip"></div>`}
@@ -568,7 +568,7 @@ function render(){
   document.querySelectorAll("details.sec").forEach(d=>d.addEventListener("toggle", ()=>{ const id=d.dataset.sec; if(d.open){ S.open.add(id); renderSection(id); inner(d); } else S.open.delete(id); store.set("open",[...S.open]); }));
 
   renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
-  { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
+  { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
@@ -2017,12 +2017,15 @@ function renderInstall(){ $("#installBox").innerHTML = installGuideHTML(); }
 async function doInstall(){ if(!BIP) return renderInstall(); BIP.prompt(); const r = await BIP.userChoice.catch(()=>null); BIP = null; if(r?.outcome==="accepted") store.set("installed",1); renderInstall(); }
 function copyAppLink(){ navigator.clipboard?.writeText(location.origin).then(()=>toast("Link copied. Paste it into Safari or Chrome."), ()=>toast(location.origin)); }
 
-const WELCOME_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Hoodoo, OR", "Willamette Pass, OR", "Tumalo Mountain, OR"];
+const WELCOME_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Elk Lake Resort (Nordic), OR", "Hoodoo, OR", "Willamette Pass, OR", "Tumalo Mountain, OR"];
+const WL_PICKS = { alpine: ["Mt. Bachelor, OR"], skate: ["Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR"], classic: ["Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR"] };
+// steps: 0 what you ski · 1 your spots · 2 alerts (where the phone can do them) · 3 Home Screen (if not installed)
+const wlSteps = () => [0, 1, ...(("PushManager" in window) && ("Notification" in window) && Notification.permission !== "denied" && !store.get("pushOn") && (APP.standalone || !APP.ios)? [2] : []), ...(APP.standalone? [] : [3])];
 const W = { step:0, picks:new Set(), mode:null };
-function openWelcome(){ W.step = 0; W.picks = new Set(S.favs.map(f=>f.name)); W.mode = S.mode==="bc"? "alpine" : S.mode; renderWelcome(); openSheet("welcomeSheet"); }
+function openWelcome(){ W.step = 0; W.picks = new Set(S.favs.map(f=>f.name)); W.touched = W.picks.size > 0; W.mode = S.mode==="bc"? "alpine" : S.mode; renderWelcome(); openSheet("welcomeSheet"); }
 function renderWelcome(){
-  const box = $("#welcomeBox"), last = APP.standalone ? 1 : 2;
-  const dots = `<div class="wl-dots">${[0,1,2].slice(0,last+1).map(i=>`<i class="${i===W.step?"on":""}"></i>`).join("")}</div>`;
+  const box = $("#welcomeBox"), steps = wlSteps(), pos = Math.max(0, steps.indexOf(W.step)), last = steps.length - 1;
+  const dots = `<div class="wl-dots">${steps.map(i=>`<i class="${i===W.step?"on":""}"></i>`).join("")}</div>`;
   if(W.step===0) box.innerHTML = `<div class="wl-hero"><img src="/icon-192.png" alt="" width="64" height="64"><h2>Welcome to Snowline</h2>
       <p>Free snow forecasts from nine weather models, by elevation, with ski conditions for each hour. No account, no ads.</p></div>
       <div class="wl-q">What do you ski most?</div>
@@ -2034,14 +2037,31 @@ function renderWelcome(){
         return `<button data-wp="${encodeURIComponent(n)}" class="${on?"on":""}"><span class="wl-star">${on?"★":"☆"}</span><span><b>${esc(n.replace(/, OR$/,""))}</b><small>${p.bc? "Backcountry tour" : /Nordic|Trails|Birkie/i.test(n)? "Nordic" : "Resort"} · ${fmtEl(p.base/FT).replace(/ ?(ft|m)$/,"")}–${fmtEl(p.top/FT)}</small></span></button>`; }).join("")}</div>
       <p class="muted" style="font-size:12px;margin:8px 0 0">Somewhere else? Tap the spot name at the top and search any town, peak or resort, then tap ★.</p>
       ${dots}<div class="row" style="gap:8px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlNext" style="flex:1">${W.picks.size? `Next · ${W.picks.size} starred` : "Skip for now"}</button></div>`;
-  if(W.step===2) box.innerHTML = `<div class="wl-hero sm"><h2>Put it on your Home Screen</h2></div>${installGuideHTML()}
+  if(W.step===2) box.innerHTML = `<div class="wl-hero sm"><h2>Want a heads-up?</h2><p>Snowline only pings you when it matters. No daily noise.</p></div>
+      <div class="wl-al">${[["❄️", "Powder mornings", "Measured overnight snow at Bachelor, around 5:30am"], ["🌙", "Night-before call", `When ${fmtSnow(4,0)}+ will fall by morning at your spots`], ["📈", "Storm watch", "When a big storm shows up in the forecast"]].map(([e,t,d])=>`<div><span>${e}</span><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
+      ${dots}<div class="row" style="gap:8px;margin-top:6px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlAlerts" style="flex:1">Turn on alerts</button></div>
+      <button class="link" id="wlSkip" style="display:block;margin:10px auto 0">Not now</button>`;
+  if(W.step===3) box.innerHTML = `<div class="wl-hero sm"><h2>Put it on your Home Screen</h2></div>${installGuideHTML()}
       ${dots}<div class="row" style="gap:8px;margin-top:6px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlNext" style="flex:1">I'm all set</button></div>
       <button class="link" id="wlLater" style="display:block;margin:10px auto 0">Maybe later</button>`;
-  box.querySelectorAll("[data-wm]").forEach(b=>b.onclick=()=>{ W.mode=b.dataset.wm; renderWelcome(); });
-  box.querySelectorAll("[data-wp]").forEach(b=>b.onclick=()=>{ const n=decodeURIComponent(b.dataset.wp); W.picks.has(n)? W.picks.delete(n) : W.picks.add(n); renderWelcome(); });
-  const back = $("#wlBack"); if(back) back.onclick = ()=>{ W.step--; renderWelcome(); };
+  // picking Skate or Classic pre-stars the Nordic spots (and Alpine the resort), until someone stars things themselves
+  box.querySelectorAll("[data-wm]").forEach(b=>b.onclick=()=>{ W.mode=b.dataset.wm; if(!W.touched) W.picks = new Set(WL_PICKS[W.mode] || []); renderWelcome(); });
+  box.querySelectorAll("[data-wp]").forEach(b=>b.onclick=()=>{ W.touched = true; const n=decodeURIComponent(b.dataset.wp); W.picks.has(n)? W.picks.delete(n) : W.picks.add(n); renderWelcome(); });
+  const go = d => { W.step = steps[Math.min(last, Math.max(0, pos + d))]; renderWelcome(); };
+  const back = $("#wlBack"); if(back) back.onclick = ()=>go(-1);
+  const skip = $("#wlSkip"); if(skip) skip.onclick = ()=>{ if(pos < last) go(1); else finishWelcome(); };
+  const al = $("#wlAlerts"); if(al) al.onclick = async ()=>{ al.disabled = true; al.textContent = "Turning on…"; await enableAlerts(true); if(pos < last) go(1); else finishWelcome(); };
   const later = $("#wlLater"); if(later) later.onclick = ()=>{ store.set("a2hsSnooze", Date.now()+7*864e5); finishWelcome(); };
-  $("#wlNext").onclick = ()=>{ if(W.step < last){ W.step++; renderWelcome(); } else finishWelcome(); };
+  const nx = $("#wlNext"); if(nx) nx.onclick = ()=>{ if(W.step===0 && !W.touched && !W.picks.size) W.picks = new Set(WL_PICKS[W.mode] || []); if(pos < last) go(1); else finishWelcome(); };
+}
+async function enableAlerts(fromWelcome){
+  try{
+    if(fromWelcome){ const add = [...W.picks].filter(n=>!S.favs.some(f=>f.name===n)).map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean); if(add.length){ S.favs = S.favs.concat(add.map(p=>({...p}))); store.set("favs", S.favs); } }
+    const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("No problem. You can turn alerts on later from the bell."); return false; }
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
+    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})});
+    store.set("pushOn", true); toast("Alerts on 🔔"); return true;
+  }catch(e){ toast("Couldn't turn on alerts. Try again from the bell."); return false; }
 }
 function finishWelcome(){
   store.set("welcomed", 1); closeSheet("welcomeSheet");
@@ -2978,117 +2998,11 @@ function fxData(C, tab, start, end){
     : (m => [["Max", fmt(m.at(-1)), ""], ["Snowline", fmt(blend[k]), "fx-bl"], ["Min", fmt(m[0]), ""]])(memAt(k));
   return {times, blend, members, extra, fmt, cols, marks, zero, bl, now, memAt};
 }
-function openFX(tab0 = "tot"){
-  let sh = $("#fxSheet"); if(!sh){ sh = document.createElement("div"); sh.id = "fxSheet"; sh.className = "sheet"; document.body.appendChild(sh); }
-  let tab = tab0, days = S.fxDays || 3, idx = null, seq = 0;
-  sh.innerHTML = `<div class="sheet-b fx-b"><div class="grab"></div>
-    <div class="fx-top"><h2>${esc(dispName(S.loc.name))}</h2><span class="muted">${fmtEl(S.ctx.e)}</span></div>
-    <div class="fx-tabs" id="fxTabs">${FX_TABS.map(([k,l])=>`<button data-k="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")}</div>
-    <div class="fx-row"><div class="seg sm" id="fxDays">${[3,5,10].map(d=>`<button data-d="${d}" class="${d===days?"on":""}">${d} days</button>`).join("")}</div><span class="fx-when" id="fxWhen"></span></div>
-    <p class="sl-say" id="fxSay"></p>
-    <div class="chartbox fx-main"><canvas id="cFX"></canvas></div>
-    <div class="chartbox fx-sub"><canvas id="cFXp"></canvas></div>
-    <div class="legend sl-leg" id="fxLeg"></div>
-    <div class="fx-read" id="fxRead"></div>
-    <p class="muted" id="fxNote" style="font-size:12px;margin:6px 0 12px"></p>
-    <button class="btn wide" id="fxClose">Done</button></div>`;
-  sh.classList.add("on"); document.body.style.overflow = "hidden";
-  const kc = {snow:"#60a5fa", mix:"#a78bfa", rain:"#4ade80", none:"transparent"};
-  const clock = t => `${dow(t.slice(0,10))} ${md(t.slice(0,10))} ${hl(+t.slice(11,13)).replace("a","am").replace("p","pm")}`;
-  const kill = () => ["fx","fxp"].forEach(k => { try{ S.charts[k]?.destroy?.(); }catch(e){} delete S.charts[k]; });
-  const draw = async () => {
-    const my = ++seq; kill();
-    const C = S.ctx.C, past = tab==="tot"? Math.min(C.nowIdx, 24*5) : 0, start = C.nowIdx - past, end = Math.min(C.time.length, C.nowIdx + 24*Math.min(days, tab==="trend"? 5 : days));
-    const T = C.time.slice(start, end), now = C.nowIdx - start;
-    let X, lines;
-    if(tab === "trend"){
-      $("#fxSay").textContent = "Loading earlier forecasts…"; $("#fxRead").innerHTML = "";
-      let J; try{ J = await loadTrend(S.loc); }catch(e){ if(my===seq) $("#fxSay").textContent = "Earlier forecasts aren't available right now. Try again in a bit."; return; }
-      if(my !== seq) return;
-      const R = trendLines(C, J, start, end), shade = ["#93c5fd","#c4b5fd","#a78bfa","#7c3aed"], lab = ["Now","1 day ago","2 days ago","3 days ago"];
-      lines = R.map((r,i) => ({type:"line", data:r.data, borderColor:shade[i], borderWidth:i? 1.8 : 3.5, borderDash:i? [5,3] : [], pointRadius:0, tension:.3, spanGaps:false}));
-      const lastOf = d => d.filter(isNum).at(-1);
-      // compare runs over the same hours (older runs don't reach as far ahead)
-      const cmp = i => { const d = R[i].data, L = d.findLastIndex(isNum); return L > 24? [R[0].data[L], d[L], L] : null; };
-      const c2 = cmp(2) || cmp(1), i2 = cmp(2)? 2 : 1;
-      const say = !c2? "Not enough earlier forecasts to compare yet." : (([nw, old, L]) => { const dd = nw - old, through = `through ${dow(T[L].slice(0,10))}`;
-        return Math.abs(dd) < Math.max(0.5, old*0.12)? `Holding steady: about ${fxSnowFmt(nw)} ${through}, same as ${lab[i2].toLowerCase()}.`
-          : dd > 0? `Trending up: ${fxSnowFmt(old)} ${lab[i2].toLowerCase()} → ${fxSnowFmt(nw)} now (${through}).` : `Trending down: ${fxSnowFmt(old)} ${lab[i2].toLowerCase()} → ${fxSnowFmt(nw)} now (${through}).`; })(c2);
-      $("#fxSay").textContent = say;
-      X = {times:T, blend:R[0].data, extra:[], marks:[], zero:true, bl:C.cons.slice(start,end), now,
-        cols: k => R.slice(0,3).map((r,i) => [lab[i], fxSnowFmt(r.data[k]), i? "" : "fx-bl"])};
-      $("#fxLeg").innerHTML = lab.map((l,i)=>`<span><i class="ln${i? "" : " thick"}" style="border-color:${shade[i]}"></i> ${l}</span>`).join("");
-      $("#fxNote").textContent = "Each line is the forecast total as it stood that day (main weather models, same height). Lines moving up day to day means the storm is building; moving down means it's fading.";
-    } else {
-      X = fxData(C, tab, start, end);
-      lines = [...X.members.map(r => ({type:"line", data:r, borderColor:"rgba(125,170,252,.26)", borderWidth:1, pointRadius:0, tension:.3, spanGaps:true})),
-        ...(tab==="m"? X.extra : []),
-        ...(tab==="q"? [{type:"bar", data:X.blend, backgroundColor:X.colors, barPercentage:1, categoryPercentage:.92}]
-          : tab==="s3"? [{type:"bar", data:X.blend, backgroundColor:"#3b82f6", barPercentage:1, categoryPercentage:1}] : [{type:"line", data:X.blend, borderColor: tab==="m"? "#fff" : "#93c5fd", borderWidth:3.5, pointRadius:0, tension:.3, spanGaps:tab!=="slr"}]),
-        ...(tab==="m"? [] : X.extra)];
-      const last = X.blend.filter(isNum).at(-1), m = X.memAt(T.length-1), fallen = X.blend[Math.max(0,now)] || 0;
-      $("#fxSay").textContent = tab==="tot"? (past && fallen >= 0.5? `About ${fxSnowFmt(fallen)} in the last ${Math.round(past/24)} days (estimated). ` : "") + (last - fallen >= 0.5? `About ${fxSnowFmt(last - fallen)} more in ${days} days.` + ((lo, hi) => lo !== hi? ` Most runs: ${lo} to ${hi}.` : "")(fxSnowFmt(m[Math.floor(m.length*.1)] - fallen), fxSnowFmt(m[Math.floor(m.length*.9)] - fallen)) : `Little or no new snow in the next ${days} days.`)
-        : tab==="q"? (() => { let best = null; for(let k=0; k+2<T.length; k++){ const v = [0,1,2].map(j => X.blend[k+j]); if(v.every(isNum)){ const a = (v[0]+v[1]+v[2])/3; if(!best || a > best.a) best = {k, a}; } }
-            if(!best) return "No daylight hours in this range.";
-            X.bestK = best.k + 1; const sim = S.ctx.SIM[start+best.k+1], t = T[best.k]; return `Best: ${dow(t.slice(0,10))} ${hl(+t.slice(11,13))}–${hl(+t.slice(11,13)+3)}, ${best.a.toFixed(1)} (${(sim?.label||"").toLowerCase()}).`; })()
-        : tab==="m"? (X.fin.length >= 2 && X.fin[0][1] - X.fin.at(-1)[1] < 0.5? `The models agree: about ${X.fmt(X.fin[0][1])}.` : X.fin.length >= 2? `${X.fin[0][0]} is wettest (${X.fmt(X.fin[0][1])}), ${X.fin.at(-1)[0]} driest (${X.fmt(X.fin.at(-1)[1])}). Snowline blends them, weighting the ones that have been right here.` : "Not enough models reach this far out to compare.")
-        : tab==="sl"? (slTrend(C, 24*days)?.txt? slTrend(C, 24*days).txt + "." : "No big swings in the snow level.")
-        : tab==="s3"? (() => { const mx = X.blend.reduce((b,v,k)=> isNum(v) && v > (X.blend[b]??-1)? k : b, 0); return X.blend[mx] >= 0.3? `Heaviest ${dow(T[mx].slice(0,10))} ${hl(+T[mx].slice(11,13))}: about ${fxSnowFmt(X.blend[mx])} in 3 hours.` : "No heavy bursts of snow."; })()
-        : tab==="slr"? (() => { const byDay = {}; T.forEach((t,k) => { const c = X.bl[k]; if(isNum(X.blend[k]) && c){ const d = t.slice(0,10); (byDay[d] ||= [0,0]); byDay[d][0] += c.slr*c.snow; byDay[d][1] += c.snow; } });
-            const ds = Object.entries(byDay).filter(([,v]) => v[1] >= 0.5).map(([d,v]) => [d, v[0]/v[1]]); if(!ds.length) return "Not enough snow to judge the snow quality.";
-            const word = r => r < 9? "heavy, wet" : r < 12? "medium-weight" : r < 16? "light" : "very light, dry";
-            return ds.length === 1 || Math.abs(ds[0][1] - ds.at(-1)[1]) < 2.5? `Mostly ${word(ds[0][1])} snow (about ${Math.round(ds[0][1])}:1).` : `${word(ds[0][1])[0].toUpperCase()+word(ds[0][1]).slice(1)} snow ${dow(ds[0][0])} (${Math.round(ds[0][1])}:1), ${ds.at(-1)[1] > ds[0][1]? "drying out to" : "getting heavier,"} ${word(ds.at(-1)[1])} by ${dow(ds.at(-1)[0])} (${Math.round(ds.at(-1)[1])}:1).`; })()
-        : tab==="w"? (() => { const g = X.extra[0].data, mx = g.reduce((b,v,k)=> isNum(v) && v > (g[b]??-1)? k : b, 0), r = X.extra[1]?.data;
-            const rmx = r? Math.max(...r.filter(isNum)) : null; return `Strongest gusts ${dow(T[mx].slice(0,10))} ${hl(+T[mx].slice(11,13))}: about ${X.fmt(g[mx])}.` + (isNum(rmx) && rmx >= (imp()? 45 : 72)? ` Ridge winds reach ${X.fmt(rmx)}: upper lifts likely on hold then.` : ""); })()
-        : (() => { const fz = imp()? 32 : 0, above = X.blend.filter(v => isNum(v) && v > fz).length; return above? `Above freezing for about ${above} of the next ${T.length} hours here.` : "Below freezing the whole time here."; })();
-      $("#fxLeg").innerHTML = tab==="q"? `<span><i class="dot" style="background:#a78bfa"></i>Epic</span><span><i class="dot" style="background:#38bdf8"></i>Great</span><span><i class="dot" style="background:#86efac"></i>Good</span><span><i class="dot" style="background:#fde68a"></i>Fair</span><span><i class="dot" style="background:#fca5a5"></i>Poor</span>`
-        : tab==="m"? X.models.map(r => `<span><i class="ln" style="border-color:${r.m.c};border-top-width:2px"></i> ${esc(r.m.name.replace(/ \(.*\)/,""))}</span>`).join("") + `<span><i class="ln thick" style="border-color:#fff"></i> Snowline</span>`
-        : tab==="w"? `<span><i class="ln thick"></i> Wind</span><span><i class="ln" style="border-top-style:dashed;border-color:#93c5fd"></i> Gusts</span>${isAlp()? `<span><i class="ln" style="border-color:#f59e0b"></i> Ridge</span>` : ""}<span><i class="ln"></i> each model</span>`
-        : `<span><i class="ln"></i> each forecast run</span><span><i class="ln thick"></i> Snowline blend</span>${X.extra.some(x=>x.label==="measured")? `<span><i class="dot" style="background:#fbbf24"></i>Measured (snow plot)</span>` : ""}<span><i class="dot" style="background:#60a5fa"></i>Snow</span><span><i class="dot" style="background:#a78bfa"></i>Mix</span><span><i class="dot" style="background:#4ade80"></i>Rain</span>`;
-      $("#fxNote").textContent = tab==="q"? "Snowline's ski score for each daylight hour (0–10), from the forecast snow, temperature, wind and sun. Tap a bar to see the surface."
-        : tab==="m"? "Each colored line is one weather model's running snow total. The white line is Snowline's blend. When the models spread apart, trust the range more than any single number."
-        : tab==="slr"? "Snow ratio is inches of snow per inch of water. Around 8:1 is heavy Cascade concrete; 15:1 and up is light, dry powder. Shown only for hours with snow."
-        : tab==="tot" && past? `Left of Now is what's already fallen (estimated from the models${/^Mt\. Bachelor/.test(S.loc?.name||"")? "; gold dots are measured at Bachelor's snow plot when available" : ""}). Thin lines are individual forecast runs; the bold line is Snowline's blend. Drag across the chart to read any hour.`
-        : "Thin lines are individual forecast runs; the bold line is Snowline's blend. Tight together means confidence. Drag across the chart to read any hour.";
-    }
-    idx = idx==null || idx >= T.length? (tab==="tot" || tab==="trend" || tab==="m"? T.length-1 : tab==="q" && isNum(X.bestK)? X.bestK : now) : idx;
-    const read = () => { const t = T[idx]; if(!t) return; $("#fxWhen").textContent = clock(t);
-      $("#fxRead").innerHTML = X.cols(idx).map(([l,v,c]) => l? `<div class="${c}"><span>${l}</span><b class="num">${v}</b></div>` : "<div></div>").join(""); };
-    // short ranges: 6a / 6p marks; longer ranges: one label per day (every other day past ~10), day letter over the date
-    const span = T.length/24, every = span > 11? 2 : 1;
-    const labels = T.map((t,k) => { const h = +t.slice(11,13), d = t.slice(0,10);
-      if(span <= 4) return h===6 || h===18? [dow(d).slice(0,1), h===6? "6a" : "6p"] : "";
-      return h===12 && Math.round((Date.parse(d) - Date.parse(T[0].slice(0,10)))/864e5) % every === 0? [dow(d).slice(0,2), String(+d.slice(8,10))] : ""; });
-    const o = chartBase(); o.plugins.legend = {display:false}; o.plugins.tooltip = {enabled:false};
-    o.scales.x.ticks = {color:"#c9d4e3", autoSkip:false, maxRotation:0, font:{size:10, weight:"600"}};
-    o.scales.x.grid = {display:true, drawTicks:false, color: ctx => T[ctx.index]?.slice(11,13)==="00"? "#22304f" : "transparent"};
-    o.scales.y.beginAtZero = X.zero; if(X.qMax) o.scales.y.max = X.qMax; o.scales.y.ticks.callback = v => tab==="q"? v : tab==="sl"? (imp()? v/1000+"k" : v) : tab==="slr"? v+":1" : v + (tab==="t"? "°" : tab==="w"? "" : imp()? '"' : "");
-    o.interaction = {mode:"index", intersect:false};
-    const cursor = {id:"fxcur", afterDatasetsDraw(ch){ const g = ch.ctx, a = ch.chartArea;
-      if(now > 0){ const xn = ch.scales.x.getPixelForValue(now); g.save(); g.fillStyle = "rgba(255,255,255,.035)"; g.fillRect(a.left, a.top, xn - a.left, a.bottom - a.top); g.strokeStyle = "rgba(230,237,247,.35)"; g.beginPath(); g.moveTo(xn, a.top); g.lineTo(xn, a.bottom); g.stroke();
-        if(ch.canvas.id==="cFX"){ g.font = "700 10px Inter, system-ui, sans-serif"; g.fillStyle = "#c9d4e3"; g.fillText("Now", xn + 4, a.top + 11); } g.restore(); }
-      if(idx==null) return; const x = ch.scales.x.getPixelForValue(idx); g.save(); g.strokeStyle = "rgba(230,237,247,.6)"; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke(); g.restore(); }};
-    const refl = {id:"fxref", afterDatasetsDraw(ch){ const g = ch.ctx, y = ch.scales.y, x0 = ch.chartArea.left;
-      (X.marks||[]).forEach(([t,v]) => { const py = y.getPixelForValue(v); if(py < ch.chartArea.top || py > ch.chartArea.bottom) return; g.save(); g.strokeStyle = "rgba(230,237,247,.8)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, py); g.lineTo(ch.chartArea.right, py); g.stroke();
-        g.font = "700 10px Inter, system-ui, sans-serif"; const w = g.measureText(t).width + 10; g.fillStyle = "#0b0b0d"; g.fillRect(x0+2, py-8, w, 16); g.strokeRect(x0+2, py-8, w, 16); g.fillStyle = "#e6edf7"; g.fillText(t, x0+7, py+4); g.restore(); }); }};
-    const pick = (ev, ch) => { const k = Math.round(ch.scales.x.getValueForPixel(ev.x)); if(isNum(k) && k >= 0 && k < T.length && k !== idx){ idx = k; read(); ch.draw(); S.charts.fxp?.draw?.(); } };
-    o.onHover = (ev, _, ch) => pick(ev, ch); o.onClick = (ev, _, ch) => pick(ev, ch); o.events = ["mousemove","mousedown","click","touchstart","touchmove"];
-    ["cFX","cFXp"].forEach(id => { const c = document.getElementById(id), n = document.createElement("canvas"); n.id = id; c?.replaceWith(n); });   // fresh canvases: no leftovers from the last tab
-    S.charts.fx = new Chart($("#cFX"), {data:{labels, datasets:lines}, options:o, plugins:[cursor, refl]});
-    const p = chartBase(); p.plugins.legend = {display:false}; p.plugins.tooltip = {enabled:false};
-    p.scales.x.ticks.display = false; p.scales.y = {min:0, max:100, ticks:{color:"#8b9cba", font:{size:9}, stepSize:50, callback:v=>v+"%"}, grid:{color:"#1a2540"}, border:{display:false}};
-    const chance = X.bl.map((c,k) => { if(k < now) return c && c.P >= 0.1? 100 : 0; const pp = C.pop.get(T[k]); return pp && pp[1]? Math.round(100*pp[0]/pp[1]) : c && c.P >= 0.1? 100 : 0; });
-    S.charts.fxp = new Chart($("#cFXp"), {data:{labels, datasets:[
-      {type:"bar", data:chance, backgroundColor:X.bl.map(c => kc[ptype(c)] || "#60a5fa"), barPercentage:1, categoryPercentage:.85},
-      {type:"line", data:X.bl.map(c => c && isNum(c.CC)? c.CC : null), borderWidth:0, pointRadius:0, fill:"origin", backgroundColor:"rgba(120,130,150,.22)", tension:.3}]}, options:p, plugins:[cursor]});
-    read();
-  };
-  requestAnimationFrame(draw);
-  sh.querySelectorAll("#fxTabs button").forEach(b => b.onclick = () => { tab = b.dataset.k; idx = null; sh.querySelectorAll("#fxTabs button").forEach(x=>x.classList.toggle("on", x===b)); b.scrollIntoView({block:"nearest", inline:"center", behavior:"smooth"}); draw(); });
-  sh.querySelectorAll("#fxDays button").forEach(b => b.onclick = () => { days = S.fxDays = +b.dataset.d; idx = null; sh.querySelectorAll("#fxDays button").forEach(x=>x.classList.toggle("on", x===b)); draw(); });
-  const close = () => { seq++; kill(); sh.classList.remove("on"); document.body.style.overflow = ""; };
-  $("#fxClose").onclick = close; sh.onclick = ev => { if(ev.target === sh) close(); };
-}
+// The explorer's drawing code lives in /fx.js and loads on first use (fetched quietly when the phone is idle)
+const APPV = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || "";
+let FXP = null;
+function loadFX(){ return FXP ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/fx.js?v=" + APPV; s.onload = ok; s.onerror = () => { FXP = null; no(); }; document.head.appendChild(s); }); }
+async function openFX(tab){ try{ await loadFX(); fxOpenReal(tab); }catch(e){ toast("Couldn't open the chart. Check your connection and try again."); } }
 const openSL = () => openFX("sl");
 /* ================= Backcountry (Tour mode) =================
    Snowline only shows weather facts and the avalanche center's own forecast. It never rates avalanche danger,
@@ -3424,7 +3338,7 @@ function evalAlerts(F){
 }
 function pushSpots(){ const L = S.favs.length? S.favs : (S.loc? [S.loc] : []); return L.slice(0,6).map(x=>({name:x.name, lat:x.lat, lon:x.lon, base:x.base, top:x.top})); }
 function pushRules(){ const all=[...S.favs, ...PRESETS]; return activeRules().map(r=>{ const sp = (r.spot.startsWith("*")? null : all.find(x=>x.name===r.spot)); return {...r, spotObj: sp? {name:sp.name, lat:sp.lat, lon:sp.lon, base:sp.base, top:sp.top} : null}; }); }
-async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true)}})}); }catch(e){} }
+async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})}); }catch(e){} }
 function renderAlerts(){
   const el = $("#view-alerts"); const spots = finderSpots(); const on = store.get("pushOn", false);
   if(!alertRules().length && !store.get("alertsSeeded")){ store.set("alerts", [{spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); store.set("alertsSeeded", 1); }
@@ -3437,6 +3351,7 @@ function renderAlerts(){
   el.innerHTML = `<div class="vh"><h1>Alerts</h1></div>
     <div class="card al-card">${master}
       ${sw("ncTog", "Snow starting", "A heads-up about an hour before snow starts at a favorite", store.get("ncOn", true))}
+      ${(S.favs.length? S.favs : []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||"")? sw("powTog", "Powder mornings", "Around 5:30am, when Bachelor's snow plot measured a real refresh overnight", store.get("powOn", true)) : ""}
       ${sw("eveTog", "Night-before call", `Around 8pm, only when ${fmtSnow(4,0)}+ will fall by morning at a favorite: set your alarm`, store.get("eveOn", true))}
       ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", true))}
       ${sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", true))}
@@ -3466,12 +3381,13 @@ function renderAlerts(){
     if(on){ try{ const sub = await pushSub(); if(sub){ await post({action:"unsubscribe", endpoint:sub.endpoint}).catch(()=>{}); await sub.unsubscribe(); } }catch(e){} store.set("pushOn", false); toast("Lock-screen alerts off"); renderAlerts(); return; }
     try{ const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("Notifications are blocked in Settings"); return; }
       const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
+      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
     }catch(e){ toast("Couldn't turn on notifications"); } };
   document.querySelectorAll("#briefSeg button").forEach(b=>b.onclick=()=>{ store.set("brief", b.dataset.b); document.querySelectorAll("#briefSeg button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(b.dataset.b==="off"? "Morning brief off" : b.dataset.b==="daily"? "Morning brief every day" : "Morning brief on snow days"); });
   const flip = (id, get, set, msg) => { const b = $("#"+id); if(b) b.onclick = () => { const v = !get(); set(v); b.classList.toggle("on", v); b.setAttribute("aria-checked", v); pushSync(); toast(msg(v)); }; };
   flip("ncTog", ()=>store.get("ncOn", true), v=>store.set("ncOn", v), v=>v? "Snow-starting alerts on" : "Snow-starting alerts off");
   flip("eveTog", ()=>store.get("eveOn", true), v=>store.set("eveOn", v), v=>v? "Night-before call on" : "Night-before call off");
+  flip("powTog", ()=>store.get("powOn", true), v=>store.set("powOn", v), v=>v? "Powder mornings on" : "Powder mornings off");
   flip("watchTog", ()=>store.get("watch", true), v=>store.set("watch", v), v=>v? "Storm watch on" : "Storm watch off");
   flip("powderTog", ()=>store.get("powderOn", true), v=>{ store.set("powderOn", v); if(v && !alertRules().some(r=>r.spot==="*favs")) store.set("alerts", [...alertRules(), {spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); checkAlerts(); }, v=>v? "Powder alert on" : "Powder alert off");
   document.querySelectorAll("#bandAl button").forEach(b=>b.onclick=()=>{ store.set("alertBand", b.dataset.k); document.querySelectorAll("#bandAl button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(`Alerts now check snow at ${b.textContent.toLowerCase()} elevation`); });
@@ -4716,7 +4632,7 @@ function renderTrust(){
   const el = $("#trustLine"); if(!el || !S.loc) return; const r = trustRecord(); if(!r){ el.innerHTML = ""; return; }
   const pct = r.w / r.n, ic = pct >= .7? "🎯" : pct >= .5? "📏" : "🧪";
   const fx = extrasFor(S.loc).verify?.resort?.fix, tuned = S.learnOn && fx && Math.abs(fx-1) >= 0.03? ` · tuned ${fx>1? "+" : "−"}${Math.round(Math.abs(fx-1)*100)}% to match` : "";
-  el.innerHTML = `<button class="trust" type="button">${ic} <b>Snowline: ${r.w} of ${r.n} storms</b> within 2″ of ${esc(r.vs)}${tuned} <i>›</i></button>`;
+  el.innerHTML = `<button class="trust trust-top" type="button">${ic} <span><b>${r.w} of ${r.n} storms</b> within 2″ of ${esc(r.vs)}${tuned}</span> <i>›</i></button>`;
   el.querySelector("button").onclick = () => { const d = document.querySelector('details[data-sec="g-acc"]'); if(d){ d.open = true; setTimeout(()=>$("#trackCard")?.scrollIntoView({behavior:"smooth", block:"start"}), 350); } };
 }
 
