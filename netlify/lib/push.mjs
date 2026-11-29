@@ -103,8 +103,10 @@ const WIN = {
   d10: ["next10", "next 10 days"],
 };
 
+const NICK = { "Mt. Bachelor Nordic Center": "Bachelor Nordic", "Meissner Nordic": "Meissner", "Elk Lake Resort": "Elk Lake" };
 function shortName(name = "") {
-  return name.replace(/,\s*[A-Z]{2}$/, "").replace(/\s*\(.*\)$/, "");
+  const n = name.replace(/,\s*[A-Z]{2}$/, "").replace(/\s*\(.*\)$/, "");
+  return NICK[n] || n;
 }
 
 /**
@@ -146,43 +148,31 @@ export async function buildAlert(sub) {
 
       if (rule.type === "overnight") {
         const v = meas ? meas.inches : m.past12;
-        if (v >= rule.inches) {
-          const isPowder = m.cold && v >= 3;
-          const title = isPowder
-            ? `❄️ Soft powder — ${Math.round(v)}" overnight at ${short}`
-            : `❄️ ${Math.round(v)}" overnight at ${short}`;
-          const line = `${Math.round(v)}" ${meas ? "fell" : "estimated"} overnight at ${short}`;
-          hits.push({ v, title, line, powder: isPowder });
-        }
+        if (v >= rule.inches) hits.push({ kind: "night", v, rank: v, name: short, full: sp.name, powder: m.cold && v >= 3, measured: !!meas });
       } else {
         const [k, lab] = WIN[rule.win] || WIN.d3;
         const v = m[k];
-        if (v >= rule.inches) {
-          const pk = m.peak.d ? ` (most on ${DOW[new Date(m.peak.d + "T12:00:00Z").getUTCDay()]})` : "";
-          const isPowder = m.cold && v >= 4;
-          const title = isPowder
-            ? `🌨 Soft powder coming — ${Math.round(v)}" to ${short}`
-            : `🌨 ${Math.round(v)}" coming to ${short}`;
-          const line = `${Math.round(v)}" forecast at ${short}, ${lab}${pk}`;
-          hits.push({ v: v * 0.6, title, line, powder: isPowder });
-        }
+        if (v >= rule.inches) hits.push({ kind: "fc", v, rank: v * 0.6, name: short, full: sp.name, powder: m.cold && v >= 4, lab,
+          peak: m.peak.d ? DOW[new Date(m.peak.d + "T12:00:00Z").getUTCDay()] : null });
       }
     }
   }
 
   if (!hits.length) return null;
-
-  // Prefer powder-flagged hits, then by size
-  hits.sort((a, b) => (b.powder === a.powder ? b.v - a.v : b.powder ? 1 : -1));
-
-  const seen = new Set();
-  const lines = hits.filter(h => !seen.has(h.line) && seen.add(h.line));
-  const top = lines[0];
-
+  // one line per spot (its biggest hit), powder first, then size
+  const best = new Map(); for (const h of hits) if (!best.has(h.name) || h.rank > best.get(h.name).rank) best.set(h.name, h);
+  const list = [...best.values()].sort((a, b) => (b.powder === a.powder ? b.rank - a.rank : b.powder ? 1 : -1));
+  const top = list[0], amt = v => `${Math.round(v)}″`;
+  const title = top.kind === "night"
+    ? `❄️ ${amt(top.v)} overnight at ${top.name}${top.powder ? ": soft and cold" : ""}`
+    : `🌨 ${amt(top.v)} coming to ${top.name}${top.powder ? ", cold and light" : ""}`;
+  const first = top.kind === "night" ? (top.measured ? "Measured at the nearest snow sensor." : "Estimated: no sensor right there.")
+    : `${top.lab[0].toUpperCase() + top.lab.slice(1)}${top.peak ? `, mostly ${({Sun:"Sunday",Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday"})[top.peak]}` : ""}.`;
+  const also = list.slice(1, 4).map(h => `${h.name} ${amt(h.v)}${h.kind === "night" ? " overnight" : ""}`);
   return {
-    title: top.title,
-    body: lines.slice(0, 3).map(h => h.line).join(" · "),
-    url: "/#forecast",
+    title,
+    body: first + (also.length ? ` Also: ${also.join(", ")}.` : ""),
+    url: "/?s=" + encodeURIComponent(top.full),
     tag: "snowline-daily",
   };
 }
