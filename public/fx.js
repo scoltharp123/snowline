@@ -91,8 +91,10 @@ function fxOpenReal(tab0 = "tot"){
         if(ch.canvas.id==="cFX"){ g.font = "700 10px Inter, system-ui, sans-serif"; g.fillStyle = "#c9d4e3"; g.fillText("Now", xn + 4, a.top + 11); } g.restore(); }
       if(idx==null) return; const x = ch.scales.x.getPixelForValue(idx); g.save(); g.strokeStyle = "rgba(230,237,247,.6)"; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke(); g.restore(); }};
     const refl = {id:"fxref", afterDatasetsDraw(ch){ const g = ch.ctx, y = ch.scales.y, x0 = ch.chartArea.left;
-      (X.marks||[]).forEach(([t,v]) => { const py = y.getPixelForValue(v); if(py < ch.chartArea.top || py > ch.chartArea.bottom) return; g.save(); g.strokeStyle = "rgba(230,237,247,.8)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, py); g.lineTo(ch.chartArea.right, py); g.stroke();
-        g.font = "700 10px Inter, system-ui, sans-serif"; const w = g.measureText(t).width + 10; g.fillStyle = "#0b0b0d"; g.fillRect(x0+2, py-8, w, 16); g.strokeRect(x0+2, py-8, w, 16); g.fillStyle = "#e6edf7"; g.fillText(t, x0+7, py+4); g.restore(); }); }};
+      let lastY = null;
+      (X.marks||[]).forEach(([t,v]) => { const py = y.getPixelForValue(v); if(py < ch.chartArea.top || py > ch.chartArea.bottom) return;
+        const right = lastY != null && Math.abs(py - lastY) < 20; lastY = py; g.save(); g.strokeStyle = "rgba(230,237,247,.8)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, py); g.lineTo(ch.chartArea.right, py); g.stroke();
+        g.font = "700 10px Inter, system-ui, sans-serif"; const w = g.measureText(t).width + 10, lx = right? ch.chartArea.right - w - 2 : x0 + 2; g.fillStyle = "#0b0b0d"; g.fillRect(lx, py-8, w, 16); g.strokeRect(lx, py-8, w, 16); g.fillStyle = "#e6edf7"; g.fillText(t, lx+5, py+4); g.restore(); }); }};
     const pick = (ev, ch) => { const k = Math.round(ch.scales.x.getValueForPixel(ev.x)); if(isNum(k) && k >= 0 && k < T.length && k !== idx){ idx = k; read(); ch.draw(); S.charts.fxp?.draw?.(); } };
     o.onHover = (ev, _, ch) => pick(ev, ch); o.onClick = (ev, _, ch) => pick(ev, ch); o.events = ["mousemove","mousedown","click","touchstart","touchmove"];
     ["cFX","cFXp"].forEach(id => { const c = document.getElementById(id), n = document.createElement("canvas"); n.id = id; c?.replaceWith(n); });   // fresh canvases: no leftovers from the last tab
@@ -110,4 +112,5 @@ function fxOpenReal(tab0 = "tot"){
   sh.querySelectorAll("#fxDays button").forEach(b => b.onclick = () => { days = S.fxDays = +b.dataset.d; idx = null; sh.querySelectorAll("#fxDays button").forEach(x=>x.classList.toggle("on", x===b)); draw(); });
   const close = () => { seq++; kill(); sh.classList.remove("on"); document.body.style.overflow = ""; };
   $("#fxClose").onclick = close; sh.onclick = ev => { if(ev.target === sh) close(); };
+  sheetSwipe(sh, close);   // swipe down to close, like any iPhone sheet
 }

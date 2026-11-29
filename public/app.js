@@ -2995,7 +2995,7 @@ function fxData(C, tab, start, end){
   const memAt = k => members.map(r => r[k]).filter(isNum).sort((a,b)=>a-b);
   const cols = k => tab==="w"? [["Wind", fmt(blend[k]), "fx-bl"], ["Gusts", fmt(extra[0]?.data[k]), ""], ...(isAlp()? [["Ridge", fmt(extra[1]?.data[k]), "fx-or"]] : [["Spread", (m => m.length? `${fmt(m[0])}–${fmt(m.at(-1))}` : "—")(memAt(k)), ""]])]
     : k < now && tab==="tot"? [["Fallen so far", fmt(blend[k]), "fx-bl"], ["", "", ""], ["", "", ""]]
-    : (m => [["Max", fmt(m.at(-1)), ""], ["Snowline", fmt(blend[k]), "fx-bl"], ["Min", fmt(m[0]), ""]])(memAt(k));
+    : (m => m.length >= 2? [["Max", fmt(m.at(-1)), ""], ["Snowline", fmt(blend[k]), "fx-bl"], ["Min", fmt(m[0]), ""]] : [["Snowline", fmt(blend[k]), "fx-bl"], ["", "", ""], ["", "", ""]])(memAt(k));
   return {times, blend, members, extra, fmt, cols, marks, zero, bl, now, memAt};
 }
 // The explorer's drawing code lives in /fx.js and loads on first use (fetched quietly when the phone is idle)
@@ -4248,13 +4248,17 @@ openSheet = function(id){ const was = document.querySelector(".sheet.on"); _open
 closeSheet = function(id, fromPop){ _closeSheet(id); if(!fromPop && history.state?.sheet && !document.querySelector(".sheet.on")) history.back(); };
 addEventListener("popstate", ()=>{ const open = [...document.querySelectorAll(".sheet.on")]; if(open.length && !history.state?.sheet) open.forEach(s=>closeSheet(s.id, true)); });
 
+// Swipe a sheet down to close it (from its top, when it's scrolled to the top). Charts and maps keep their own drags.
+function sheetSwipe(sh, close){
+  const b = sh.querySelector(".sheet-b"); if(!b || b._swipe) return; b._swipe = true; let y0=null, dy=0, t0=0;
+  b.addEventListener("touchstart",e=>{ if(b.scrollTop<=0 && e.touches.length===1 && !e.target.closest("#map,input,select,canvas,.fx-tabs,.seg")){ y0=e.touches[0].clientY; dy=0; t0=Date.now(); b.style.transition="none"; } else y0=null; },{passive:true});
+  b.addEventListener("touchmove",e=>{ if(y0==null) return; dy=Math.max(0,e.touches[0].clientY-y0); b.style.transform=`translateY(${dy}px)`; },{passive:true});
+  b.addEventListener("touchend",()=>{ if(y0==null) return; const fast = dy > 40 && dy/(Date.now()-t0) > 0.6; b.style.transition=""; b.style.transform=""; if(dy > 90 || fast) close(); y0=null; });
+}
 document.querySelectorAll(".sheet").forEach(sh=>{
   sh.addEventListener("click", e=>{ if(e.target===sh) closeSheet(sh.id); });
   sh.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closeSheet(sh.id));
-  const b = sh.querySelector(".sheet-b"); let y0=null, dy=0;
-  b.addEventListener("touchstart",e=>{ if(b.scrollTop<=0 && !e.target.closest("#map,input,select")){ y0=e.touches[0].clientY; dy=0; b.style.transition="none"; } else y0=null; },{passive:true});
-  b.addEventListener("touchmove",e=>{ if(y0==null) return; dy=Math.max(0,e.touches[0].clientY-y0); b.style.transform=`translateY(${dy}px)`; },{passive:true});
-  b.addEventListener("touchend",()=>{ if(y0==null) return; b.style.transition=""; b.style.transform=""; if(dy>90) closeSheet(sh.id); y0=null; });
+  sheetSwipe(sh, ()=>closeSheet(sh.id));
 });
 
 /* ================= Location sheet ================= */
