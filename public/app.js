@@ -880,6 +880,30 @@ const SHORT_NAMES = {"Mt. Bachelor, OR":"Mt. Bachelor","Mt. Bachelor Nordic Cent
 function dispName(n){ return SHORT_NAMES[n] || String(n||"").replace(/,\s*[A-Z]{2}$/,""); }
 const DEFAULT_FAVS = ["Mt. Bachelor, OR","Mt. Bachelor Nordic Center, OR","Meissner Nordic (Bend), OR","Hoodoo, OR"];
 let bestFav = null;
+// One chart, every favorite: running snow total for the week, so "where's the most snow?" is answered at a glance
+function favCompareHTML(list, byName){
+  const pal = ["#93c5fd","#a78bfa","#4ade80","#fbbf24","#f472b6","#22d3ee","#fb923c","#e5e7eb"], N = 7;
+  const rows = list.map(sp => { const r0 = byName.get(sp.name), fc = store.get("fc:" + sp.name, null), own = fc?.full && Date.now() - fc.t < 3*3600e3;
+      const v = own? fc.full.vals : r0?.days15; if(!v || v.length < N) return null; let a = 0; return {sp, cum: v.slice(0,N).map(x => a += (x||0))}; })
+    .filter(Boolean).map((r,i) => ({...r, c: pal[i % pal.length]}));
+  if(rows.length < 2 || Math.max(...rows.map(r => r.cum.at(-1))) < 1) return "";
+  const W = 330, H = 120, L = 8, R = 44, T0 = 8, B = 20, mx = Math.max(1, ...rows.map(r => r.cum.at(-1)));
+  const X = i => L + i*(W-L-R)/(N-1), Y = v => T0 + (1 - v/mx)*(H-T0-B);
+  const days = Array.from({length:N}, (_,i) => dateAdd(todayStr(), i));
+  // end labels, nudged apart so they don't overlap
+  const ends = rows.map(r => ({r, y: Y(r.cum.at(-1))})).sort((a,b) => a.y - b.y); for(let i=1;i<ends.length;i++) if(ends[i].y - ends[i-1].y < 11) ends[i].y = ends[i-1].y + 11;
+  const rank = [...rows].sort((a,b) => b.cum.at(-1) - a.cum.at(-1)), sn = sp => esc(dispName(sp.name)), u = v => fmtSnow(v, v < 1? 1 : 0);
+  const say = rank[0].cum.at(-1) - rank.at(-1).cum.at(-1) < 1? `About the same everywhere: around ${u(rank[0].cum.at(-1))} this week.`
+    : rank[0].cum.at(-1) - rank[1].cum.at(-1) < 1? `About even this week: ${sn(rank[0].sp)} ${u(rank[0].cum.at(-1))}, ${sn(rank[1].sp)} ${u(rank[1].cum.at(-1))}.`
+    : `Most snow this week: <b>${sn(rank[0].sp)}</b> with ${u(rank[0].cum.at(-1))}, then ${sn(rank[1].sp)} ${u(rank[1].cum.at(-1))}.`;
+  return `<div class="card fcmp"><div class="card-h"><h2>Where's the snow?</h2><span class="muted">next 7 days</span></div><p class="sl-say" style="margin:2px 0 6px">${say}</p>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Running snow total for each favorite over the next 7 days">
+      ${days.map((d,i) => `<text x="${X(i).toFixed(1)}" y="${H-5}" text-anchor="${i? "middle" : "start"}" class="tr-ax">${i? dow(d).slice(0,2) : "Today"}</text>`).join("")}
+      ${rows.map(r => `<path d="${r.cum.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${r.c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
+      ${ends.map(e => `<text x="${W-R+5}" y="${(e.y+3.5).toFixed(1)}" class="tr-ax" style="fill:${e.r.c};font-weight:700">${u(e.r.cum.at(-1))}</text>`).join("")}
+    </svg>
+    <div class="tr-leg">${rows.map(r => `<span><i class="tr-l" style="border-color:${r.c}"></i>${sn(r.sp)}</span>`).join("")}</div></div>`;
+}
 async function renderFavs(force){
   const el = $("#view-favs");
   const list = S.favs.length ? S.favs : DEFAULT_FAVS.map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean);
@@ -890,6 +914,7 @@ async function renderFavs(force){
     ${a2hsHTML()}
     ${S.favs.length? "" : `<div class="callout">Tap ☆ on any forecast to add it here. Until then, here are some spots near Bend.</div>`}
     ${weekendHTML(list, F.rows)}
+    ${favCompareHTML(list, byName)}
     <div class="seg scroll fav-views" id="favViews">${FAV_VIEWS.map(([k,l])=>`<button data-fv="${k}" class="${(S.favView||"snow")===k?"on":""}">${l}</button>`).join("")}</div>
     ${(()=>{ const cs = list.map(sp=>{ const f = store.get("fc:"+sp.name, null); return f?.call && Date.now()-f.t < 3*3600e3? [sp.name, f.call.sc] : null; }).filter(Boolean).sort((a,b)=>b[1]-a[1]);
       bestFav = cs.length > 1 && cs[0][1] - cs[1][1] >= 0.5 && cs[0][1] >= 5? cs[0][0] : null; return ""; })()}
@@ -2872,7 +2897,7 @@ async function renderAvy(){
 
 
 /* ---------- Forecast explorer: every model / ensemble member, Snowline's blend, drag to read any hour ---------- */
-const FX_TABS = [["tot","Total snow"],["trend","Trend"],["s3","Snow (3 hr)"],["slr","Snow ratio"],["sl","Snow level"],["t","Temperature"],["w","Wind"]];
+const FX_TABS = [["tot","Total snow"],["q","Ski quality"],["trend","Trend"],["m","Models"],["s3","Snow (3 hr)"],["slr","Snow ratio"],["sl","Snow level"],["t","Temperature"],["w","Wind"]];
 const fxIn = v => imp()? v : v*2.54, fxSnowFmt = v => !isNum(v)? "—" : (v < 1 && v > 0? Math.round(v*10)/10 : Math.round(v)) + (imp()? '"' : " cm");
 // runs from 1–3 days ago, for the same hours (Open-Meteo's previous-runs archive; one request, only when the Trend tab opens)
 const TREND_M = ["ecmwf_ifs025","gfs_seamless","gem_seamless","icon_seamless"];
@@ -2928,6 +2953,22 @@ function fxData(C, tab, start, end){
     extra.push({type:"line", data:bl.map(c => c? wu(c.G) : null), borderColor:"#93c5fd", borderDash:[4,3], borderWidth:1.6, pointRadius:0, tension:.3, label:"gusts"});
     if(isAlp()) extra.push({type:"line", data:bl.map(c => c? wu(c.RW) : null), borderColor:"#f59e0b", borderWidth:2, pointRadius:0, tension:.3, label:"ridge"});
     fmt = v => isNum(v)? Math.round(v)+" "+windU() : "—"; }
+  else if(tab === "q"){   // ski quality by hour (daylight only: that's when anyone skis)
+    const SIM = S.ctx.SIM; blend = times.map((t,k) => { const h = +t.slice(11,13); return h >= 8 && h <= 16? scoreOf(SIM[start+k]) : null; });
+    fmt = v => isNum(v)? v.toFixed(1) : "—"; zero = true; members = [];
+    const cols = k => { const sim = SIM[start+k], c = bl[k]; return isNum(blend[k])? [["Ski quality", fmt(blend[k]), "fx-bl"], ["Surface", esc(sim?.label || "—"), ""], ["Temp", c? fmtT(c.Te) : "—", ""]] : [["Ski quality", "Night", ""], ["", "", ""], ["", "", ""]]; };
+    return {times, blend, members, extra, fmt, cols, marks, zero, bl, now, memAt: () => [], colors: blend.map(scoreColor), qMax: 10}; }
+  else if(tab === "m"){   // each named weather model, its own color
+    const ms = MODELS.filter(m => C.per[m.id] && S.enabled[m.id]);
+    const run = id => { let a = 0, ok = false; return times.map((t,k) => { const v = C.per[id][start+k]; if(v && isNum(v.snow)){ a += v.snow; ok = true; } return ok? fxIn(a) : null; }); };
+    const R = ms.map(m => ({m, data: run(m.id)})).filter(r => r.data.filter(isNum).length > 6);
+    let a = 0; blend = bl.map(c => { if(c && isNum(c.snow)) a += c.snow; return fxIn(a); }); zero = true;
+    const sn = n => n.replace(/ \(.*\)/,"").replace("ECMWF IFS","ECMWF").replace("ECMWF AIFS","AIFS");
+    const at = k => R.map(r => [sn(r.m.name), r.data[k]]).filter(x => isNum(x[1])).sort((x,y) => y[1]-x[1]);
+    const cols = k => { const v = at(k); return v.length? [[`Wettest · ${v[0][0]}`, fmt(v[0][1]), ""], ["Snowline", fmt(blend[k]), "fx-bl"], [`Driest · ${v.at(-1)[0]}`, fmt(v.at(-1)[1]), ""]] : [["Snowline", fmt(blend[k]), "fx-bl"], ["", "", ""], ["", "", ""]]; };
+    // a model that stops early (HRRR is 2 days) isn't compared at the end
+    const fin = R.filter(r => isNum(r.data[n-1])).map(r => [r.m.name.replace(/ \(.*\)/,""), r.data[n-1]]).sort((x,y) => y[1]-x[1]);
+    return {times, blend, members: [], extra: R.map(r => ({type:"line", data:r.data, borderColor:r.m.c, borderWidth:1.6, pointRadius:0, tension:.3, label:r.m.name})), fmt, cols, marks, zero, bl, now, memAt: () => [], models: R, fin}; }
   members = (members||[]).filter(r => r.some(isNum));
   const memAt = k => members.map(r => r[k]).filter(isNum).sort((a,b)=>a-b);
   const cols = k => tab==="w"? [["Wind", fmt(blend[k]), "fx-bl"], ["Gusts", fmt(extra[0]?.data[k]), ""], ...(isAlp()? [["Ridge", fmt(extra[1]?.data[k]), "fx-or"]] : [["Spread", (m => m.length? `${fmt(m[0])}–${fmt(m.at(-1))}` : "—")(memAt(k)), ""]])]
@@ -2979,10 +3020,16 @@ function openFX(tab0 = "tot"){
     } else {
       X = fxData(C, tab, start, end);
       lines = [...X.members.map(r => ({type:"line", data:r, borderColor:"rgba(125,170,252,.26)", borderWidth:1, pointRadius:0, tension:.3, spanGaps:true})),
-        ...(tab==="s3"? [{type:"bar", data:X.blend, backgroundColor:"#3b82f6", barPercentage:1, categoryPercentage:1}] : [{type:"line", data:X.blend, borderColor:"#93c5fd", borderWidth:3.5, pointRadius:0, tension:.3, spanGaps:tab!=="slr"}]),
-        ...X.extra];
+        ...(tab==="m"? X.extra : []),
+        ...(tab==="q"? [{type:"bar", data:X.blend, backgroundColor:X.colors, barPercentage:1, categoryPercentage:.92}]
+          : tab==="s3"? [{type:"bar", data:X.blend, backgroundColor:"#3b82f6", barPercentage:1, categoryPercentage:1}] : [{type:"line", data:X.blend, borderColor: tab==="m"? "#fff" : "#93c5fd", borderWidth:3.5, pointRadius:0, tension:.3, spanGaps:tab!=="slr"}]),
+        ...(tab==="m"? [] : X.extra)];
       const last = X.blend.filter(isNum).at(-1), m = X.memAt(T.length-1), fallen = X.blend[Math.max(0,now)] || 0;
       $("#fxSay").textContent = tab==="tot"? (past && fallen >= 0.5? `About ${fxSnowFmt(fallen)} in the last ${Math.round(past/24)} days (estimated). ` : "") + (last - fallen >= 0.5? `About ${fxSnowFmt(last - fallen)} more in ${days} days.` + ((lo, hi) => lo !== hi? ` Most runs: ${lo} to ${hi}.` : "")(fxSnowFmt(m[Math.floor(m.length*.1)] - fallen), fxSnowFmt(m[Math.floor(m.length*.9)] - fallen)) : `Little or no new snow in the next ${days} days.`)
+        : tab==="q"? (() => { let best = null; for(let k=0; k+2<T.length; k++){ const v = [0,1,2].map(j => X.blend[k+j]); if(v.every(isNum)){ const a = (v[0]+v[1]+v[2])/3; if(!best || a > best.a) best = {k, a}; } }
+            if(!best) return "No daylight hours in this range.";
+            X.bestK = best.k + 1; const sim = S.ctx.SIM[start+best.k+1], t = T[best.k]; return `Best: ${dow(t.slice(0,10))} ${hl(+t.slice(11,13))}–${hl(+t.slice(11,13)+3)}, ${best.a.toFixed(1)} (${(sim?.label||"").toLowerCase()}).`; })()
+        : tab==="m"? (X.fin.length >= 2 && X.fin[0][1] - X.fin.at(-1)[1] < 0.5? `The models agree: about ${X.fmt(X.fin[0][1])}.` : X.fin.length >= 2? `${X.fin[0][0]} is wettest (${X.fmt(X.fin[0][1])}), ${X.fin.at(-1)[0]} driest (${X.fmt(X.fin.at(-1)[1])}). Snowline blends them, weighting the ones that have been right here.` : "Not enough models reach this far out to compare.")
         : tab==="sl"? (slTrend(C, 24*days)?.txt? slTrend(C, 24*days).txt + "." : "No big swings in the snow level.")
         : tab==="s3"? (() => { const mx = X.blend.reduce((b,v,k)=> isNum(v) && v > (X.blend[b]??-1)? k : b, 0); return X.blend[mx] >= 0.3? `Heaviest ${dow(T[mx].slice(0,10))} ${hl(+T[mx].slice(11,13))}: about ${fxSnowFmt(X.blend[mx])} in 3 hours.` : "No heavy bursts of snow."; })()
         : tab==="slr"? (() => { const byDay = {}; T.forEach((t,k) => { const c = X.bl[k]; if(isNum(X.blend[k]) && c){ const d = t.slice(0,10); (byDay[d] ||= [0,0]); byDay[d][0] += c.slr*c.snow; byDay[d][1] += c.snow; } });
@@ -2992,13 +3039,17 @@ function openFX(tab0 = "tot"){
         : tab==="w"? (() => { const g = X.extra[0].data, mx = g.reduce((b,v,k)=> isNum(v) && v > (g[b]??-1)? k : b, 0), r = X.extra[1]?.data;
             const rmx = r? Math.max(...r.filter(isNum)) : null; return `Strongest gusts ${dow(T[mx].slice(0,10))} ${hl(+T[mx].slice(11,13))}: about ${X.fmt(g[mx])}.` + (isNum(rmx) && rmx >= (imp()? 45 : 72)? ` Ridge winds reach ${X.fmt(rmx)}: upper lifts likely on hold then.` : ""); })()
         : (() => { const fz = imp()? 32 : 0, above = X.blend.filter(v => isNum(v) && v > fz).length; return above? `Above freezing for about ${above} of the next ${T.length} hours here.` : "Below freezing the whole time here."; })();
-      $("#fxLeg").innerHTML = tab==="w"? `<span><i class="ln thick"></i> Wind</span><span><i class="ln" style="border-top-style:dashed;border-color:#93c5fd"></i> Gusts</span>${isAlp()? `<span><i class="ln" style="border-color:#f59e0b"></i> Ridge</span>` : ""}<span><i class="ln"></i> each model</span>`
+      $("#fxLeg").innerHTML = tab==="q"? `<span><i class="dot" style="background:#a78bfa"></i>Epic</span><span><i class="dot" style="background:#38bdf8"></i>Great</span><span><i class="dot" style="background:#86efac"></i>Good</span><span><i class="dot" style="background:#fde68a"></i>Fair</span><span><i class="dot" style="background:#fca5a5"></i>Poor</span>`
+        : tab==="m"? X.models.map(r => `<span><i class="ln" style="border-color:${r.m.c};border-top-width:2px"></i> ${esc(r.m.name.replace(/ \(.*\)/,""))}</span>`).join("") + `<span><i class="ln thick" style="border-color:#fff"></i> Snowline</span>`
+        : tab==="w"? `<span><i class="ln thick"></i> Wind</span><span><i class="ln" style="border-top-style:dashed;border-color:#93c5fd"></i> Gusts</span>${isAlp()? `<span><i class="ln" style="border-color:#f59e0b"></i> Ridge</span>` : ""}<span><i class="ln"></i> each model</span>`
         : `<span><i class="ln"></i> each forecast run</span><span><i class="ln thick"></i> Snowline blend</span>${X.extra.some(x=>x.label==="measured")? `<span><i class="dot" style="background:#fbbf24"></i>Measured (snow plot)</span>` : ""}<span><i class="dot" style="background:#60a5fa"></i>Snow</span><span><i class="dot" style="background:#a78bfa"></i>Mix</span><span><i class="dot" style="background:#4ade80"></i>Rain</span>`;
-      $("#fxNote").textContent = tab==="slr"? "Snow ratio is inches of snow per inch of water. Around 8:1 is heavy Cascade concrete; 15:1 and up is light, dry powder. Shown only for hours with snow."
+      $("#fxNote").textContent = tab==="q"? "Snowline's ski score for each daylight hour (0–10), from the forecast snow, temperature, wind and sun. Tap a bar to see the surface."
+        : tab==="m"? "Each colored line is one weather model's running snow total. The white line is Snowline's blend. When the models spread apart, trust the range more than any single number."
+        : tab==="slr"? "Snow ratio is inches of snow per inch of water. Around 8:1 is heavy Cascade concrete; 15:1 and up is light, dry powder. Shown only for hours with snow."
         : tab==="tot" && past? `Left of Now is what's already fallen (estimated from the models${/^Mt\. Bachelor/.test(S.loc?.name||"")? "; gold dots are measured at Bachelor's snow plot when available" : ""}). Thin lines are individual forecast runs; the bold line is Snowline's blend. Drag across the chart to read any hour.`
         : "Thin lines are individual forecast runs; the bold line is Snowline's blend. Tight together means confidence. Drag across the chart to read any hour.";
     }
-    idx = idx==null || idx >= T.length? (tab==="tot" || tab==="trend"? T.length-1 : now) : idx;
+    idx = idx==null || idx >= T.length? (tab==="tot" || tab==="trend" || tab==="m"? T.length-1 : tab==="q" && isNum(X.bestK)? X.bestK : now) : idx;
     const read = () => { const t = T[idx]; if(!t) return; $("#fxWhen").textContent = clock(t);
       $("#fxRead").innerHTML = X.cols(idx).map(([l,v,c]) => l? `<div class="${c}"><span>${l}</span><b class="num">${v}</b></div>` : "<div></div>").join(""); };
     // short ranges: 6a / 6p marks; longer ranges: one label per day (every other day past ~10), day letter over the date
@@ -3009,7 +3060,7 @@ function openFX(tab0 = "tot"){
     const o = chartBase(); o.plugins.legend = {display:false}; o.plugins.tooltip = {enabled:false};
     o.scales.x.ticks = {color:"#c9d4e3", autoSkip:false, maxRotation:0, font:{size:10, weight:"600"}};
     o.scales.x.grid = {display:true, drawTicks:false, color: ctx => T[ctx.index]?.slice(11,13)==="00"? "#22304f" : "transparent"};
-    o.scales.y.beginAtZero = X.zero; o.scales.y.ticks.callback = v => tab==="sl"? (imp()? v/1000+"k" : v) : tab==="slr"? v+":1" : v + (tab==="t"? "°" : tab==="w"? "" : imp()? '"' : "");
+    o.scales.y.beginAtZero = X.zero; if(X.qMax) o.scales.y.max = X.qMax; o.scales.y.ticks.callback = v => tab==="q"? v : tab==="sl"? (imp()? v/1000+"k" : v) : tab==="slr"? v+":1" : v + (tab==="t"? "°" : tab==="w"? "" : imp()? '"' : "");
     o.interaction = {mode:"index", intersect:false};
     const cursor = {id:"fxcur", afterDatasetsDraw(ch){ const g = ch.ctx, a = ch.chartArea;
       if(now > 0){ const xn = ch.scales.x.getPixelForValue(now); g.save(); g.fillStyle = "rgba(255,255,255,.035)"; g.fillRect(a.left, a.top, xn - a.left, a.bottom - a.top); g.strokeStyle = "rgba(230,237,247,.35)"; g.beginPath(); g.moveTo(xn, a.top); g.lineTo(xn, a.bottom); g.stroke();
