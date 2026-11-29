@@ -12,7 +12,7 @@ export default async (req) => {
     const rec = { sub: b.sub, spots: b.spots.slice(0, 6).map(x => ({ name: String(x.name).slice(0, 80), lat: +x.lat, lon: +x.lon, base: +x.base, top: +x.top })), prefs: { overnight: +b.prefs?.overnight || 4, forecast: +b.prefs?.forecast || 8, brief: ["off","snow","daily"].includes(b.prefs?.brief) ? b.prefs.brief : "snow", units: b.prefs?.units === "met" ? "met" : "imp" },
       rules: (Array.isArray(b.rules) ? b.rules : []).slice(0, 12).map(r => ({ spot: String(r.spot).slice(0, 100), type: r.type === "overnight" ? "overnight" : "forecast", win: ["h24","d3","d5","d10"].includes(r.win) ? r.win : "d3", inches: Math.max(0.5, Math.min(60, +r.inches || 6)), spotObj: r.spotObj ? { name: String(r.spotObj.name).slice(0, 80), lat: +r.spotObj.lat, lon: +r.spotObj.lon, base: +r.spotObj.base, top: +r.spotObj.top } : null })),
       created: Date.now() };
-    try { const old = await s.get(subKey(b.sub.endpoint), { type: "json" }); if (old?.watched) rec.watched = old.watched; } catch (e) {}   // don't re-announce storms already sent
+    try { const old = await s.get(subKey(b.sub.endpoint), { type: "json" }); if (old?.watched) rec.watched = old.watched; if (old?.fc) rec.fc = old.fc; } catch (e) {}   // don't re-announce storms already sent
     rec.prefs.watch = b.prefs?.watch !== false;
     rec.prefs.health = b.prefs?.health === true;
     rec.prefs.powder = b.prefs?.powder !== false;
@@ -22,6 +22,14 @@ export default async (req) => {
     rec.prefs.band = ["base", "mid", "summit"].includes(b.prefs?.band) ? b.prefs.band : "summit";
     await s.setJSON(subKey(b.sub.endpoint), rec);
     return json({ ok: true });
+  }
+  // the app shares Snowline's own daily forecast for your spots, so alerts say the same numbers the app shows
+  if (b.action === "fc") {
+    const rec = b.endpoint && await s.get(subKey(b.endpoint), { type: "json" }); if (!rec) return json({ error: "not subscribed" }, { status: 404 });
+    const clean = {}; for (const [name, f] of Object.entries(b.fc || {}).slice(0, 6)) {
+      if (!Array.isArray(f?.dates) || !Array.isArray(f?.vals)) continue;
+      clean[String(name).slice(0, 80)] = { t: Math.min(+f.t || 0, Date.now()), dates: f.dates.slice(0, 15).map(d => String(d).slice(0, 10)), vals: f.vals.slice(0, 15).map(v => Math.max(0, Math.min(200, +v || 0))) }; }
+    rec.fc = { ...(rec.fc || {}), ...clean }; await s.setJSON(subKey(b.endpoint), rec); return json({ ok: true });
   }
   if (b.action === "unsubscribe") { if (b.endpoint) await s.delete(subKey(b.endpoint)); return json({ ok: true }); }
   if (b.action === "test") {

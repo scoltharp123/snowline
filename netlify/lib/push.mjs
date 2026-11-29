@@ -113,6 +113,14 @@ function shortName(name = "") {
  * Build powder / snow alerts.
  * Now quality-aware: uses cold signal to prefer "soft powder" language when appropriate.
  */
+// Snowline's own daily totals for a spot (shared by the app), when fresh: the numbers people see in the app
+function ownSnow(sub, sp) {
+  const f = sub.fc?.[sp.name]; if (!f || Date.now() - f.t > 18 * 3600e3) return null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), i = f.dates.indexOf(today); if (i < 0) return null;
+  const v = f.vals.slice(i), d = f.dates.slice(i), next = n => v.slice(0, n).reduce((a, x) => a + x, 0);
+  const pk = v.slice(0, 3).reduce((b, x, k) => (x > b.v ? { d: d[k], v: x } : b), { d: null, v: 0 });
+  return { next1: next(1), next3: next(3), next5: next(5), next10: next(10), peak: pk };
+}
 export async function buildAlert(sub) {
   if (sub.prefs?.powder === false && !(Array.isArray(sub.rules) && sub.rules.length)) return null;
 
@@ -150,10 +158,10 @@ export async function buildAlert(sub) {
         const v = meas ? meas.inches : m.past12;
         if (v >= rule.inches) hits.push({ kind: "night", v, rank: v, name: short, full: sp.name, powder: m.cold && v >= 3, measured: !!meas });
       } else {
-        const [k, lab] = WIN[rule.win] || WIN.d3;
-        const v = m[k];
+        const [k, lab] = WIN[rule.win] || WIN.d3, own = ownSnow(sub, sp), src = own || m;
+        const v = src[k];
         if (v >= rule.inches) hits.push({ kind: "fc", v, rank: v * 0.6, name: short, full: sp.name, powder: m.cold && v >= 4, lab,
-          peak: m.peak.d ? DOW[new Date(m.peak.d + "T12:00:00Z").getUTCDay()] : null });
+          peak: src.peak.d ? DOW[new Date(src.peak.d + "T12:00:00Z").getUTCDay()] : null });
       }
     }
   }
