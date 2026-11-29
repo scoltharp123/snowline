@@ -511,9 +511,7 @@ function render(){
   const glance = glanceHTML(C, slNow);
   $("#app").innerHTML = `
   ${modelNote}
-  <div id="nwsAlerts"></div>${verdict? "" : `<div id="ncStrip"></div>`}
-  ${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
-     return verdict || callouts.slice(0,1).join(""); })()}<div id="stormMini"></div><div id="rateStrip"></div><div id="chgStrip"></div><div id="rcptStrip"></div>
+  <div id="nwsAlerts"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
@@ -525,6 +523,10 @@ function render(){
     <button class="link fx-open" id="fxOpen" type="button">Explore every model ›</button>
     <div id="trustLine"></div>
   </section>
+  <div id="chgStrip"></div><div id="stormMini"></div>
+  ${verdict? "" : `<div id="ncStrip"></div>`}
+  ${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
+     return verdict || callouts.slice(0,1).join(""); })()}<div id="rateStrip"></div><div id="rcptStrip"></div>
   ${a2hsHTML()}
   ${isBach() && isAlp()? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${!isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
@@ -4660,8 +4662,8 @@ async function renderTrendTag(){
   let J; try{ J = await loadTrend(L0); }catch(e){ return; } if(S.loc !== L0 || !S.ctx) return;
   const R = trendLines(S.ctx.C, J, start, end), pick = i => { const d = R[i].data, L = d.findLastIndex(isNum); return L > 24? [R[0].data[L], d[L]] : null; };
   const c1 = pick(1); if(!c1) return; const dd = c1[0] - c1[1], big = Math.abs(dd) >= Math.max(1, c1[1]*0.15);
-  const txt = !big? "→ steady" : `${dd > 0? "↑ +" : "↓ −"}${fxSnowFmt(Math.abs(dd)).replace(/"$/,"″")} since yesterday`, cls = !big? "st" : dd > 0? "up" : "dn";
-  const t = $("#trendTag"); if(t){ t.className = "tt " + cls; t.textContent = txt; t.onclick = () => openFX("trend"); }
+  const txt = !big? "→ steady" : `${dd > 0? "↑ +" : "↓ −"}${fxSnowFmt(Math.abs(dd)).replace(/"$/,"″")}`, cls = !big? "st" : dd > 0? "up" : "dn";
+  const t = $("#trendTag"); if(t){ t.className = "tt " + cls; t.textContent = txt; t.title = big? `${dd > 0? "More" : "Less"} snow than yesterday's forecast for the same days. Tap for the trend.` : "About the same as yesterday's forecast."; t.onclick = () => openFX("trend"); }
   const sm = $("#smTrend"); if(sm && big){ sm.className = "sm-tr " + cls; sm.textContent = dd > 0? "Trending up ↑" : "Trending down ↓"; }
 }
 function renderChange(C, complete){
