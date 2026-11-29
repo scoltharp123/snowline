@@ -1052,9 +1052,20 @@ function renderElevChart(C0){
     const el = $("#elevSay"); if(el) el.textContent = `Next ${N} days: about ${f(near(L.top))} at the summit, ${f(near(bandElev()*FT))} where you are, and ${f(near(L.base))} at the base.`; }
 }
 
-function renderSL(C){
-  try{ S.charts.sl?.destroy?.(); }catch(e){}
-  const L = S.loc, D = S.data, days = S.slDays || 5, start = C.nowIdx, end = Math.min(C.time.length, start + 24*days);
+// Where the snow level is headed, in words: "Drops to the base by Mon 6am", "Climbs above the summit Tue afternoon"
+function slTrend(C, hrs = 72){
+  const L = S.loc, start = C.nowIdx, end = Math.min(C.cons.length, start + hrs), at = i => C.cons[i]?.sl, base = L.base/FT, top = L.top/FT;
+  const t = i => { const s = C.time[i]; return `${dow(s.slice(0,10))} ${hl(+s.slice(11,13)).replace("a","am").replace("p","pm")}`; };
+  const s0 = at(start); if(!isNum(s0)) return null;
+  const holds = (i, f) => { for(let j=i; j<Math.min(end, i+6); j++) if(!(isNum(at(j)) && f(at(j)))) return false; return true; };   // 6 hours in a row, so one wobble doesn't count
+  if(s0 > base) for(let i=start+1; i<end; i++) if(holds(i, v => v <= base)) return {dir:-1, txt:`Snow level drops to the base by ${t(i)}`};
+  if(s0 > top)  for(let i=start+1; i<end; i++) if(holds(i, v => v <= top))  return {dir:-1, txt:`Snow level drops below the summit by ${t(i)}`};
+  if(s0 <= top) for(let i=start+1; i<end; i++) if(holds(i, v => v > top))   return {dir: 1, txt:`Snow level climbs above the summit by ${t(i)}`};
+  if(s0 <= base) for(let i=start+1; i<end; i++) if(holds(i, v => v > base)) return {dir: 1, txt:`Snow level rises above the base by ${t(i)}`};
+  return null; }
+function renderSL(C, cv = $("#cSL"), sayEl = $("#slSay"), days = S.slDays || 5, key = "sl"){
+  try{ S.charts[key]?.destroy?.(); }catch(e){} if(!cv) return;
+  const L = S.loc, D = S.data, start = C.nowIdx, end = Math.min(C.time.length, start + 24*days);
   const slice = C.cons.slice(start, end), times = C.time.slice(start, end);
   const conv = m => imp()? m*FT : m, unit = imp()? "ft" : "m";
   // one snow-level line per weather model (freezing level less ~1,000 ft, same as the blend)
@@ -1081,7 +1092,8 @@ function renderSL(C){
     `Rain at the base at times (first ${when(rainBase[0][0])}); snow up top.`;
   if(worst && worst.s >= conv(450)) say += ` Models split most ${when(times[worst.k])}: ${f(worst.lo)} to ${f(worst.hi)}.`;
   else if(wet.length) say += " The models mostly agree.";
-  $("#slSay") && ($("#slSay").textContent = say);
+  { const tr = slTrend(C, 24*days); if(tr) say = tr.txt + ". " + say; }
+  sayEl && (sayEl.textContent = say);
   const labels = times.map(t=>t.slice(11,13)==="12"? dow(t.slice(0,10)) : "");
   const o = chartBase();
   o.scales.x.ticks.autoSkip = false; o.scales.x.ticks.maxRotation = 0; o.scales.x.ticks.font = {size:11, weight:"600"}; o.scales.x.ticks.color = "#c9d4e3";
@@ -1100,7 +1112,7 @@ function renderSL(C){
       g.save(); g.font = "700 10.5px Inter, system-ui, sans-serif"; const w = g.measureText(t).width + 10; g.fillStyle = "#0b0b0d"; g.strokeStyle = "#e6edf7"; g.lineWidth = 1;
       g.beginPath(); g.roundRect? g.roundRect(x0+2, py-8, w, 16, 4) : g.rect(x0+2, py-8, w, 16); g.fill(); g.stroke(); g.fillStyle = "#e6edf7"; g.fillText(t, x0+7, py+4); g.restore(); });
     g.save(); g.font = "700 11px Inter, system-ui, sans-serif"; g.fillStyle = "rgba(147,197,253,.75)"; g.fillText("Snow", ch.chartArea.right - 36, ch.chartArea.top + 14); g.fillStyle = "rgba(74,222,128,.75)"; g.fillText("Rain", ch.chartArea.right - 34, Math.min(y.getPixelForValue(yMin) - 40, (y.getPixelForValue(base) + y.getPixelForValue(yMin))/2)); g.restore(); }};
-  S.charts.sl = new Chart($("#cSL"), {plugins:[tags], data:{labels, datasets:[
+  S.charts[key] = new Chart(cv, {plugins:[tags], data:{labels, datasets:[
     {type:"line", label:"_snowzone", data:blend, borderWidth:0, pointRadius:0, fill:"end", backgroundColor:"rgba(59,130,246,.13)", yAxisID:"y", tension:.35},
     {type:"line", label:"_rainzone", data:blend, borderWidth:0, pointRadius:0, fill:"start", backgroundColor:"rgba(74,222,128,.08)", yAxisID:"y", tension:.35},
     ...lines.map(l=>({type:"line", label:"_"+l.id, data:l.data, borderColor:"rgba(125,211,252,.32)", borderWidth:1.2, pointRadius:0, yAxisID:"y", tension:.35, spanGaps:true})),
@@ -2042,6 +2054,7 @@ function trustLineHTML(){
   const b = v.bestByLead || {}, b1 = b[1], b5 = b[5];
   return `<button class="trust" data-open="g-acc"><span>🎯</span><span><b>Tuned to ${esc(v.station.name)}</b><small>${b1? `${MNAME(b1)} has been closest 1 day out` : ""}${b5 && b5!==b1? `, ${MNAME(b5)} 5 days out` : ""}${v.basis==="last-season"? " (last winter)" : ""}</small></span></button>`;
 }
+document.addEventListener("click", e=>{ if(e.target.closest("#glSL")) openSL(); });
 document.addEventListener("click", e=>{ const b = e.target.closest("[data-open]"); if(!b) return; const g = document.querySelector(`details[data-sec="${b.dataset.open}"]`); if(!g) return; g.open = true; setTimeout(()=>g.scrollIntoView({behavior:"smooth", block:"start"}), 50); });
 
 /* ---------- Jump tabs: one tap to each part of the page, and they follow your scroll ---------- */
@@ -2159,7 +2172,7 @@ function glanceHTML(C, slNow){
       return `${fmtSnow(st.tot,0)} ${d1===d2? wk(d1) : (d1===todayStr()? "now" : w(d1))+"–"+w(d2)}`; })());
   return `<div class="glance">
     <div><span>${st && st.a - C.nowIdx <= 3? "This storm" : "Next storm"}</span><b class="num">${stTxt}</b></div>
-    <div><span>Snow level</span><b class="num">${fmtEl(slNow)}</b></div><div id="glPack" hidden><span>Snowpack</span><b class="num"></b></div></div>`;
+    <button class="gl-sl" id="glSL" type="button" aria-label="Open the snow level chart"><span>Snow level ›</span><b class="num">${fmtEl(slNow)}${(t => t? ` <i class="sl-ar ${t.dir<0? "dn" : "up"}">${t.dir<0? "↓" : "↑"}</i>` : "")(slTrend(C, 24))}</b></button><div id="glPack" hidden><span>Snowpack</span><b class="num"></b></div></div>`;
 }
 /* ---------- Confidence, in plain words: how sure we are about the next 5 days, and the realistic range ---------- */
 function agreeHTML(C, N, winTot, conf){
@@ -2857,6 +2870,23 @@ async function renderAvy(){
 }
 
 
+function openSL(){
+  let sh = $("#slSheet"); if(!sh){ sh = document.createElement("div"); sh.id = "slSheet"; sh.className = "sheet"; document.body.appendChild(sh); }
+  const d0 = S.slSheetDays || 3;
+  sh.innerHTML = `<div class="sheet-b"><div class="grab"></div>
+    <div class="sl-h"><h2 style="margin:4px 0">Snow level</h2><div class="seg sm" id="slSD">${[3,5,7].map(d=>`<button data-d="${d}" class="${d0===d?"on":""}">${d} days</button>`).join("")}</div></div>
+    <p class="sl-say" id="slSSay"></p>
+    <div class="chartbox sl-box"><canvas id="cSLS"></canvas></div>
+    <div class="legend sl-leg"><span><i class="ln"></i> each weather model</span><span><i class="ln thick"></i> Snowline blend</span><span><i class="dot" style="background:#60a5fa"></i>Snow</span><span><i class="dot" style="background:#a78bfa"></i>Mix</span><span><i class="dot" style="background:#4ade80"></i>Rain</span></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 12px">Above the line it falls as snow, below it as rain. Thin lines are the individual weather models: tight together means confidence, spread out means the rain/snow line is uncertain.</p>
+    <button class="btn wide" id="slSClose">Done</button></div>`;
+  sh.classList.add("on"); document.body.style.overflow = "hidden";
+  const draw = d => renderSL(S.ctx.C, $("#cSLS"), $("#slSSay"), d, "slS");
+  requestAnimationFrame(() => draw(d0));
+  sh.querySelectorAll("#slSD button").forEach(b => b.onclick = () => { S.slSheetDays = +b.dataset.d; sh.querySelectorAll("#slSD button").forEach(x=>x.classList.toggle("on", x===b)); draw(S.slSheetDays); });
+  const close = () => { try{ S.charts.slS?.destroy?.(); delete S.charts.slS; }catch(e){} sh.classList.remove("on"); document.body.style.overflow = ""; };
+  $("#slSClose").onclick = close; sh.onclick = ev => { if(ev.target === sh) close(); };
+}
 /* ================= Backcountry (Tour mode) =================
    Snowline only shows weather facts and the avalanche center's own forecast. It never rates avalanche danger,
    never calls a slope or a day safe, and never recommends where or whether to go. */
