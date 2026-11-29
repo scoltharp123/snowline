@@ -2995,13 +2995,17 @@ function openFX(tab0 = "tot"){
       $("#fxLeg").innerHTML = tab==="w"? `<span><i class="ln thick"></i> Wind</span><span><i class="ln" style="border-top-style:dashed;border-color:#93c5fd"></i> Gusts</span>${isAlp()? `<span><i class="ln" style="border-color:#f59e0b"></i> Ridge</span>` : ""}<span><i class="ln"></i> each model</span>`
         : `<span><i class="ln"></i> each forecast run</span><span><i class="ln thick"></i> Snowline blend</span>${X.extra.some(x=>x.label==="measured")? `<span><i class="dot" style="background:#fbbf24"></i>Measured (snow plot)</span>` : ""}<span><i class="dot" style="background:#60a5fa"></i>Snow</span><span><i class="dot" style="background:#a78bfa"></i>Mix</span><span><i class="dot" style="background:#4ade80"></i>Rain</span>`;
       $("#fxNote").textContent = tab==="slr"? "Snow ratio is inches of snow per inch of water. Around 8:1 is heavy Cascade concrete; 15:1 and up is light, dry powder. Shown only for hours with snow."
-        : tab==="tot" && past? "Left of Now is what's already fallen (estimated from the models; gold dots are measured at Bachelor's snow plot when available). Thin lines are individual forecast runs; the bold line is Snowline's blend. Drag across the chart to read any hour."
+        : tab==="tot" && past? `Left of Now is what's already fallen (estimated from the models${/^Mt\. Bachelor/.test(S.loc?.name||"")? "; gold dots are measured at Bachelor's snow plot when available" : ""}). Thin lines are individual forecast runs; the bold line is Snowline's blend. Drag across the chart to read any hour.`
         : "Thin lines are individual forecast runs; the bold line is Snowline's blend. Tight together means confidence. Drag across the chart to read any hour.";
     }
     idx = idx==null || idx >= T.length? (tab==="tot" || tab==="trend"? T.length-1 : now) : idx;
     const read = () => { const t = T[idx]; if(!t) return; $("#fxWhen").textContent = clock(t);
       $("#fxRead").innerHTML = X.cols(idx).map(([l,v,c]) => l? `<div class="${c}"><span>${l}</span><b class="num">${v}</b></div>` : "<div></div>").join(""); };
-    const labels = T.map(t => { const h = +t.slice(11,13); return h===6 || h===18? [dow(t.slice(0,10)).slice(0,1), h===6? "6a" : "6p"] : ""; });
+    // short ranges: 6a / 6p marks; longer ranges: one label per day (every other day past ~10), day letter over the date
+    const span = T.length/24, every = span > 11? 2 : 1;
+    const labels = T.map((t,k) => { const h = +t.slice(11,13), d = t.slice(0,10);
+      if(span <= 4) return h===6 || h===18? [dow(d).slice(0,1), h===6? "6a" : "6p"] : "";
+      return h===12 && Math.round((Date.parse(d) - Date.parse(T[0].slice(0,10)))/864e5) % every === 0? [dow(d).slice(0,2), String(+d.slice(8,10))] : ""; });
     const o = chartBase(); o.plugins.legend = {display:false}; o.plugins.tooltip = {enabled:false};
     o.scales.x.ticks = {color:"#c9d4e3", autoSkip:false, maxRotation:0, font:{size:10, weight:"600"}};
     o.scales.x.grid = {display:true, drawTicks:false, color: ctx => T[ctx.index]?.slice(11,13)==="00"? "#22304f" : "transparent"};
