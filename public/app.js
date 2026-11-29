@@ -522,6 +522,7 @@ function render(){
     <div class="qleg" style="margin:8px 14px 0"><button class="qinfo" data-tip="quality" aria-label="What ski quality means">Ski quality <span>ⓘ</span></button><span><i style="background:#a78bfa"></i>Epic</span><span><i style="background:#38bdf8"></i>Great</span><span><i style="background:#86efac"></i>Good</span><span><i style="background:#fde68a"></i>Fair</span><span><i style="background:#fca5a5"></i>Poor</span></div>
     ${glance}
     ${D.ensPending? "" : agreeHTML(C, N, winTot, conf)}
+    <button class="link fx-open" id="fxOpen" type="button">Explore every model ›</button>
     <div id="trustLine"></div>
   </section>
   ${a2hsHTML()}
@@ -2054,7 +2055,7 @@ function trustLineHTML(){
   const b = v.bestByLead || {}, b1 = b[1], b5 = b[5];
   return `<button class="trust" data-open="g-acc"><span>🎯</span><span><b>Tuned to ${esc(v.station.name)}</b><small>${b1? `${MNAME(b1)} has been closest 1 day out` : ""}${b5 && b5!==b1? `, ${MNAME(b5)} 5 days out` : ""}${v.basis==="last-season"? " (last winter)" : ""}</small></span></button>`;
 }
-document.addEventListener("click", e=>{ if(e.target.closest("#glSL")) openSL(); });
+document.addEventListener("click", e=>{ if(e.target.closest("#glSL")) openSL(); else if(e.target.closest("#fxOpen")) openFX("tot"); });
 document.addEventListener("click", e=>{ const b = e.target.closest("[data-open]"); if(!b) return; const g = document.querySelector(`details[data-sec="${b.dataset.open}"]`); if(!g) return; g.open = true; setTimeout(()=>g.scrollIntoView({behavior:"smooth", block:"start"}), 50); });
 
 /* ---------- Jump tabs: one tap to each part of the page, and they follow your scroll ---------- */
@@ -2870,23 +2871,92 @@ async function renderAvy(){
 }
 
 
-function openSL(){
-  let sh = $("#slSheet"); if(!sh){ sh = document.createElement("div"); sh.id = "slSheet"; sh.className = "sheet"; document.body.appendChild(sh); }
-  const d0 = S.slSheetDays || 3;
-  sh.innerHTML = `<div class="sheet-b"><div class="grab"></div>
-    <div class="sl-h"><h2 style="margin:4px 0">Snow level</h2><div class="seg sm" id="slSD">${[3,5,7].map(d=>`<button data-d="${d}" class="${d0===d?"on":""}">${d} days</button>`).join("")}</div></div>
-    <p class="sl-say" id="slSSay"></p>
-    <div class="chartbox sl-box"><canvas id="cSLS"></canvas></div>
-    <div class="legend sl-leg"><span><i class="ln"></i> each weather model</span><span><i class="ln thick"></i> Snowline blend</span><span><i class="dot" style="background:#60a5fa"></i>Snow</span><span><i class="dot" style="background:#a78bfa"></i>Mix</span><span><i class="dot" style="background:#4ade80"></i>Rain</span></div>
-    <p class="muted" style="font-size:12px;margin:8px 0 12px">Above the line it falls as snow, below it as rain. Thin lines are the individual weather models: tight together means confidence, spread out means the rain/snow line is uncertain.</p>
-    <button class="btn wide" id="slSClose">Done</button></div>`;
-  sh.classList.add("on"); document.body.style.overflow = "hidden";
-  const draw = d => renderSL(S.ctx.C, $("#cSLS"), $("#slSSay"), d, "slS");
-  requestAnimationFrame(() => draw(d0));
-  sh.querySelectorAll("#slSD button").forEach(b => b.onclick = () => { S.slSheetDays = +b.dataset.d; sh.querySelectorAll("#slSD button").forEach(x=>x.classList.toggle("on", x===b)); draw(S.slSheetDays); });
-  const close = () => { try{ S.charts.slS?.destroy?.(); delete S.charts.slS; }catch(e){} sh.classList.remove("on"); document.body.style.overflow = ""; };
-  $("#slSClose").onclick = close; sh.onclick = ev => { if(ev.target === sh) close(); };
+/* ---------- Forecast explorer: every model / ensemble member, Snowline's blend, drag to read Max · Snowline · Min ---------- */
+const FX_TABS = [["tot","Total snow"],["s3","Snow (3 hr)"],["sl","Snow level"],["t","Temperature"]];
+function fxData(C, tab, start, end){
+  const D = S.data, e = S.ctx.e, ref = D.ref, times = C.time.slice(start, end), n = times.length;
+  const inU = v => imp()? v : v*2.54, tU = c => imp()? c*9/5+32 : c, hU = m => imp()? m*FT : m;
+  // members: the ensemble runs when there are enough of them, otherwise the individual weather models
+  let mem = [];
+  if(tab !== "sl") for(const E0 of D.ens || []){ const ix = new Map(E0.time.map((t,i)=>[t,i]));
+    for(const m of E0.members){ mem.push(times.map(t => { const i = ix.get(t); if(i==null) return null; const v = snowAt(m.P[i], m.T[i], null, ref, e); return v? {snow: v.snow, Te: v.Te} : null; })); } }
+  if(mem.filter(r => r.filter(Boolean).length > n*0.6).length < 6){
+    mem = C.ids.map(id => times.map((t,k) => C.per[id]?.[start+k] || null));
+    if(tab === "sl") mem = Object.keys(D.models).filter(id=>S.enabled[id]).map(id => { const m = D.models[id], ix = new Map(m.time.map((t,i)=>[t,i])); return times.map(t => { const i = ix.get(t), fl = i==null? null : m.FL?.[i]; return isNum(fl) && fl > 0? {sl: fl - 300} : null; }); });
+  }
+  const bl = C.cons.slice(start, end), LB = S.liveT?.[S.loc?.name]?.bias;
+  if(tab === "t" && LB) mem = mem.map(r => r.map((v,k) => v && isNum(v.Te) && LB[times[k]]? {...v, Te: v.Te + LB[times[k]]} : v));   // same live correction as the blend
+  const cum = arr => { let a = 0, ok = false; return arr.map(v => { if(v && isNum(v.snow)){ a += v.snow; ok = true; } return ok? inU(a) : null; }); };
+  const s3 = arr => arr.map((v,k) => { if(k % 3) return null; let a = 0, m = 0; for(let j=k; j<k+3 && j<n; j++) if(arr[j] && isNum(arr[j].snow)){ a += arr[j].snow; m++; } return m? inU(a) : null; });
+  const pick = { tot: cum, s3, sl: arr => arr.map(v => v && isNum(v.sl)? hU(v.sl) : null), t: arr => arr.map(v => v && isNum(v.Te)? tU(v.Te) : null) }[tab];
+  const u = tab==="sl"? (imp()? " ft" : " m") : tab==="t"? "°" : (imp()? '"' : " cm");
+  const fmt = v => !isNum(v)? "—" : tab==="sl"? (Math.round(v/(imp()?100:50))*(imp()?100:50)).toLocaleString() + u : tab==="t"? Math.round(v) + u : (v < 1 && v > 0? Math.round(v*10)/10 : Math.round(v)) + u;
+  return { times, members: mem.map(pick).filter(r => r.some(isNum)), blend: pick(bl), fmt, u, bl };
 }
+function openFX(tab0 = "tot"){
+  let sh = $("#fxSheet"); if(!sh){ sh = document.createElement("div"); sh.id = "fxSheet"; sh.className = "sheet"; document.body.appendChild(sh); }
+  let tab = tab0, days = S.fxDays || 3, idx = null;
+  sh.innerHTML = `<div class="sheet-b fx-b"><div class="grab"></div>
+    <div class="fx-top"><h2>${esc(dispName(S.loc.name))}</h2><span class="muted">${fmtEl(S.ctx.e)}</span></div>
+    <div class="fx-tabs" id="fxTabs">${FX_TABS.map(([k,l])=>`<button data-k="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")}</div>
+    <div class="fx-row"><div class="seg sm" id="fxDays">${[3,5,10].map(d=>`<button data-d="${d}" class="${d===days?"on":""}">${d} days</button>`).join("")}</div><span class="fx-when" id="fxWhen"></span></div>
+    <p class="sl-say" id="fxSay"></p>
+    <div class="chartbox fx-main"><canvas id="cFX"></canvas></div>
+    <div class="chartbox fx-sub"><canvas id="cFXp"></canvas></div>
+    <div class="legend sl-leg"><span><i class="dot" style="background:#60a5fa"></i>Snow</span><span><i class="dot" style="background:#a78bfa"></i>Mix</span><span><i class="dot" style="background:#4ade80"></i>Rain</span><span><i class="dot" style="background:#3f4654"></i>Cloud cover</span></div>
+    <div class="fx-read" id="fxRead"></div>
+    <p class="muted" style="font-size:12px;margin:6px 0 12px">Thin lines are individual forecast runs; the bold line is Snowline's blend. Tight together means confidence. Drag across the chart to read any hour.</p>
+    <button class="btn wide" id="fxClose">Done</button></div>`;
+  sh.classList.add("on"); document.body.style.overflow = "hidden";
+  const kc = {snow:"#60a5fa", mix:"#a78bfa", rain:"#4ade80", none:"transparent"};
+  const draw = () => {
+    ["fx","fxp"].forEach(k => { try{ S.charts[k]?.destroy?.(); }catch(e){} delete S.charts[k]; });
+    const C = S.ctx.C, start = C.nowIdx, end = Math.min(C.time.length, start + 24*days), X = fxData(C, tab, start, end), T = X.times;
+    const labels = T.map(t => { const h = +t.slice(11,13); return h===6 || h===18? [dow(t.slice(0,10)).slice(0,1), h===6? "6a" : "6p"] : ""; });
+    const memAt = k => X.members.map(r => r[k]).filter(isNum).sort((a,b)=>a-b);
+    idx = idx==null || idx >= T.length? (tab==="tot"? T.length-1 : 0) : idx;
+    const read = () => { const k = idx, m = memAt(k), t = T[k]; if(!t) return;
+      $("#fxWhen").textContent = `${dow(t.slice(0,10))} ${md(t.slice(0,10))} ${hl(+t.slice(11,13)).replace("a","am").replace("p","pm")}`;
+      $("#fxRead").innerHTML = `<div><i class="fx-sw thin"></i>Max<b class="num">${X.fmt(m.at(-1))}</b></div><div class="fx-bl"><i class="fx-sw"></i>Snowline<b class="num">${X.fmt(X.blend[k])}</b></div><div><i class="fx-sw thin"></i>Min<b class="num">${X.fmt(m[0])}</b></div>`; };
+    // one plain-words line per tab
+    const last = X.blend.filter(isNum).at(-1), mE = memAt(T.length-1);
+    $("#fxSay").textContent = tab==="tot"? (last >= 0.5? `About ${X.fmt(last)} in ${days} days.` + ((lo, hi) => lo !== hi? ` Most runs land between ${lo} and ${hi}.` : "")(X.fmt(mE[Math.floor(mE.length*.1)]), X.fmt(mE[Math.floor(mE.length*.9)])) : `Little or no snow in the next ${days} days.`)
+      : tab==="sl"? (slTrend(C, 24*days)?.txt? slTrend(C, 24*days).txt + "." : "No big swings in the snow level.")
+      : tab==="s3"? (() => { const mx = X.blend.reduce((b,v,k)=> isNum(v) && v > (X.blend[b]??-1)? k : b, 0); return X.blend[mx] >= 0.3? `Heaviest ${dow(T[mx].slice(0,10))} ${hl(+T[mx].slice(11,13))}: about ${X.fmt(X.blend[mx])} in 3 hours.` : "No heavy bursts of snow."; })()
+      : (() => { const fz = imp()? 32 : 0, above = X.blend.filter(v => isNum(v) && v > fz).length; return above? `Above freezing for about ${above} of the next ${T.length} hours here.` : "Below freezing the whole time here."; })();
+    const o = chartBase(); o.plugins.legend = {display:false}; o.plugins.tooltip = {enabled:false};
+    o.scales.x.ticks = {color:"#c9d4e3", autoSkip:false, maxRotation:0, font:{size:10, weight:"600"}};
+    o.scales.x.grid = {display:true, drawTicks:false, color: ctx => T[ctx.index]?.slice(11,13)==="00"? "#22304f" : "transparent"};
+    o.scales.y.beginAtZero = tab==="tot" || tab==="s3"; o.scales.y.ticks.callback = v => tab==="sl"? (imp()? v/1000+"k" : v) : v + (tab==="t"? "°" : imp()? '"' : "");
+    o.interaction = {mode:"index", intersect:false};
+    const cursor = {id:"fxcur", afterDatasetsDraw(ch){ if(idx==null) return; const x = ch.scales.x.getPixelForValue(idx), g = ch.ctx; g.save(); g.strokeStyle = "rgba(230,237,247,.55)"; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x, ch.chartArea.top); g.lineTo(x, ch.chartArea.bottom); g.stroke(); g.restore(); }};
+    const refl = {id:"fxref", afterDatasetsDraw(ch){ const g = ch.ctx, y = ch.scales.y, x0 = ch.chartArea.left;
+      const marks = tab==="sl"? [["Summit", imp()? S.loc.top : S.loc.top/FT], ["Base", imp()? S.loc.base : S.loc.base/FT]] : tab==="t"? [["Freezing", imp()? 32 : 0]] : [];
+      marks.forEach(([t,v]) => { const py = y.getPixelForValue(v); if(py < ch.chartArea.top || py > ch.chartArea.bottom) return; g.save(); g.strokeStyle = "rgba(230,237,247,.8)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, py); g.lineTo(ch.chartArea.right, py); g.stroke();
+        g.font = "700 10px Inter, system-ui, sans-serif"; const w = g.measureText(t).width + 10; g.fillStyle = "#0b0b0d"; g.fillRect(x0+2, py-8, w, 16); g.strokeRect(x0+2, py-8, w, 16); g.fillStyle = "#e6edf7"; g.fillText(t, x0+7, py+4); g.restore(); }); }};
+    const thin = X.members.map(r => ({type:"line", data:r, borderColor:"rgba(125,170,252,.28)", borderWidth:1, pointRadius:0, tension:.3, spanGaps:true}));
+    const bold = tab==="s3"? {type:"bar", data:X.blend, backgroundColor:"#3b82f6", barPercentage:1, categoryPercentage:1, grouped:false}
+                           : {type:"line", data:X.blend, borderColor:"#93c5fd", borderWidth:3.5, pointRadius:0, tension:.3, spanGaps:true};
+    const pick = (ev, ch) => { const k = Math.round(ch.scales.x.getValueForPixel(ev.x)); if(isNum(k) && k >= 0 && k < T.length && k !== idx){ idx = k; read(); ch.draw(); S.charts.fxp?.draw?.(); } };
+    o.onHover = (ev, _, ch) => pick(ev, ch); o.onClick = (ev, _, ch) => pick(ev, ch);
+    o.events = ["mousemove","mousedown","click","touchstart","touchmove"];
+    S.charts.fx = new Chart($("#cFX"), {data:{labels, datasets:[...(tab==="s3"? [bold, ...thin] : [...thin, bold])]}, options:o, plugins:[cursor, refl]});
+    // precipitation strip: chance of precip, colored by type, over cloud cover
+    const p = chartBase(); p.plugins.legend = {display:false}; p.plugins.tooltip = {enabled:false};
+    p.scales.x.ticks.display = false; p.scales.y = {min:0, max:100, ticks:{color:"#8b9cba", font:{size:9}, stepSize:50, callback:v=>v+"%"}, grid:{color:"#1a2540"}, border:{display:false}};
+    const chance = X.bl.map((c,k) => { const pp = C.pop.get(T[k]); return pp && pp[1]? Math.round(100*pp[0]/pp[1]) : c && c.P >= 0.1? 100 : 0; });
+    S.charts.fxp = new Chart($("#cFXp"), {data:{labels, datasets:[
+      {type:"bar", data:chance, backgroundColor:X.bl.map(c => kc[ptype(c)] || "#60a5fa"), barPercentage:1, categoryPercentage:.85},
+      {type:"line", data:X.bl.map(c => c && isNum(c.CC)? c.CC : null), borderWidth:0, pointRadius:0, fill:"origin", backgroundColor:"rgba(120,130,150,.22)", tension:.3}]}, options:p, plugins:[cursor]});
+    read();
+  };
+  requestAnimationFrame(draw);
+  sh.querySelectorAll("#fxTabs button").forEach(b => b.onclick = () => { tab = b.dataset.k; idx = null; sh.querySelectorAll("#fxTabs button").forEach(x=>x.classList.toggle("on", x===b)); draw(); });
+  sh.querySelectorAll("#fxDays button").forEach(b => b.onclick = () => { days = S.fxDays = +b.dataset.d; idx = null; sh.querySelectorAll("#fxDays button").forEach(x=>x.classList.toggle("on", x===b)); draw(); });
+  const close = () => { ["fx","fxp"].forEach(k => { try{ S.charts[k]?.destroy?.(); }catch(e){} delete S.charts[k]; }); sh.classList.remove("on"); document.body.style.overflow = ""; };
+  $("#fxClose").onclick = close; sh.onclick = ev => { if(ev.target === sh) close(); };
+}
+const openSL = () => openFX("sl");
 /* ================= Backcountry (Tour mode) =================
    Snowline only shows weather facts and the avalanche center's own forecast. It never rates avalanche danger,
    never calls a slope or a day safe, and never recommends where or whether to go. */
