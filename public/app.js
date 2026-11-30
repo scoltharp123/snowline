@@ -2372,7 +2372,7 @@ function agreeHTML(C, N, winTot, conf){
   const lo = Math.min(q(.2), winTot), hi = Math.max(q(.8), winTot), max = Math.max(v[v.length-1], hi) * 1.05 || 1, pos = x => Math.max(0, Math.min(100, x/max*100));
   const word = {hi:"High", md:"Medium", lo:"Low"}[conf.lvl] || "Medium";
   const note = conf.lvl==="hi"? "The weather models agree." : conf.lvl==="md"? "The weather models mostly agree." : "The weather models disagree, so this may change.";
-  const r = `${fmtSnow(lo,0).replace(/"|\s?cm/,"")}–${fmtSnow(hi,0)}`;
+  const r = fmtSnow(lo,0) === fmtSnow(hi,0)? fmtSnow(hi,0) : `${fmtSnow(lo,0).replace(/"|\s?cm/,"")}–${fmtSnow(hi,0)}`;   /* "2–2″" reads like a typo */
   return `<button class="conf-b" data-tip="conf" aria-label="About forecast confidence">
     <div class="cf-h"><span class="cf-l c-${conf.lvl}">${word} confidence</span><span class="cf-r">Next ${N} days: <b>${fmtSnow(winTot,0)}</b>, likely ${r}</span></div>
     <div class="cf-bar"><i class="cf-rng" style="left:${pos(lo)}%;width:${Math.max(2, pos(hi)-pos(lo))}%"></i><i class="cf-me" style="left:${pos(winTot)}%"></i></div>
@@ -2544,6 +2544,14 @@ function countUp(el, ms = 650){ const m = el.textContent.match(/^(\D*)(\d+)(.*)$
 function introAnim(){
   if(!S.grown && !reduceMotion() && !$("#app").classList.contains("stale")){ const ss = $("#snowCard .ss"); if(ss){ S.grown = true; ss.classList.add("grow"); countUp(ss.querySelector(".ss-big")); ss.querySelectorAll(".t-tot").forEach(t => { if(t.childElementCount === 0) countUp(t); }); setTimeout(()=>ss.classList.remove("grow"), 1400); } }
   powderBurst();
+  barsTip();
+}
+function barsTip(){
+  if(store.get("tipBars") || document.querySelector(".sheet.on") || !$("#snowCard .ss-r")) return;
+  setTimeout(()=>{ if(store.get("tipBars") || document.querySelector(".sheet.on") || $("#barTip")) return; const ss = $("#snowCard .ss"); if(!ss) return; store.set("tipBars", 1);
+    const t = document.createElement("div"); t.id = "barTip"; t.className = "bar-tip"; t.innerHTML = `<span>👆 <b>Tap a day</b> for details · <b>hold and slide</b> to scrub through the days</span><button aria-label="Got it">Got it</button>`;
+    ss.after(t); const bye = () => { t.classList.add("out"); setTimeout(()=>t.remove(), 250); }; t.querySelector("button").onclick = bye; setTimeout(bye, 9000);
+    document.addEventListener("click", e => { if(e.target.closest?.("#snowCard [data-bd]")) bye(); }, {once:true}); }, 1800);
 }
 function powderBurst(){
   const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500)? ob0 : null;
@@ -4733,7 +4741,14 @@ const startLoc = linked || last || PRESETS[0];
 S.loc = startLoc; updateTop(); showView(); load(startLoc); checkAlerts();
 
 setTimeout(()=>{ checkSharedList(); syncPull(); }, 600);
-if(!store.get("welcomed") && !linked && !last && !S.favs.length) setTimeout(openWelcome, 700); else if(!store.get("welcomed")) store.set("welcomed", 1);
+// First run. Someone opening a friend's link lands on that forecast first (no setup in the way); after a short look
+// they get a gentle "make it yours" nudge, and the next time they open Snowline the welcome runs with that spot starred.
+if(!store.get("welcomed") && !linked && !last && !S.favs.length) setTimeout(()=>{ const ln = store.get("wlFrom", null); openWelcome(); if(ln){ W.picks.add(ln); W.touched = true; renderWelcome(); } }, 700);
+else if(!store.get("welcomed") && linked && !S.favs.length){ const nm = new URLSearchParams(location.search).get("s"); if(nm) store.set("wlFrom", nm);
+  if(store.get("wlNudged")) setTimeout(()=>{ openWelcome(); if(nm){ W.picks.add(nm); W.touched = true; renderWelcome(); } }, 1200);
+  else setTimeout(()=>{ if(store.get("welcomed") || document.querySelector(".sheet.on")) return; store.set("wlNudged", 1); const b = document.createElement("div"); b.className = "wl-nudge"; b.innerHTML = `<span><b>New to Snowline?</b> Set it up for you in 10 seconds.</span><button class="btn primary sm" id="wlnGo">Set up</button><button class="wl-nx" aria-label="Not now">✕</button>`; document.body.appendChild(b);
+    b.querySelector("#wlnGo").onclick = () => { b.remove(); openWelcome(); if(nm){ W.picks.add(nm); W.touched = true; renderWelcome(); } }; b.querySelector(".wl-nx").onclick = () => { b.remove(); store.set("welcomed", 1); }; }, 25000); }
+else if(!store.get("welcomed")) store.set("welcomed", 1);
 $("#setInstall").onclick = () => { closeSheet("setSheet"); openInstall(); };
 $("#setWelcome").onclick = () => { closeSheet("setSheet"); openWelcome(); };
 $("#setStatus").onclick = () => { closeSheet("setSheet"); openStatus(); };
