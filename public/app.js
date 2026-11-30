@@ -712,9 +712,10 @@ async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60
   if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")) render();          // first reading: redraw with the measured numbers
   return o; }
 // The OSU snow pillow by the Nordic Center (via Synoptic): a second, independent snow measurement next to the snow plot
-function pillowRow(J){ const Q = J?.pillow; if(!Q || !(Date.now() - Q.at < 2*3600e3)) return "";
-  const P = J.plot, agree = P && isNum(P.new24) && isNum(Q.new24) && P.new24 >= 1 ? Math.abs(P.new24 - Q.new24) <= Math.max(1, 0.3*P.new24) : null;
-  return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow` : ""}</span><small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
+function pillowRow(J){ const Q = J?.pillow; if(!Q || !(Date.now() - Q.at < 8*3600e3)) return "";
+  const ago = Date.now() - Q.at, asOf = ago > 75*60e3? ` · as of ${new Date(Q.at).toLocaleTimeString([], {hour:"numeric", minute: new Date(Q.at).getMinutes()? "2-digit" : undefined})}` : "";
+  const P = J.plot, agree = P && ago < 2*3600e3 && isNum(P.new24) && isNum(Q.new24) && P.new24 >= 1 ? Math.abs(P.new24 - Q.new24) <= Math.max(1, 0.3*P.new24) : null;
+  return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow` : ""}</span><small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft${asOf} · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
 const PILLOW_FT = 6375;
 async function loadBachLive(L0){
   try{

@@ -35,9 +35,11 @@ export async function pillowSeries(force) {
   return out;
 }
 // New snow and new water in a time window, from hourly medians (sensors jitter; a 3-hour median filter removes spikes)
-export function pillowWindow(P, fromMs, toMs = Date.now()) {
+// The pillow sends its 10-minute readings in batches every few hours, so a reading can be hours old; maxAge decides
+// how old is still useful (the app says "as of"; alerts want something recent)
+export function pillowWindow(P, fromMs, toMs = Date.now(), maxAge = 8 * 3600e3) {
   if (!P?.pts?.length) return null;
-  const last = P.pts.at(-1)[0]; if (Date.now() - last > 2 * 3600e3) return null;            // stale: say nothing
+  const last = P.pts.at(-1)[0]; if (Date.now() - last > maxAge) return null;            // too old: say nothing
   const hrs = new Map(); for (const [ms, d, w, f] of P.pts) { if (ms < fromMs || ms > toMs) continue; const h = Math.floor(ms / 36e5); const a = hrs.get(h) || []; a.push([d, w, f]); hrs.set(h, a); }
   if (hrs.size < Math.min(4, Math.floor((toMs - fromMs) / 36e5))) return null;
   const med = (a, k) => { const v = a.map(x => x[k]).filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
@@ -48,7 +50,7 @@ export function pillowWindow(P, fromMs, toMs = Date.now()) {
 }
 export async function pillowNow() {
   try { const P = await pillowSeries(); if (!P || P.error) return P?.error ? { error: P.error } : null;
-    const w24 = pillowWindow(P, Date.now() - 24 * 3600e3), w3 = pillowWindow(P, Date.now() - 3 * 3600e3);
+    const end = P.pts?.at(-1)?.[0] || Date.now(), w24 = pillowWindow(P, end - 24 * 3600e3), w3 = pillowWindow(P, end - 3 * 3600e3);
     return w24 ? { new24: w24.snow, water24: w24.water, slr: w24.slr, new3: w3?.snow ?? null, depthIn: w24.depthIn, tC: w24.tC, at: w24.lastAt, ft: w24.ft } : null;
   } catch (e) { return { error: String(e.message || e) }; }
 }

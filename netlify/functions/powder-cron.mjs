@@ -12,7 +12,7 @@ export default async () => {
   if (ov.inches < 2) return;
   // Second sensor: the OSU snow pillow sits a few hundred yards away at nearly the same height. When it's reporting,
   // it must agree (at least half the plot's number) or nothing goes out.
-  try { const P = await pillowSeries(); const since = Date.now() - 13 * 3600e3, w = P && !P.error ? pillowWindow(P, since) : null;
+  try { const P = await pillowSeries(); const since = Date.now() - 13 * 3600e3, w = P && !P.error ? pillowWindow(P, since, Date.now(), 4 * 3600e3) : null;   // only a recent batch counts for an alert
     if (w && Number.isFinite(w.snow)) { if (w.snow < Math.max(1, ov.inches * 0.5)) { console.log(`powder: plot ${ov.inches}" but pillow ${w.snow}"; not sending`); return; } ov.pillow = w.snow; }
   } catch (e) {}
   // Cross-check: the snow plot can jump on drifting wind or a wet-snow clump. Only call it new snow when the models
