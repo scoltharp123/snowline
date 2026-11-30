@@ -78,8 +78,12 @@ export const ymd = (d) => new Date(d).toISOString().slice(0, 10);
 export const daysAgo = (n) => ymd(Date.now() - n * 864e5);
 
 // "new snow" from an hourly depth series: largest rise above the running minimum (robust to settling and sensor noise)
+// New snow from a depth series: biggest rise from a prior low, after a 3-hour median filter so one bad reading
+// (wind, ice on the sensor, a bird) can't read as snowfall
 export function newSnowFrom(series) {
+  const v = series.filter(x => x != null && isFinite(x)); if (v.length < 2) return 0;
+  const s = v.map((_, i) => { const w = v.slice(Math.max(0, i - 1), i + 2).sort((a, b) => a - b); return w[Math.floor(w.length / 2)]; });
   let best = 0, min = Infinity;
-  for (const v of series) { if (v == null) continue; min = Math.min(min, v); best = Math.max(best, v - min); }
+  for (const x of s) { min = Math.min(min, x); best = Math.max(best, x - min); }
   return best;
 }

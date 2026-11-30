@@ -1,6 +1,7 @@
 // POST /api/push   {action:"subscribe", sub, spots, prefs} | {action:"unsubscribe", endpoint} | {action:"test", endpoint}
 import { json } from "../lib/shared.mjs";
-import { subs, subKey, send, buildAlert, buildBrief, combine } from "../lib/push.mjs";
+import { subs, subKey, send, buildAlert, buildBrief, combine, plotOvernight } from "../lib/push.mjs";
+import { fetchFeed } from "../lib/plot.mjs";
 
 export default async (req) => {
   if (req.method === "GET") return json({ publicKey: process.env.VAPID_PUBLIC_KEY || null });
@@ -35,7 +36,8 @@ export default async (req) => {
   if (b.action === "test") {
     const rec = b.endpoint && await s.get(subKey(b.endpoint), { type: "json" });
     if (!rec) return json({ error: "not subscribed" }, { status: 404 });
-    const alert = combine(await buildAlert(rec).catch(() => null), await buildBrief(rec, true).catch(() => null));
+    let ov = null; try { ov = plotOvernight(await fetchFeed()); } catch (e) {}
+    const alert = combine(await buildAlert(rec, ov).catch(() => null), await buildBrief(rec, true, ov).catch(() => null));
     const res = await send(rec.sub, alert ? { ...alert, title: "Test · " + alert.title } : { title: "Snowline alerts are on ❄️", body: `You'll hear from us around 6am when ${rec.spots.map(x => x.name.replace(/,\s*[A-Z]{2}$/, "")).slice(0, 3).join(", ")} gets snow.`, url: "/#alerts", tag: "snowline-test" });
     return json({ ok: res === "ok", result: res });
   }

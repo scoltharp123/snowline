@@ -19,9 +19,9 @@ export default async () => {
       if (n?.state === "soon" && n.totIn >= 0.5) { const mins = Math.round((n.startMs - Date.now()) / 60e3); if (mins >= 10 && mins <= 75 && (!hit || n.totIn > hit.n.totIn)) hit = { sp, n, mins }; }
     }
     if (!hit) continue;
-    const { sp, n, mins } = hit, amt = n.totIn >= 1 ? `About ${Math.round(n.totIn)}″` : "A little snow";
+    const { sp, n, mins } = hit, amt = n.peakRate >= 1 ? "Heavy at times" : n.peakRate >= 0.4 ? "Steady snow" : "Light snow";   // how hard, not a promised total: one short-range model can't pin inches
     const r = await send(rec.sub, { title: `❄️ Snow starts at ${short(sp.name)} in about ${Math.max(10, Math.round(mins / 5) * 5)} min`,
-      body: `${amt}${n.endMs ? ` by ${clock(n.endMs, n.off)}` : " in the next few hours"}${n.peakRate >= 0.4 ? `, heaviest around ${clock(n.peakMs, n.off)}` : ""}.`,
+      body: `${amt}${n.peakRate >= 0.4 ? `, heaviest around ${clock(n.peakMs, n.off)}` : ""}${n.endMs ? `, easing around ${clock(n.endMs, n.off)}` : ""}.`,
       url: `/?s=${encodeURIComponent(sp.name)}`, tag: "snowline-nowcast" });
     if (r === "ok") { sent++; rec.nc[sp.name] = Date.now(); await s.setJSON(b.key, rec); } else if (r === "gone") await s.delete(b.key);
   }
