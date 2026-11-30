@@ -263,6 +263,10 @@ function ensureSeason(){
 function bandElev(){ const L=S.loc; const ft = S.band==="base"? L.base : S.band==="mid"? (L.base+L.top)/2 : L.top; return ft/FT; }
 function nowKey(){ const t = new Date(Date.now() + S.data.offset*1000); return t.toISOString().slice(0,13)+":00"; }
 
+function liveSLR(){ if(!/^Mt\. Bachelor/.test(S.loc?.name||"")) return null; const Q = LIVE_C.bach?.j?.pillow;
+  if(!Q || !(Date.now() - Q.at < 8*3600e3) || !(Q.new24 >= 2) || !(Q.water24 >= 0.15) || !isNum(Q.slr)) return null;
+  const ob = plotObs(); if(ob?.disagree) return null;                      // sensors disagree: don't tune to either
+  return Math.max(5, Math.min(25, Q.slr)); }
 function computeAt(e){
   const D = S.data, ref = D.ref, nk = nowKey();
   const time = D.time, n = time.length;
@@ -272,11 +276,16 @@ function computeAt(e){
   // Bachelor: tuned to the resort's own reports when there are enough graded storms; elsewhere, to the snow gauge
   const cal = S.learnOn ? learned() : null, rfix = S.learnOn ? S.extras[S.loc?.name]?.verify?.resort?.fix : null, fix = rfix || cal?.slrFix || 1;
   const leadOf = i => { const dd = (i - nowIdx)/24; return dd <= 1.5 ? 1 : dd <= 4 ? 3 : 5; };
+  // The storm that's falling now: the OSU snow pillow measures how much snow each inch of water is making. The next 24 h
+  // of the same storm lean halfway toward that (fading out by tomorrow), because the air mass rarely changes that fast.
+  const live = liveSLR();
   const per = {}; // id -> hourly {snow, Te, slr, sl}
   for(const id of Object.keys(D.models)){
     const m = D.models[id]; const idx = new Map(m.time.map((t,i)=>[t,i]));
     per[id] = time.map((t,k)=>{ const i = idx.get(t); if(i==null) return null; const cf = cal?.corr?.[leadOf(k)]?.[id] ?? 1;
-      const v = snowAt(isNum(m.P[i])? m.P[i]*cf : m.P[i], m.T[i], m.FL?.[i], ref, e); if(v && fix!==1){ v.snow *= fix; v.slr *= fix; } return v; });
+      const v = snowAt(isNum(m.P[i])? m.P[i]*cf : m.P[i], m.T[i], m.FL?.[i], ref, e); if(v && fix!==1){ v.snow *= fix; v.slr *= fix; }
+      if(v && live && k >= nowIdx && k < nowIdx + 24 && v.snow > 0 && (v.frac ?? 1) >= 0.85 && v.slr > 0){ const w = 0.5*(1 - (k - nowIdx)/24), ns = v.slr*(1-w) + live*w, f = Math.max(0.6, Math.min(1.6, ns/v.slr)); v.snow *= f; v.slr *= f; }
+      return v; });
   }
   // consensus hourly
   const wOf = (id, k) => MODELS.find(m=>m.id===id).w * learnedW(id, leadOf(k));
@@ -438,7 +447,7 @@ function bucketRanges(C){
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
   const nowLbl = (()=>{ const d = new Date(); return DOW[d.getDay()]+" "+d.getDate()+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
-  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.measured? `<span class="u meas">Measured</span>` : `<span class="u">Estimated</span>`}</div></div>
+  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
 }
 
@@ -526,7 +535,7 @@ function render(){
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">No signal · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
-    ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null}); })()}
+    ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     ${/* ski-quality colors are explained by the ⓘ on the title (the legend row is gone) */""}
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     ${glance}
@@ -706,16 +715,20 @@ function renderTrend(st){ try{
 // Bachelor's snow plot (hourly depth sensor near West Village), shared by Mt. Bachelor and Bachelor Nordic.
 const PLOT_FT = 6400;
 function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return null;
-  return {name: "Bachelor's snow plot", new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC}; }
+  const Q = j.pillow && Date.now() - j.pillow.at < 2*3600e3? j.pillow : null;   // the OSU snow pillow, only when its batch is recent enough to compare
+  // Two sensors a few hundred yards apart should read about the same; when they don't (wind drifting snow onto one,
+  // ice on a sensor), neither number is trustworthy as "measured"
+  const disagree = Q && isNum(Q.new24) && isNum(P.new24) && Math.max(P.new24, Q.new24) >= 2 && Math.abs(P.new24 - Q.new24) > Math.max(2, 0.5*Math.max(P.new24, Q.new24));
+  return {name: "Bachelor's snow plot", new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, disagree, confirmed: Q && !disagree && isNum(Q.new24) && P.new24 >= 1}; }
 async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60e3) return o;
   o = LIVE_C.bach = {at: Date.now(), j: await api("/bachlive")};
-  if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")) render();          // first reading: redraw with the measured numbers
+  if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")){ if(S.ctx){ S.ctx.zc = {}; S.ctx.Cbase = S.ctx.Ctop = null; } render(); }          // first reading: redraw with the measured numbers
   return o; }
 // The OSU snow pillow by the Nordic Center (via Synoptic): a second, independent snow measurement next to the snow plot
 function pillowRow(J){ const Q = J?.pillow; if(!Q || !(Date.now() - Q.at < 8*3600e3)) return "";
   const ago = Date.now() - Q.at, asOf = ago > 75*60e3? ` · as of ${new Date(Q.at).toLocaleTimeString([], {hour:"numeric", minute: new Date(Q.at).getMinutes()? "2-digit" : undefined})}` : "";
   const P = J.plot, agree = P && ago < 2*3600e3 && isNum(P.new24) && isNum(Q.new24) && P.new24 >= 1 ? Math.abs(P.new24 - Q.new24) <= Math.max(1, 0.3*P.new24) : null;
-  return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow` : ""}</span><small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft${asOf} · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
+  return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow${liveSLR()? ", tuning the next 24 h" : ""}` : ""}</span><small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft${asOf} · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
 const PILLOW_FT = 6375;
 async function loadBachLive(L0){
   try{
@@ -2518,7 +2531,8 @@ function goodMorningHTML(C, SIM){
     store.set(key, S.gmSession);
     const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx?.e*FT) <= 1500)? ob0 : null, c = C.cons[C.nowIdx];
     const parts = [];
-    if(ob && isNum(ob.new24)) parts.push(ob.new24 >= 0.5? `<b>${fmtSnow(ob.new24, 0)}</b> overnight at ${/snow plot/i.test(ob.name)? "the plot" : "the sensor"}` : "no new snow overnight");
+    if(ob && ob.disagree) parts.push("snow sensors disagree overnight, check the cams");
+    else if(ob && isNum(ob.new24)) parts.push(ob.new24 >= 0.5? `<b>${fmtSnow(ob.new24, 0)}</b> overnight at ${/snow plot/i.test(ob.name)? "the plot" : "the sensor"}` : "no new snow overnight");
     else if(isNum(C.past24) && C.past24 >= 0.5) parts.push(`about ${fmtSnow(C.past24, 0)} overnight (est.)`);
     if(c && isNum(c.Te)) parts.push(fmtT(c.Te));
     const ds = SIM? daySummary(C, SIM, C.days[0]) : null; if(ds?.best && ds.best.avg >= 5) parts.push(`${qWord(ds.best.avg)} ${hl(ds.best.from)}–${hl(ds.best.to)}`);   /* only worth saying when it's good */
@@ -2562,7 +2576,7 @@ function barsTip(){
 }
 function powderBurst(){
   const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500)? ob0 : null;
-  if(!ob || !isNum(ob.new24) || ob.new24 < (imp()? 6 : 6)) return;            // measured, not forecast: 6″+ in 24 h
+  if(!ob || ob.disagree || !isNum(ob.new24) || ob.new24 < (imp()? 6 : 6)) return;            // measured, not forecast: 6″+ in 24 h
   const key = `pb|${S.loc.name}|${todayStr()}`; if(store.get(key)) return; store.set(key, 1);
   setTimeout(()=>{ toast(`❄️ ${fmtSnow(ob.new24, 0).replace('"',"″")} fresh at ${/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor"} · measured`);
     if(reduceMotion()) return; fallSet(1.2, 0, 270); setTimeout(()=>fallFromForecast(), 3200); }, 700);
@@ -2737,7 +2751,7 @@ function renderNowcast(){
     // Live storm tracker: what's measured so far (snow plot at Bachelor, the nearest snow sensor elsewhere, only when it's
     // near this elevation) + what's still coming + when it comes down hardest
     const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx.e*FT) <= 1500)? ob0 : null;
-    const fell = ob && isNum(ob.new24) && ob.new24 >= 0.5 ? `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}` : "";
+    const fell = ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}` : "";
     const more = n.totIn >= 0.3? `${fmtSnow(n.totIn, n.totIn<1?1:0)} more${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : hard(n.nowRate);
     const peak = n.peakRate >= 0.4 && n.peakMs > Date.now() + 30*60e3 ? `heaviest around ${ncClock(n.peakMs)}` : "";
     h = `<div class="nc nc-now nc-live"><div class="nc-i">❄️</div><div class="nc-t"><span class="nc-live-h"><span class="nc-dot"></span>Snowing now</span><span class="nc-x">${[fell, more, peak].filter(Boolean).join(" · ")}</span></div></div>`;

@@ -54,3 +54,12 @@ export async function pillowNow() {
     return w24 ? { new24: w24.snow, water24: w24.water, slr: w24.slr, new3: w3?.snow ?? null, depthIn: w24.depthIn, tC: w24.tC, at: w24.lastAt, ft: w24.ft } : null;
   } catch (e) { return { error: String(e.message || e) }; }
 }
+// One line per snowy day: what the pillow measured (new snow, water, snow-to-liquid ratio). Builds Bachelor's own
+// season record of how dense its storms really are, for tuning Snowline's ratio over time.
+export async function logPillowDay(now) {
+  if (!now || !(now.new24 >= 2) || !(now.water24 >= 0.15) || !Number.isFinite(now.slr)) return;
+  try { const st = store("snowline-pillow"), d = new Date(now.at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    const L = (await st.get("slrlog", { type: "json" })) || {}; const prev = L[d];
+    if (!prev || now.new24 > prev.snow) { L[d] = { snow: now.new24, water: now.water24, slr: now.slr }; const keys = Object.keys(L).sort().slice(-200); await st.setJSON("slrlog", Object.fromEntries(keys.map(k => [k, L[k]]))); }
+  } catch (e) {}
+}

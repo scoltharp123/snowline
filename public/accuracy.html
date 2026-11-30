@@ -37,6 +37,7 @@ h1{font-size:30px;line-height:1.15}.lead{color:#c9d4e3;margin:10px 0 22px}
 <p class="lead">Every morning Snowline saves its own snow forecast. After each storm it compares that forecast with what actually fell, using government snow gauges and Mt. Bachelor's own snow report. Here's the season so far.</p>
 <div id="hero"></div>
 <div id="spots"><div class="loading">Grading every spot…</div></div>
+<div id="alerts"></div>
 <a class="cta" href="/">Open the forecast</a>
 <div class="card how"><h2>How it's graded</h2><div class="sub">Same rules for every spot</div>
 <p><b>The forecast:</b> the one Snowline showed the morning before each snow day, saved automatically and never edited afterward.</p>
@@ -80,6 +81,17 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
   document.getElementById("hero").innerHTML = storms
     ? `<div class="hero"><div class="big">${within}<small>/${storms}</small></div><div><b>storms forecast within 2″ this season</b><br><span class="muted">Across Central Oregon, graded against what actually fell.</span></div></div>`
     : `<div class="hero"><div class="big">🎯</div><div><b>The season's first grades are coming</b><br><span class="muted">Snowline saves its forecast every morning and grades it after each storm. Check back after the next snowfall.</span></div></div>`;
+})();
+// Alerts: every forecast alert Snowline sends is logged once, then graded against Mt. Bachelor's snow plot
+(async () => {
+  let A; try { A = await (await fetch("/api/alertlog")).json(); } catch (e) { return; }
+  const T = {eve:"Night-before call", forecast:"Snow coming", watch:"Storm watch"}, inch = v => v == null ? "—" : Math.round(v) + "″";
+  const G = {hit:["On target","#4ade80"], over:["Less fell","#fbbf24"], under:["More fell","#60a5fa"]};
+  const rows = (A.recent || []).filter(a => a.grade && a.grade !== "nodata").slice(0, 8);
+  document.getElementById("alerts").innerHTML = `<div class="card"><h2>Snow alerts</h2><div class="sub">${A.graded ? `<b>${A.hits} of ${A.graded}</b> forecast alerts on target this season, graded against Mt. Bachelor's snow plot` : "Every forecast alert is logged when it's sent and graded against Mt. Bachelor's snow plot once its time window passes. The first grades appear after the next alert."}</div>
+    ${rows.map(a => `<div class="row"><span>${T[a.type] || a.type} · ${new Date(a.from.slice(0,10)+"T12:00").toLocaleDateString([], {month:"short", day:"numeric"})}</span><span class="r" style="color:${G[a.grade]?.[1]}">${G[a.grade]?.[0] || ""}</span><small>Said ${inch(a.lo)}–${inch(a.hi)} · plot measured ${inch(a.measured)}</small></div>`).join("")}
+    ${A.pending ? `<div class="row"><span class="muted">${A.pending} waiting to be graded</span><span class="r"></span></div>` : ""}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">On target means the measured snow landed in the alert's range, give or take: the snow plot sits at 6,400 ft, below most alert elevations.</p></div>`;
 })();
 </script>
 </body></html>

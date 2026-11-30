@@ -2,7 +2,7 @@
 // Cached at the edge for 5 minutes so every Snowline user shares one call. ?raw=1 shows the feed's first readings.
 import { json } from "../lib/shared.mjs";
 import { fetchFeed, pacific, logPlot, plotHours, newSnow, PLOT_FT } from "../lib/plot.mjs";
-import { pillowNow, pillowSeries } from "../lib/pillow.mjs";
+import { pillowNow, pillowSeries, logPillowDay } from "../lib/pillow.mjs";
 
 const ORDER = [["summit", "Summit"], ["northwest", "Northwest"], ["pine", "Pine Marten"], ["cloud", "Cloudchaser"], ["sunrise", "Sunrise"], ["village", "West Village"], ["snowplot", "Snow plot"]];
 const num = v => { const n = typeof v === "string" ? parseFloat(v) : v; return Number.isFinite(n) ? n : null; };
@@ -45,7 +45,7 @@ export default async (req) => {
       seen.add(name); lifts.push({ name, rank: hit < 0 ? 99 : hit, ...x, hist });
     }
     lifts.sort((a, b) => a.rank - b.rank);
-    const pillow = await pillowNow();                                                   // the OSU snow pillow, when Synoptic access is set up
+    const pillow = await pillowNow();  try { await logPillowDay(pillow); } catch (e) {}                                                   // the OSU snow pillow, when Synoptic access is set up
     return json({ lifts, plot, pillow: pillow && !pillow.error ? pillow : null, at: Date.now(), link: "https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" }, { cache: 300 });
   } catch (e) {
     return json({ lifts: [], error: String(e.message || e) }, { cache: 120 });

@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { plotHours, newSnow, pacific } from "./plot.mjs";
+import { addDays } from "./alertlog.mjs";
 import { store, getJSON, nearestStations, awdbData, daysAgo, ymd } from "./shared.mjs";
 
 export function vapid() {
@@ -140,7 +141,8 @@ export async function buildAlert(sub, ov) {
         const [, lab] = WIN[rule.win] || WIN.d3, x = fcSnow(sub, sp, ms, N[rule.win] || 3);
         if (x.v < rule.inches || x.lo < rule.inches * 0.7 || x.agree < 0.75) continue;   // most models must back it
         const pk = ms.dates.slice(0, N[rule.win] || 3).map(d => [d, fcSnow(sub, sp, ms, 0, d).v]).sort((a, b) => b[1] - a[1])[0];
-        hits.push({ kind: "fc", v: x.v, x, rank: x.v * 0.6, name: short, full: sp.name, powder: ms.cold && x.v >= 4, lab,
+        const dd = ms.dates.slice(0, N[rule.win] || 3);
+        hits.push({ kind: "fc", v: x.v, x, rank: x.v * 0.6, name: short, full: sp.name, powder: ms.cold && x.v >= 4, lab, win: [`${dd[0]}T06`, `${addDays(dd.at(-1), 1)}T06`],
           peak: pk && pk[1] >= x.v * 0.5 ? DOW[new Date(pk[0] + "T12:00:00Z").getUTCDay()] : null });
       }
     }
@@ -156,7 +158,8 @@ export async function buildAlert(sub, ov) {
   const first = top.kind === "night" ? `Measured at ${top.where}.`
     : `${top.lab[0].toUpperCase() + top.lab.slice(1)}${top.peak ? `, mostly ${({Sun:"Sunday",Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday"})[top.peak]}` : ""}.`;
   const also = list.slice(1, 4).map(h => `${h.name} ${amt(h)}${h.kind === "night" ? " overnight" : ""}`);
-  return { title, body: first + (also.length ? ` Also: ${also.join(", ")}.` : ""), url: "/?s=" + encodeURIComponent(top.full), tag: "snowline-daily" };
+  return { title, body: first + (also.length ? ` Also: ${also.join(", ")}.` : ""), url: "/?s=" + encodeURIComponent(top.full), tag: "snowline-daily",
+    log: list.slice(0, 4).filter(h => h.kind === "fc").map(h => ({ spot: h.full, from: h.win[0], to: h.win[1], lo: h.x.lo, hi: h.x.hi, v: h.x.v })) };
 }
 
 // ---- Morning brief ----
@@ -247,14 +250,14 @@ export async function buildWatch(sub) {
     const short = shortName(sp.name), dow = d => DOW[new Date(d + "T12:00:00Z").getUTCDay()];
     const when = st.e > st.s ? `${dow(ms.dates[st.s])}–${dow(ms.dates[st.e])}` : dow(ms.dates[st.s]);
     const amt = snowAmt(st, metric);
-    out.push({ key, v: st.v, spot: sp.name,
+    out.push({ key, v: st.v, spot: sp.name, log: { spot: sp.name, from: `${ms.dates[st.s]}T06`, to: `${addDays(ms.dates[st.e], 1)}T06`, lo: st.lo, hi: st.hi, v: st.v },
       title: `🚨 Storm watch: ${amt} for ${short} ${when}`,
       line: `${short}: ${amt} ${when}, still a few days out, so it can shift. Tap to open the forecast.` });
   }
 
   if (!out.length) return null;
   out.sort((a, b) => b.v - a.v);
-  return { title: out[0].title, body: out.slice(0, 2).map(x => x.line).join("\n"), url: `/?s=${encodeURIComponent(out[0].spot)}#share`, tag: "snowline-watch", keys: out.map(x => x.key) };
+  return { title: out[0].title, body: out.slice(0, 2).map(x => x.line).join("\n"), url: `/?s=${encodeURIComponent(out[0].spot)}#share`, tag: "snowline-watch", keys: out.map(x => x.key), log: out.slice(0, 2).map(x => x.log) };
 }
 
 export function combine(alert, brief) {
@@ -319,7 +322,8 @@ export async function buildEve(sub) {
   const top = hits[0], cold = top.t != null && top.t <= -4, solid = top.lo >= min;
   return { title: `Tomorrow's the call ❄️ ${top.name}`,
     body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (solid ? (cold ? "\nCold and light. Set the alarm." : "\nSet the alarm.") : "\nCheck the morning numbers before you go."),
-    tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(top.full), dayKey };
+    tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(top.full), dayKey,
+    log: hits.slice(0, 2).map(h => ({ spot: h.full, from: nowKeyPT().slice(0, 13), to: `${new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}T${String(EVE_END).padStart(2, "0")}`, lo: h.lo, hi: h.hi, v: h.snow })) };
 }
 
 // Powder morning: what Bachelor's snow plot actually measured overnight (5pm → now), sent around 5:30am.
