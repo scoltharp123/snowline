@@ -209,7 +209,7 @@ async function load(loc){
   const snap = keep? null : await getSnap(loc.name); if(S.loc !== loc) return;
   if(keep) $("#app").classList.add("stale");
   else if(snap && Date.now()-snap.t < 36*3600e3){ $("#app").innerHTML = snap.html; $("#app").classList.add("stale"); }
-  else $("#app").innerHTML = `<div class="skel" style="height:64px"></div><div class="skel" style="height:230px"></div><div class="skel" style="height:190px"></div><div class="skel" style="height:150px"></div>`;
+  else $("#app").innerHTML = skelHTML();
   $("#upd").classList.add("on"); if(!keep) S.data = null; updateTop();
   // fire everything at once; show the forecast once most models are in (6s cap), let stragglers patch in
   const detPs = MODELS.map(m=>fetchDet(m, loc, ref));
@@ -548,7 +548,7 @@ function render(){
     <section class="card" id="repCard"></section>`)}
   ${grp("g-plan", "Plan your day", `<section class="card" id="workCard"></section><section class="card" id="roadCard"></section>
     ${S.mode==="skate"? `<section class="card" id="birkiePanel"></section>`:""}`)}
-  ${grp("g-storm", "Storm & elevation", `<section class="card ms-card"><button class="ms-open ms-in" onclick="openMtnSnow()"><span class="ms-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l6-11 4 7 3-4 5 8z"/><path d="M8 11l1.5-2 1.5 2"/></svg></span><span><b>See it on the mountain</b><small>Forecast snow by elevation, on the map</small></span><span class="ms-go">›</span></button></section><section class="card flk-card" id="flkRow">${flakeHTML(C, e)}</section><section class="card" id="stormCard"></section><section class="card" id="elevCard"></section><section class="card" id="elevCharts"><div id="sb-elev"></div></section><section class="card" id="miniMapCard"></section><section class="card" id="afdCard" hidden></section>`)}
+  ${grp("g-storm", "Storm & elevation", `<section class="card ms-card"><button class="ms-open ms-in" onclick="openMtnSnow()"><span class="ms-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l6-11 4 7 3-4 5 8z"/><path d="M8 11l1.5-2 1.5 2"/></svg></span><span><b>See it on the mountain</b><small>Forecast snow by elevation, on the map</small></span><span class="ms-go">›</span></button></section><section class="card" id="xsecCard"></section><section class="card flk-card" id="flkRow">${flakeHTML(C, e)}</section><section class="card" id="stormCard"></section><section class="card" id="elevCard"></section><section class="card" id="elevCharts"><div id="sb-elev"></div></section><section class="card" id="miniMapCard"></section><section class="card" id="afdCard" hidden></section>`)}
   ${grp("g-season", "Season so far", `<section class="card" id="seasonCard"></section>`)}
   ${grp("g-acc", "Models & accuracy", `<section class="card" id="modelsCard"><div class="card-h"><h2>Models & odds${tipI("models")}</h2></div><div id="sb-models"></div></section><section class="card" id="trackCard"></section>`)}
   ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
@@ -568,7 +568,7 @@ function render(){
   document.querySelectorAll("details.sec").forEach(d=>d.addEventListener("toggle", ()=>{ const id=d.dataset.sec; if(d.open){ S.open.add(id); renderSection(id); inner(d); } else S.open.delete(id); store.set("open",[...S.open]); }));
 
   renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
-  { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
+  { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
@@ -639,7 +639,8 @@ function setLiveT(name, pts){ try{
 }catch(e){} }
 // the forecast with live corrections applied (a copy; the raw forecast stays untouched for comparisons)
 function liveAdj(C, name){ const L = S.liveT[name]; if(!L) return C;
-  const cons = C.cons.map((c, i) => { const b = L.bias[C.time[i]]; return c && b? {...c, Te: c.Te + b} : c; });
+  // warmer/colder than forecast also means a higher/lower snow level (standard lapse rate, ~6.5°C per km), so the two never disagree
+  const cons = C.cons.map((c, i) => { const b = L.bias[C.time[i]]; return c && b? {...c, Te: c.Te + b, ...(isNum(c.sl)? {sl: c.sl + Math.max(-1500, Math.min(1500, b/0.0065))} : {})} : c; });
   // the daily highs/lows for the days those hours belong to are recomputed too, so the Daily list agrees with Right Now
   const dayIdx = new Map(C.days.map((d,k)=>[d,k])), touched = new Set();
   C.time.forEach((t,i) => { if(L.bias[t]){ const k = dayIdx.get(periodOf(t)[0]); if(k!=null) touched.add(k); } });
@@ -665,8 +666,12 @@ function renderTrend(st){ try{
   if(lo > 4 || hi < -4){ el.innerHTML = ""; return; }                                   // nowhere near freezing: not the question people are asking
   const tNow = meas.at(-1)[1], fz = fut.find(x => (tNow > 0.3? x[1] <= 0 : x[1] > 0.5) && x[0] > now), clock = i => hl(+F.time[i].slice(11,13)).replace("a","am").replace("p","pm");
   const wetAfter = fz && fut.some(x => x[0] >= fz[0] && x[2].P > 0.1), wetBefore = fut.some(x => x[0] < (fz?.[0] ?? 1e9) && x[2].P > 0.1 && (x[2].frac ?? 1) < 0.5);
-  const head = tNow > 0.3? (fz? `Below freezing by ${clock(fz[0])}${wetBefore && wetAfter? ". Rain turns to snow." : wetAfter? ". Snow on the way." : "."}` : `Stays above freezing${fut.some(x=>x[2].P>0.1)? ", so rain, not snow, here" : ""}.`)
-                         : (fz? `Above freezing by ${clock(fz[0])}.` : `Staying below freezing${fut.some(x=>x[2].P>0.1)? ": snow, not rain" : ""}.`);
+  // what falls is judged from the precipitation type (the same colors as the bars below), not the air temperature alone:
+  // at 33–35°F wet snow is common
+  const wetH = fut.filter(x => x[2].P > 0.1), snowH = wetH.filter(x => (x[2].frac ?? 1) >= 0.5).length, rainH = wetH.length - snowH;
+  const falls = !wetH.length? "" : rainH === 0? (tNow > 0.3? ": wet snow, not rain" : ": snow, not rain") : snowH === 0? ", so rain, not snow, here" : snowH >= rainH? ": mostly wet snow, some rain" : ": mostly rain, some wet snow";
+  const head = tNow > 0.3? (fz? `Below freezing by ${clock(fz[0])}${wetBefore && wetAfter? ". Rain turns to snow." : wetAfter? ". Snow on the way." : "."}` : `${wetH.length? "Hovering above freezing" : "Stays above freezing"}${falls}.`)
+                         : (fz? `Above freezing by ${clock(fz[0])}.` : `Staying below freezing${wetH.length? ": snow, not rain" : ""}.`);
   // drawing
   const W = 330, H = 126, padL = 30, padR = 6, top = 10, bot = 30, x0 = now - 24, x1 = now + 18;
   const yl = Math.min(lo, -1) - 1, yh = Math.max(hi, 1) + 1, X = i => padL + (i - x0) / (x1 - x0) * (W - padL - padR), Y = t => top + (yh - t) / (yh - yl) * (H - top - bot);
@@ -767,9 +772,20 @@ function renderHourStrip(C, SIM){
       <div class="hc-p" style="border-color:${pc==null? "transparent" : pc>=20?PT[ty==="none"?"snow":ty]:"#2a2a2e"};color:${pc>=20?PT[ty==="none"?"snow":ty]:"var(--mute)"}">${pc==null? "&nbsp;" : pc+"%"}</div>
       <div class="hc-i" style="color:${ty==="none"?"#e8e8ea":PT[ty]}">${wxIcon(c, hr, 24)}</div><div class="hc-v">${fmtT(c.Te)}</div>
       ${c.snow>=0.05? `<div class="hc-s">${fmtSnow(c.snow,1)}</div>`:`<div class="hc-s muted">&nbsp;</div>`}
-      <div class="hc-w">${compass(c.WD)}${fmtWind(c.W)}</div></div>`;
+      <div class="hc-w">${compass(c.WD)}${fmtWind(c.W)}</div>${(q => isNum(q)? `<div class="hc-q" style="background:${scoreColor(q)}">${q.toFixed(1)}</div>` : `<div class="hc-q off"></div>`)(hr >= 7 && hr <= 17 && SIM?.[i]? scoreOf(SIM[i]) : null)}</div>`;
   }
-  $("#hourStrip").innerHTML = h;
+  const hs = $("#hourStrip"); hs.innerHTML = h;
+  // tap an hour for the short story: surface, score, what's falling, wind
+  let det = $("#hourDet"); if(!det){ det = document.createElement("div"); det.id = "hourDet"; det.className = "hour-det"; hs.after(det); } det.innerHTML = ""; det.hidden = true;
+  hs.onclick = e => { const cell = e.target.closest(".hc"); if(!cell) return; const k = [...hs.children].indexOf(cell), i = C.nowIdx + k, c = C.cons[i], sim = SIM?.[i]; if(!c) return;
+    const was = cell.classList.contains("sel"); hs.querySelectorAll(".hc.sel").forEach(x => x.classList.remove("sel")); if(was){ det.hidden = true; return; } cell.classList.add("sel");
+    const t = C.time[i], ty = ptype(c), q = sim? scoreOf(sim) : null;
+    det.innerHTML = `<b>${i===C.nowIdx? "Now" : `${dow(t.slice(0,10))} ${hl(+t.slice(11,13)).replace("a","am").replace("p","pm")}`}</b>
+      ${sim? `<span>${esc(sim.label)}${isNum(q)? ` <i class="hd-q" style="background:${scoreColor(q)}">${q.toFixed(1)}</i>` : ""}</span>` : ""}
+      <span>${fmtT(c.Te)}, feels ${fmtT(windChill(c.Te, c.W))}</span>
+      <span>${ty==="none" || c.P < 0.1? "Dry" : ty==="snow"? `Snow ${fmtSnow(c.snow, 1)}${isNum(c.slr)? ` (${Math.round(c.slr)}:1)` : ""}` : ty==="mix"? "Rain/snow mix" : "Rain"}</span>
+      <span>Wind ${compass(c.WD)} ${fmtWind(c.W)}${isNum(c.G)? `, gusts ${fmtWind(c.G)}` : ""} ${windU()}</span>`;
+    det.hidden = false; };
 }
 
 /* ---------- Daily list (day / night) ---------- */
@@ -1507,7 +1523,7 @@ function initBigMap(){
   if(S.loc && (!S.mapFor || S.mapFor !== S.loc)){ bigMap.setView([S.loc.lat, S.loc.lon], 9); S.mapFor = S.loc; drawGrid(); }
   applyLayers();
 }
-function applyLayers(){
+function applyLayers(){ setTimeout(renderMapKey);
   const on = id => !!document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.contains("on");
   if(gridLayer){ on("lyGrid") ? gridLayer.addTo(bigMap) : gridLayer.remove(); }
   on("lyRadar") ? startRadar() : stopRadar();
@@ -1640,7 +1656,7 @@ async function loadOutlook(loc){
 function membersOf(H, name){ return Object.keys(H).filter(k=>k===name || k.startsWith(name+"_")).map(k=>H[k]).filter(a=>Array.isArray(a) && a.some(isNum)); }
 async function renderOutlook(){
   let el = $("#lrWeeks") || $("#view-outlook"); if(!S.loc) return;
-  if(!S.data){ el.innerHTML = `<div class="card"><h2>Extended outlook</h2><div class="loading"><div class="spin"></div>Loading…</div></div>`; return; }
+  if(!S.data){ el.innerHTML = `<div class="card"><h2>Extended outlook</h2><div class="skel" style="height:22px;margin:10px 0 8px;border-radius:8px"></div><div class="skel" style="height:150px;border-radius:12px"></div></div>`; return; }
   if(!S.outlook || S.outlook.loc !== S.loc){
     el.innerHTML = `<div class="panel"><h2>Extended outlook</h2><div class="loading"><div class="spin"></div>Loading the 35-day ensemble and seasonal models…</div></div>`;
     const L0 = S.loc; const o = await loadOutlook(L0); if(S.loc !== L0) return; S.outlook = o; if(S.data) S.data.outlookCache = o; el = $("#lrWeeks") || $("#view-outlook"); if(!el) return;
@@ -2332,6 +2348,7 @@ function fallSet(rateInHr, windKmh, fromDeg){
 function fallSize(){ const d = devicePixelRatio || 1; Fall.cv.width = innerWidth*d; Fall.cv.height = innerHeight*d; Fall.ctx.setTransform(d,0,0,d,0,0); }
 function fallFlake(any){ const r = Math.random()*1.8 + 0.8; return {x: Math.random()*innerWidth, y: any? Math.random()*innerHeight : -8, r, v: 28 + r*22 + Math.random()*20, ph: Math.random()*6.28, o: 0.35 + Math.random()*0.5}; }
 function fallTick(now){
+  if(now - Fall.last < 30){ Fall.raf = requestAnimationFrame(fallTick); return; }   // ~30 fps: smooth for slow flakes, half the battery
   const dt = Math.min(0.05, (now - Fall.last)/1000); Fall.last = now; const g = Fall.ctx;
   if(document.hidden || !Fall.rate){ Fall.raf = 0; return; }
   g.clearRect(0, 0, innerWidth, innerHeight); g.fillStyle = "#fff";
@@ -3152,7 +3169,7 @@ function applyBackcountry(){
   if(on("lyWind") && wi){ if(windLayer) windLayer.remove();
     windLayer = makeDemLayer((s,a)=>{ if(s<25) return null; let d=Math.abs(a-wi.lee); d=Math.min(d,360-d); if(d>60) return null; const k=(1-d/60)*wi.strength; return [180,140,255, Math.round(60+170*k)]; }).addTo(bigMap); }
   else if(windLayer){ windLayer.remove(); windLayer=null; }
-  const leg = $("#bcLegend"); if(leg){
+  renderMapKey(); const leg = $("#bcLegend"); if(leg && false){
     leg.innerHTML = (on("lySlope")? `<span><b>Slope</b></span>${SLOPE_COLORS.map(([a,b,c])=>`<span><i class="dot" style="background:rgb(${c})"></i>${a}${b<90?"–"+b:"+"}°</span>`).join("")}` : "") +
       (on("lyWind") && wi? `<span style="flex-basis:100%"><i class="dot" style="background:#b48cff"></i> Wind-loaded: <b>${compass(wi.lee)}</b>-facing slopes ≥25° (wind from ${compass(wi.from)}, ~${fmtWind(wi.speed)} ${windU()}${wi.snow>=1? `, ${fmtSnow(wi.snow)} new snow`:""})</span>` : "") +
       (on("lyAspect")? `<span style="flex-basis:100%"><b>Aspect</b> (slopes ≥12°, bolder ≥30°)</span>${ASPECT_COLORS.map(([n,c])=>`<span><i class="dot" style="background:rgb(${c})"></i>${n}</span>`).join("")}` : "") +
@@ -4467,7 +4484,27 @@ applyBand();
 $("#ltSub").onclick = e => { const b = e.target.closest("[data-band]"); if(!b) return; const k = b.dataset.band, def = ({skate:"base", classic:"base", alpine:"mid", bc:"summit"})[S.mode];
   store.set("band_"+S.mode, k===def? null : k); applyBand(); render(); }; seg("#bandSeg","b","band",render); seg("#unitSeg","u","units",()=>{ render(); if(location.hash==="#maps") renderFinder(); });
 seg("#mapWin","w","win",()=>{ render(); tlStop(); S.tl.h = Math.min(S.grid?.maxH||240, S.win*24); if(S.tl.mode!=="fc") setTlMode("fc"); else paintField(); });
-document.querySelectorAll("#mapLayers button").forEach(b=>b.onclick=()=>{ b.classList.toggle("on"); applyLayers(); });
+document.querySelectorAll("#mapLayers button").forEach(b=>b.onclick=()=>{ b.classList.toggle("on"); applyLayers(); renderMapKey(); });
+// One compact key on the map for whatever layers are on; tap to collapse it to a single chip
+function renderMapKey(){
+  const host = $("#bigmap"); if(!host || !bigMap) return; let k = $("#mapKey");
+  if(!k){ k = document.createElement("div"); k.id = "mapKey"; k.className = "mkey"; host.appendChild(k); L.DomEvent.disableClickPropagation(k); L.DomEvent.disableScrollPropagation(k);
+    k.onclick = () => { store.set("mapKeyMin", !store.get("mapKeyMin", false)); renderMapKey(); }; }
+  const on = id => !!document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.contains("on");
+  const rows = [];
+  if(on("lyGrid") || on("lyPowder") || on("lySnotel")){ const u = imp()? '"' : " cm", tk = imp()? [1,6,24] : [3,15,60];
+    rows.push(`<div class="mk-r"><b>${on("lySnotel") && !on("lyGrid") && !on("lyPowder")? "Measured snow" : "Snow"}</b><span class="mk-g" style="background:linear-gradient(90deg,${SNOW_STOPS.map((s,i)=>`rgb(${s[1].join(",")}) ${Math.round(i/(SNOW_STOPS.length-1)*100)}%`).join(",")})"></span><small>${tk.map(v=>v+u).join(" · ")}+</small></div>`); }
+  if(on("lyRadar") || on("lyFcRadar")) rows.push(`<div class="mk-r"><b>${on("lyFcRadar") && !on("lyRadar")? "Forecast radar" : "Radar"}</b><span class="mk-g" style="background:linear-gradient(90deg,#c3ffff,#7fbfff,#3f7fff,#002fff)"></span><small>light → heavy · can understate snow</small></div>`);
+  if(on("lyAvy")) rows.push(`<div class="mk-r"><b>Avalanche</b><span class="mk-c">${[1,2,3,4,5].map(n=>`<i style="background:${AVY[n][1]}" title="${AVY[n][0]}"></i>`).join("")}</span><small>low → extreme</small></div>`);
+  if(on("lySlope")) rows.push(`<div class="mk-r"><b>Slope</b><span class="mk-c">${SLOPE_COLORS.map(([a,b,c])=>`<i style="background:rgb(${c})"></i>`).join("")}</span><small>${SLOPE_COLORS[0][0]}° → ${SLOPE_COLORS.at(-1)[0]}°+</small></div>`);
+  if(on("lyAspect")) rows.push(`<div class="mk-r"><b>Aspect</b><span class="mk-c">${ASPECT_COLORS.map(([n,c])=>`<i style="background:rgb(${c})" title="${n}"></i>`).join("")}</span><small>N · NE · E · SE · S · SW · W · NW</small></div>`);
+  if(on("lyWind")){ const wi = windLoadInfo(); rows.push(`<div class="mk-r"><b>Wind-loaded</b><span class="mk-c"><i style="background:#b48cff"></i></span><small>${wi? `${compass(wi.lee)}-facing slopes ≥25°` : "no strong wind"}</small></div>`); }
+  if(on("lyCams")) rows.push(`<div class="mk-r"><b>📷 Cameras</b><small>tap a pin</small></div>`);
+  if(!rows.length){ k.hidden = true; return; } k.hidden = false;
+  const min = store.get("mapKeyMin", false);
+  k.innerHTML = min? `<div class="mk-chip">Key ▸</div>` : rows.join("") + `<div class="mk-x">hide ▾</div>`;
+  if(on("lySlope") || on("lyAspect") || on("lyWind")){ if(bigMap && bigMap.getZoom() < 11 && !min) k.insertAdjacentHTML("beforeend", `<div class="mk-w">Zoom in to see terrain</div>`); }
+}
 
 // boot
 const last = store.get("last", null);
@@ -4562,6 +4599,8 @@ $("#setUsage") && ($("#setUsage").onclick = () => { closeSheet("setSheet"); open
    Per spot, remember the day-by-day snow from the start of your last visit (a visit = 2+ hours since the last look).
    Next time, say plainly how the forecast moved and which day moved most. Quiet when nothing meaningful changed. */
 S.chgBase = S.chgBase || {};
+// Loading placeholder in the shape of what's coming: Snow Summary's bars, the call with its quality strip, then Right Now
+function skelHTML(){ return `<div class="card skc"><div class="skel sk-h"></div><div class="sk-bars">${[38,62,20,80,54,30,16,44,70,26,12,34].map(h=>`<i class="skel" style="height:${h}%"></i>`).join("")}</div><div class="skel sk-l"></div></div><div class="card skc"><div class="skel sk-h" style="width:55%"></div><div class="skel sk-l" style="width:40%"></div><div class="sk-strip">${Array.from({length:27},()=>`<i class="skel"></i>`).join("")}</div></div><div class="skel" style="height:190px"></div>`; }
 /* ---------- Top of the page, for stoke: quality strip, storm countdown, trend tag ---------- */
 // Three days of daylight hours (8a–4p) as colored segments: the best window lights up
 function qStripHTML(C, SIM){
@@ -4574,6 +4613,54 @@ function qStripHTML(C, SIM){
 }
 // When a real storm is coming: a small running-total chart with the spread, the number, and whether it's growing
 function bigStorm(C){ const st = findStorms(C)[0]; return st && st.a - C.nowIdx <= 24*5 && fxIn(st.tot) >= (imp()? 6 : 15)? st : null; }
+/* ---------- Up the mountain: elevation cross-section (Base / Mid / Top vs. the snow level), scrub through time ---------- */
+function renderXsec(){
+  const el = $("#xsecCard"); if(!el || !S.ctx?.C || !S.loc) return;
+  const L = S.loc, C = S.ctx.C, name = L.name, n0 = C.nowIdx, H = Math.min(72, C.time.length - n0 - 1); if(H < 12){ el.innerHTML = ""; return; }
+  const mid = Math.round((L.base + L.top)/2/10)*10, bands = [["Top", L.top], ["Mid", mid], ["Base", L.base]];
+  const BC = S.ctx.xs?.loc === name && S.ctx.xs.C === C? S.ctx.xs.B : bands.map(([,ft]) => liveAdj(computeAt(ft/FT), name));
+  S.ctx.xs = {loc: name, C, B: BC};
+  // 6am–6am windows (Day 6a–6p, Night 6p–6a), same as the rest of the app
+  const wins = []; for(let k = 0; k <= H; k++){ const t = C.time[n0+k], [d, part] = periodOf(t), key = d + part; if(!wins.length || wins.at(-1).key !== key) wins.push({key, d, part, a: k, b: k}); else wins.at(-1).b = k; }
+  const wLab = w => { const today = periodOf(C.time[n0])[0]; const dl = w.d === today? (w.part==="day"? "Today" : "Tonight") : `${dow(w.d)}${w.part==="night"? " night" : ""}`; return dl; };
+  let k = Math.min(S.xsK ?? 0, H);
+  el.innerHTML = `<div class="card-h"><h2>Up the mountain</h2><span class="muted" id="xsWhen"></span></div>
+    <p class="sl-say" id="xsSay"></p>
+    <div class="xs-wrap"><svg id="xsSvg" viewBox="0 0 330 168" width="100%" role="img" aria-label="Snow level against base, mid and top"></svg></div>
+    <div class="xs-chips" id="xsChips">${wins.slice(0,7).map((w,i)=>`<button data-i="${i}">${wLab(w)}</button>`).join("")}</div>
+    <input type="range" class="xs-sl" id="xsSlide" min="0" max="${H}" value="${k}" aria-label="Hour">
+    <div class="xs-tab" id="xsTab"></div>`;
+  const svg = $("#xsSvg"), fmtFt = ft => fmtEl(ft/FT);
+  const draw = () => {
+    const i = n0 + k, c0 = C.cons[i], t = C.time[i], w = wins.find(x => k >= x.a && k <= x.b);
+    const slFt = isNum(c0?.sl)? c0.sl*FT : null, lo = Math.min(L.base - 1500, slFt ?? 1e9), hi = Math.max(L.top + 600, slFt ?? 0);
+    const Y = ft => 8 + (1 - (ft - lo)/(hi - lo))*150;
+    // a stylized peak: base on the left, summit right of center
+    const ridge = `C60,${Y(L.base-300)} 110,${Y(mid-300)} 170,${Y(mid+250)} S228,${Y(L.top)} 236,${Y(L.top)} C250,${Y(L.top-150)} 290,${Y(mid)} 330,${Y(L.base-400)}`;
+    const pk = `M0,${Y(lo)} L0,${Y(L.base-700)} ${ridge} L330,${Y(lo)} Z`, sky = `M0,-2 L0,${Y(L.base-700)} ${ridge} L330,-2 Z`;
+    const ySL = slFt != null? Y(slFt) : null, mix = 300;
+    // colored zones across the whole picture, then the sky drawn over them in the card's color: no clipping needed
+    svg.innerHTML = `<path d="${pk}" fill="#1b2433"/>
+      ${ySL != null? `<g opacity="${BC.some(B => B.cons[i]?.P >= 0.1)? 1 : 0.35}"><rect x="0" y="0" width="330" height="${Y(slFt + mix)}" fill="rgba(147,197,253,.55)"/><rect x="0" y="${Y(slFt + mix)}" width="330" height="${Math.max(0, Y(slFt - mix) - Y(slFt + mix))}" fill="rgba(167,139,250,.45)"/><rect x="0" y="${Y(slFt - mix)}" width="330" height="168" fill="rgba(74,222,128,.22)"/></g>` : ""}
+      <path d="${sky}" style="fill:var(--card,#141416)"/>
+      ${ySL != null? `<line x1="0" x2="330" y1="${ySL}" y2="${ySL}" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="5 4"/><text x="6" y="${ySL - 5}" class="xs-lab" fill="#93c5fd">Snow level ${fmtFt(slFt)}</text>` : ""}
+      ${bands.map(([b, ft]) => `<line x1="236" x2="330" y1="${Y(ft)}" y2="${Y(ft)}" stroke="rgba(230,237,247,.5)"/><text x="326" y="${Y(ft) - 4}" text-anchor="end" class="xs-lab">${b} ${fmtFt(ft)}</text>`).join("")}`;
+    const wet = c => c && c.P >= 0.1;
+    const rows = bands.map(([b, ft], j) => { const c = BC[j].cons[i], ty = wet(c)? ptype(c) : "none";
+      const wsnow = w? BC[j].cons.slice(n0 + w.a, n0 + w.b + 1).reduce((a,x)=>a + (x?.snow||0), 0) : 0;
+      const what = ty==="none"? "Dry" : ty==="snow"? (c.slr >= 15? "Light snow" : c.slr <= 9? "Heavy, wet snow" : "Snow") : ty==="mix"? "Rain/snow mix" : "Rain";
+      return `<div class="xs-r"><b>${b}</b><span class="num">${c? fmtT(c.Te) : "—"}</span><span class="xs-ty xs-${ty}">${what}${ty==="snow" && isNum(c.slr)? ` <small>${Math.round(c.slr)}:1</small>` : ""}</span><span class="num">${wsnow >= 0.1? "+" + fmtSnow(wsnow, wsnow < 1? 1 : 0) : "0"}${imp()? "" : ""}</span></div>`; }).join("");
+    $("#xsTab").innerHTML = `<div class="xs-r xs-h"><span></span><span>Temp</span><span>Falling</span><span>${w? wLab(w) : ""}</span></div>${rows}`;
+    $("#xsWhen").textContent = `${dow(t.slice(0,10))} ${hl(+t.slice(11,13)).replace("a","am").replace("p","pm")}`;
+    const anyWet = BC.some(B => wet(B.cons[i]));
+    $("#xsSay").textContent = slFt == null? "" : !anyWet? `Dry right then. Snow level sits near ${fmtFt(slFt)}.`
+      : slFt <= L.base? "Snow top to bottom." : slFt >= L.top? "Rain all the way up." : `Snow above ${fmtFt(slFt)}, ${slFt > mid? "rain at the base and mid-mountain" : "rain or mix at the base"}.`;
+    el.querySelectorAll("#xsChips button").forEach((b, bi) => b.classList.toggle("on", wins[bi] === w));
+  };
+  draw();
+  $("#xsSlide").oninput = e => { k = S.xsK = +e.target.value; draw(); };
+  el.querySelectorAll("#xsChips button").forEach(b => b.onclick = () => { const w = wins[+b.dataset.i]; k = S.xsK = Math.min(H, w.a + Math.floor((w.b - w.a)/2)); $("#xsSlide").value = k; draw(); });
+}
 function renderStormMini(){
   const el = $("#stormMini"); if(!el || !S.ctx || S.mode==="bc") return;
   try{
