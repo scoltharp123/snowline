@@ -2848,7 +2848,7 @@ function avyObsHTML(){
 }
 async function renderStakeCard(){
   const card = $("#stakeCard"); if(!card) return;
-  if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>Snow stake · last 24 h</h2><span class="muted">Mt. Bachelor</span></div><div id="stakeBox"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
+  if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>Snow stake · last 24 h</h2><span class="muted">${isAlp()? "Mt. Bachelor" : "West Village, by the Nordic Center"}</span></div><div id="stakeBox"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
   let j; try{ j = await api("/stake"); }catch(e){ card.remove(); return; }
   const F = j.frames || []; if(F.length < 3){ $("#stakeBox").innerHTML = `<p class="muted">Snowline saves the snow stake picture every 30 minutes. The time-lapse fills in over the first few hours.</p>`; return; }
   let i = F.length-1, timer = null;
@@ -3847,7 +3847,7 @@ const BACH_CAMS = [BACH(14,"West Village snow stake",44.0011,-121.6807), BACH(1,
 const ROAD_CAM_FILTER = { "Mt. Bachelor, OR": /^Century Dr/i, "Mt. Bachelor Nordic Center, OR": /^Century Dr/i, "Meissner Nordic (Bend), OR": /^Century Dr/i };
 const RESORT_CAMS = {
   "Mt. Bachelor, OR": BACH_CAMS,
-  "Mt. Bachelor Nordic Center, OR": [BACH_CAMS.find(c=>c.id==="mtb-16")],
+  "Mt. Bachelor Nordic Center, OR": ["mtb-16","mtb-14","mtb-13"].map(id=>BACH_CAMS.find(c=>c.id===id)),   // the Nordic Center shares West Village: its snow stake and base cams are a short walk away
   "Meissner Nordic (Bend), OR": [{id:"meissner-lot", name:"Meissner Sno-Park", img:"https://teacup-trailcams.fly.dev/meissner/photos/latest", page:"https://meissnernordic.org/webcam/", src:"Meissner Nordic · every 2 h", lat:43.9843, lon:-121.5269}],
   "Timberline, OR": [TIMB("snowstake","Snow stake",45.3318,-121.7102), TIMB("lodge","Timberline Lodge",45.3311,-121.7112), TIMB("FloodEast","Magic Mile",45.3400,-121.7101), TIMB("FloodSouth","Jeff Flood",45.3205,-121.7082), TIMB("palmerbottom","Palmer / Silcox",45.3436,-121.7091), TIMB("pucci","Pucci",45.3331,-121.7176), TIMB("brunotop","Bruno's",45.3006,-121.7468), TIMB("summit","Summit Pass",45.3020,-121.7431), TIMB("SummitBus","Summit Pass shuttle",45.3025,-121.7441)],
 };
