@@ -199,6 +199,9 @@ function openBandPicker(){
   openSheet("tipSheet");
 }
 function setMode(m){ S.mode = m; store.set("mode", m); applyBand(); document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.m===m)); if(m==="bc") bcAcknowledge(); }
+// After opening on the saved forecast, a quiet confirmation once the fresh one is in place
+function flashUpdated(){ const u = $("#upd"); if(!u) return; const old = u.innerHTML; u.innerHTML = `<span style="color:#86efac">✓</span>Updated just now`; u.classList.add("on");
+  setTimeout(()=>{ u.classList.remove("on"); setTimeout(()=>{ u.innerHTML = old; }, 300); }, 1600); }
 async function load(loc){
   syncModeFor(PRESETS.find(p=>p.name===loc.name) || loc);
   S.loc = loc; store.set("last", loc); S.usedOld = 0; S.selDay = null; S.avyMini = null; S.avyLabel = ""; S.season = null; S.outlook = null;
@@ -208,7 +211,7 @@ async function load(loc){
   const keep = S.shownLoc === loc.name && S.data && $("#app").querySelector("#snowCard");   // refreshing the page you're on: leave it up
   const snap = keep? null : await getSnap(loc.name); if(S.loc !== loc) return;
   if(keep) $("#app").classList.add("stale");
-  else if(snap && Date.now()-snap.t < 36*3600e3){ $("#app").innerHTML = snap.html; $("#app").classList.add("stale"); }
+  else if(snap && Date.now()-snap.t < 36*3600e3){ $("#app").innerHTML = snap.html; $("#app").classList.add("stale"); S.fromSnap = loc.name; }
   else $("#app").innerHTML = skelHTML();
   $("#upd").classList.add("on"); if(!keep) S.data = null; updateTop();
   // fire everything at once; show the forecast once most models are in (6s cap), let stragglers patch in
@@ -229,6 +232,7 @@ async function load(loc){
   const models = {}; det.forEach((d,i)=>{ if(d && d!==TIMEOUT) models[MODELS[i].id] = d; });
   const first = Object.values(models).sort((a,b)=>b.time.length-a.time.length)[0];   // models now cover different ranges: use the longest as the timeline
   $("#upd").classList.remove("on"); $("#app").classList.remove("stale");
+  if(first && S.fromSnap === loc.name){ S.fromSnap = null; setTimeout(flashUpdated, 250); }
   if(!first && keep){ toast(navigator.onLine===false? "No signal · showing the last forecast" : "Couldn't refresh · showing the last forecast"); return; }
   if(!first){
     const limited = S.omLimited && Date.now()-S.omLimited < 120e3, sn = await getSnap(loc.name);
@@ -405,7 +409,7 @@ function snowBarsSVG(vals, dates, o={}){
     const x = i*cw + 5, bw = cw - 10; const val = v||0; const h = Math.max(2, val/mx*H);
     const inch = vals[i]||0;
     if(v==null) g += `<text x="${x+bw/2}" y="${top+H-4}" class="t-v" opacity=".5">—</text>`; else
-    g += `<rect x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${val<0.05 ? "#e8e8ea" : barColor(inch)}" ${val<0.05?'opacity=".8"':''}/>`;
+    g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${val<0.05 ? "#e8e8ea" : barColor(inch)}" ${val<0.05?'opacity=".8"':''}/>`;
     if(o.labels && v!=null){ const lab = v<0.5? "0" : String(Math.round(v)); g += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" ${inch>=12?'fill="#f39a44"':''}>${lab}</text>`; }
     const d = dates[i]; const wd = new Date(d+"T12:00:00Z").getUTCDay(); const we = wd===0||wd===6;
     g += `<text x="${i*cw+cw/2}" y="${top+H+15}" class="t-d ${we?"we":""}">${LETTER[wd]}</text><text x="${i*cw+cw/2}" y="${top+H+30}" class="t-d ${we?"we":""}">${+d.slice(8,10)}</text>`;
@@ -575,6 +579,7 @@ function render(){
   renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
   { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
+  introAnim();
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
   const ensT = ensWindowTotals(C, N); const lo = ensT.length? pct(ensT,.1) : Math.min(...modelTots), hi = ensT.length? pct(ensT,.9) : Math.max(...modelTots);
@@ -1006,7 +1011,7 @@ function weekHTML(C, SIM){
     const cd = C.consDays[k], snow = cd.n? cd.day + cd.night : 0, mv = ids.map(id => { const x = C.modelDays[id]?.[k]; return x && x.n >= x.exp*0.8? x.day + x.night : null; }).filter(isNum);
     let rain = 0, slMin = Infinity, slMax = -Infinity, wet = 0;
     for(let i = Math.max(C.nowIdx, 0); i < C.time.length; i++){ const [pd] = periodOf(C.time[i]); if(pd !== d) continue; const c = C.cons[i]; if(!c) continue;
-      if(c.P >= 0.25){ wet++; slMin = Math.min(slMin, c.sl); slMax = Math.max(slMax, c.sl); } rain += Math.max(0, (1 - (c.frac ?? 1)) * (c.P || 0)); }
+      if(c.P >= 0.1 || c.snow >= 0.02){ wet++; slMin = Math.min(slMin, c.sl); slMax = Math.max(slMax, c.sl); }   /* light snow counts too */ rain += Math.max(0, (1 - (c.frac ?? 1)) * (c.P || 0)); }
     rain /= 25.4;
     const kind = snow >= 0.5 ? (rain >= 0.15 ? "mix" : "snow") : rain >= 0.1 ? "rain" : snow >= 0.2 ? "flurry" : "dry";   // 0.5″ rounds to 1″ on the bars, so it counts as a snow day here too
     return { d, k, snow, mv, rain, slMin, slMax, wet, kind, tmax: cd.tmaxD ?? cd.tmax };
@@ -2331,7 +2336,7 @@ function glanceHTML(C, slNow){
   const stTxt = !st? "None soon" : (st.a - C.nowIdx <= 3? `${fmtSnow(st.tot,0)} <small>now–${endW()}</small>` : (()=>{ const d1 = C.time[st.a].slice(0,10), d2 = C.time[st.b].slice(0,10), w = d => new Date(d+"T12:00").toLocaleDateString([], {weekday:"short"});
       return `${fmtSnow(st.tot,0)} ${d1===d2? wk(d1) : (d1===todayStr()? "now" : w(d1))+"–"+w(d2)}`; })());
   return `<div class="glance">
-    ${S.mode!=="bc" && bigStorm(C)? "" : `<div><span>${st && st.a - C.nowIdx <= 3? "This storm" : "Next storm"}</span><b class="num">${stTxt}</b></div>`}
+    ${/* "This week" right above already names the next storm (with its range), so it isn't repeated here */""}
     <button class="gl-sl" id="glSL" type="button" aria-label="Open the snow level chart"><span>Snow level ›</span><b class="num">${fmtEl(slNow)}${(t => t? ` <i class="sl-ar ${t.dir<0? "dn" : "up"}">${t.dir<0? "↓" : "↑"}</i>` : "")(slTrend(C, 24))}</b></button><div id="glPack" hidden><span>Snowpack</span><b class="num"></b></div></div>`;
 }
 /* ---------- Confidence, in plain words: how sure we are about the next 5 days, and the realistic range ---------- */
@@ -2473,12 +2478,62 @@ function restoreSpot(v){ const s = S.sp[v]; if(!s || (v==="forecast" && s.loc !=
   const go = () => scrollTo({top: s.y}); requestAnimationFrame(go); setTimeout(go, 120); setTimeout(()=>{ if(Math.abs(scrollY - s.y) > 40) go(); }, 500); return true; }
 
 // Tap a day in the Snow Summary bars: jump to that day in the Daily list, opened.
-document.addEventListener("click", e=>{ const r = e.target.closest("#snowCard [data-bd]"); if(!r) return;
-  const d = r.dataset.bd, row = document.querySelector(`#dailyList .dl-day[data-d="${d}"]`); if(!row) return;
-  if(getComputedStyle(row).display === "none") document.querySelector("#dailyList ~ .dl-all, #dailyCard .dl-all")?.click();
-  if(S.selDay !== d) row.click();
-  const off = (document.querySelector(".top")?.getBoundingClientRect().height || 56) + ($("#jtabs")?.offsetHeight || 0) + 8;
-  scrollTo({top: scrollY + row.getBoundingClientRect().top - off, behavior: "smooth"}); });
+/* ---- First open: the bars rise and the numbers count up (once per visit). Powder days: a short snowfall burst. ---- */
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(el, ms = 650){ const m = el.textContent.match(/^(\D*)(\d+)(.*)$/s); if(!m) return; const to = +m[2]; if(to < 2) return; const t0 = performance.now();
+  const step = now => { const f = Math.min(1, (now - t0)/ms), e = 1 - Math.pow(1 - f, 3); el.textContent = m[1] + Math.round(to*e) + m[3]; if(f < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+function introAnim(){
+  if(!S.grown && !reduceMotion() && !$("#app").classList.contains("stale")){ const ss = $("#snowCard .ss"); if(ss){ S.grown = true; ss.classList.add("grow"); countUp(ss.querySelector(".ss-big")); ss.querySelectorAll(".t-tot").forEach(t => { if(t.childElementCount === 0) countUp(t); }); setTimeout(()=>ss.classList.remove("grow"), 1400); } }
+  powderBurst();
+}
+function powderBurst(){
+  const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500)? ob0 : null;
+  if(!ob || !isNum(ob.new24) || ob.new24 < (imp()? 6 : 6)) return;            // measured, not forecast: 6″+ in 24 h
+  const key = `pb|${S.loc.name}|${todayStr()}`; if(store.get(key)) return; store.set(key, 1);
+  setTimeout(()=>{ toast(`❄️ ${fmtSnow(ob.new24, 0).replace('"',"″")} fresh at ${/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor"} · measured`);
+    if(reduceMotion()) return; fallSet(1.2, 0, 270); setTimeout(()=>fallFromForecast(), 3200); }, 700);
+}
+
+/* ---- Tap a bar for that day; press and slide across the bars to scrub through the days ---- */
+function dayPeekHTML(d){
+  const ctx = S.ctx; if(!ctx) return ""; const { C, SIM } = ctx, k = C.days.indexOf(d); if(k < 0) return "";
+  const cd = C.consDays[k], R = stormRange(C, [k]), snow = cd.n? cd.day + cd.night : 0;
+  let slMin = Infinity, rain = 0, wet = 0;
+  for(let i = C.nowIdx; i < C.time.length; i++){ if(periodOf(C.time[i])[0] !== d) continue; const c = C.cons[i]; if(!c) continue; if(c.P >= 0.1 || c.snow >= 0.02){ wet++; slMin = Math.min(slMin, c.sl); } rain += Math.max(0, (1 - (c.frac ?? 1))*(c.P || 0)); }
+  const ds = SIM? daySummary(C, SIM, d) : null, hi = cd.tmaxD ?? (cd.tmax > -90? cd.tmax : null), lo = cd.tminN ?? (cd.tmin < 90? cd.tmin : null);
+  const snowTxt = snow >= 0.5 ? snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "") : rain/25.4 >= 0.1 ? "Rain" : snow >= 0.2 ? "Flurries" : "Dry";
+  const cell = (k2, v, x="") => `<div class="dp-c"><span>${k2}</span><b class="num">${v}</b>${x? `<small>${x}</small>` : ""}</div>`;
+  return `<div class="dp-h"><b>${k===0? "Today" : k===1? "Tomorrow" : dayLabel(d)}</b><span class="muted">${k<=1? md(d)+" · " : ""}6am–6am</span><button class="dp-x" aria-label="Close">✕</button></div>
+    <div class="dp-g">${cell("Snow", snowTxt, R.split && snow >= 0.5? "models split" : "")}${cell("Snow level", isFinite(slMin)? fmtEl(slMin) : "—", isFinite(slMin)? "lowest while wet" : "dry")}${cell("High / low", `${fmtT(hi)} / ${fmtT(lo)}`)}${cell("Gusts", cd.gmax? fmtWind(cd.gmax) + (imp()? " mph" : " km/h") : "—")}</div>
+    ${ds?.best? `<div class="dp-q"><i style="background:${scoreColor(ds.best.avg)}"></i>${qWord(ds.best.avg)} ${hl(ds.best.from)}–${hl(ds.best.to)}${ds.best.sim?.label? ` · ${esc(String(ds.best.sim.label).toLowerCase())}` : ""}<button class="link dp-full" data-full="${d}">Full day ›</button></div>` : `<div class="dp-q"><button class="link dp-full" data-full="${d}">Full day ›</button></div>`}`;
+}
+function peekDay(d, keep){
+  const card = $("#snowCard"); if(!card || !d) return; let box = $("#dayPeek");
+  if(!box){ box = document.createElement("div"); box.id = "dayPeek"; box.className = "dp"; card.querySelector(".ss")?.after(box); }
+  if(!keep && S.peek === d && box.classList.contains("on")){ closePeek(); return; }
+  S.peek = d; box.innerHTML = dayPeekHTML(d); box.classList.add("on");
+  card.querySelectorAll("[data-bd]").forEach(r => r.classList.toggle("bd-on", r.dataset.bd === d));
+}
+function closePeek(){ S.peek = null; $("#dayPeek")?.classList.remove("on"); document.querySelectorAll("#snowCard [data-bd].bd-on").forEach(r=>r.classList.remove("bd-on")); }
+document.addEventListener("click", e=>{
+  if(e.target.closest("#dayPeek .dp-x")){ closePeek(); return; }
+  const f = e.target.closest("#dayPeek [data-full]"); if(f){ const row = document.querySelector(`#dailyList .dl-day[data-d="${f.dataset.full}"]`); if(row){ row.scrollIntoView({behavior:"smooth", block:"center"}); row.click?.(); } return; }
+  const r = e.target.closest("#snowCard [data-bd]"); if(!r || S.scrubbed) return; peekDay(r.dataset.bd);
+});
+// Scrub: hold a finger on the bars for a moment, then slide; a quick swipe still scrolls the past days into view
+(function(){ let t = null, on = false, x0 = 0, y0 = 0;
+  const dayAt = (x, y) => { const el = document.elementFromPoint(x, y)?.closest?.("#snowCard [data-bd]"); return el?.dataset.bd; };
+  document.addEventListener("touchstart", e=>{ const r = e.target.closest?.("#snowCard .ss-r"); if(!r) return; const p = e.touches[0]; x0 = p.clientX; y0 = p.clientY; S.scrubbed = false;
+    clearTimeout(t); t = setTimeout(()=>{ on = true; S.scrubbed = true; const d = dayAt(x0, y0); if(d) peekDay(d, true); try{ navigator.vibrate?.(8); }catch(_){} }, 260); }, {passive:true});
+  document.addEventListener("touchmove", e=>{ const p = e.touches[0]; if(!on){ if(Math.hypot(p.clientX - x0, p.clientY - y0) > 8) clearTimeout(t); return; }
+    e.preventDefault(); const d = dayAt(p.clientX, y0); if(d && d !== S.peek){ peekDay(d, true); try{ navigator.vibrate?.(4); }catch(_){} } }, {passive:false});
+  const end = () => { clearTimeout(t); if(on) setTimeout(()=>{ S.scrubbed = false; }, 50); on = false; };
+  document.addEventListener("touchend", end, {passive:true}); document.addEventListener("touchcancel", end, {passive:true});
+  // mouse: drag with the button down
+  let md0 = false; document.addEventListener("mousedown", e=>{ if(e.target.closest("#snowCard .ss-r")) md0 = true; });
+  document.addEventListener("mousemove", e=>{ if(!md0 || !(e.buttons & 1)) return; const d = dayAt(e.clientX, e.clientY); if(d && d !== S.peek){ S.scrubbed = true; peekDay(d, true); } });
+  document.addEventListener("mouseup", ()=>{ md0 = false; setTimeout(()=>{ S.scrubbed = false; }, 50); });
+})();
 
 /* =====================  Everyday polish  ===================== */
 // 1) Fresh when you come back: a Home Screen app can sit frozen in the background for hours. Returning after 15+ minutes
