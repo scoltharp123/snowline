@@ -523,11 +523,11 @@ function render(){
   <div id="nwsAlerts"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   <section class="card" id="snowCard">
-    <div class="card-h"><h2>Snow Summary</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+    <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">No signal · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null}); })()}
-    <div class="qleg" style="margin:8px 14px 0"><button class="qinfo" data-tip="quality" aria-label="What ski quality means">Ski quality <span>ⓘ</span></button><span><i style="background:#a78bfa"></i>Epic</span><span><i style="background:#38bdf8"></i>Great</span><span><i style="background:#86efac"></i>Good</span><span><i style="background:#fde68a"></i>Fair</span><span><i style="background:#fca5a5"></i>Poor</span></div>
+    ${/* ski-quality colors are explained by the ⓘ on the title (the legend row is gone) */""}
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     ${glance}
     ${D.ensPending? "" : agreeHTML(C, N, winTot, conf)}
@@ -547,8 +547,6 @@ function render(){
   <section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>
   <section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>
   <section class="card" id="camCard"></section>
-  <section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
-    <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section>
   <div class="more-h" id="moreH">More for this spot</div>
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
     <section class="card" id="reportCard"></section>
@@ -560,7 +558,8 @@ function render(){
     ${S.mode==="skate"? `<section class="card" id="birkiePanel"></section>`:""}`)}
   ${grp("g-storm", "Storm & elevation", `<section class="card ms-card"><button class="ms-open ms-in" onclick="openMtnSnow()"><span class="ms-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l6-11 4 7 3-4 5 8z"/><path d="M8 11l1.5-2 1.5 2"/></svg></span><span><b>See it on the mountain</b><small>Forecast snow by elevation, on the map</small></span><span class="ms-go">›</span></button></section><section class="card" id="xsecCard"></section><section class="card flk-card" id="flkRow">${flakeHTML(C, e)}</section><section class="card" id="stormCard"></section><section class="card" id="elevCard"></section><section class="card" id="elevCharts"><div id="sb-elev"></div></section><section class="card" id="miniMapCard"></section><section class="card" id="afdCard" hidden></section>`)}
   ${grp("g-season", "Season so far", `<section class="card" id="seasonCard"></section>`)}
-  ${grp("g-acc", "Models & accuracy", `<section class="card" id="modelsCard"><div class="card-h"><h2>Models & odds${tipI("models")}</h2></div><div id="sb-models"></div></section><section class="card" id="trackCard"></section>`)}
+  ${grp("g-acc", "Models & accuracy", `<section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
+    <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card" id="modelsCard"><div class="card-h"><h2>Models & odds${tipI("models")}</h2></div><div id="sb-models"></div></section><section class="card" id="trackCard"></section>`)}
   ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   <div class="promise"><b>Free forever · no ads · no account</b><span>Your favorites and settings stay on your phone.</span><a href="/accuracy">How accurate is Snowline? ›</a><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button></div>
   <div class="muted" style="text-align:center;margin:12px 0 4px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${Object.keys(D.models).length} models${C.ensDays.length? ` · ${C.ensDays.length} ensemble runs` : ""}<br><a href="#" id="aboutLink">How Snowline works</a></div>`;
@@ -665,6 +664,7 @@ function liveAdj(C, name){ const L = S.liveT[name]; if(!L) return C;
 /* Freezing-line chart: what a station measured over the last day, Snowline's forecast for that spot for the next 18 hours,
    the 32°F line, and rain or snow marked under each hour. Shown when temperatures are near freezing, which is exactly
    when people wonder why it isn't snowing (or when it will). */
+document.addEventListener("click", e=>{ const b = e.target.closest?.(".tr-tg"); if(!b) return; S.trOpen = !S.trOpen; const t = b.closest(".tr"); t.classList.toggle("tr-min", !S.trOpen); b.setAttribute("aria-expanded", S.trOpen); b.querySelector(".tr-more").textContent = S.trOpen? "Hide chart" : "Chart ›"; });
 function renderTrend(st){ try{
   const el = $("#rnTrend"), C0 = S.ctx?.C; if(!el || !C0 || !st?.hist?.length) return;
   const F = liveAdj(cAt(st.ft), S.loc?.name), ix = idxOf(F), now = C0.nowIdx;
@@ -692,7 +692,7 @@ function renderTrend(st){ try{
   const bars = fut.filter(x => x[2].P > 0.05).map(([i,,c]) => { const snow = (c.frac ?? 1) >= 0.5; return `<rect x="${(X(i)-2.5).toFixed(1)}" y="${H-bot+3}" width="5" height="${Math.min(8, 3 + c.P*5).toFixed(1)}" rx="1.5" fill="${snow? "#60a5fa" : "#4ade80"}"/>`; }).join("");
   const yTicks = [...new Set([0, Math.round(yl+1), Math.round(yh-1)])].filter(t => t >= yl && t <= yh && (t===0 || Math.abs(t) >= 2)).map(t => `<text x="${padL-5}" y="${(Y(t)+3.5).toFixed(1)}" text-anchor="end" class="tr-ax">${fmtT(t)}</text>`).join("");
   const xT = [[now-24, "−24h"], [now-12, "−12h"], [now, "Now"], [now+12, "+12h"]].map(([i,l]) => `<text x="${X(i).toFixed(1)}" y="${H-3}" text-anchor="middle" class="tr-ax${i===now? " tr-now" : ""}">${l}</text>`).join("");
-  el.innerHTML = `<div class="tr"><div class="tr-h"><b>${head}</b><small>${esc(st.label)} · ${st.ft.toLocaleString()} ft</small></div>
+  el.innerHTML = `<div class="tr ${S.trOpen? "" : "tr-min"}"><button class="tr-h tr-tg" type="button" aria-expanded="${!!S.trOpen}"><b>${head}</b><small>${esc(st.label)} · ${st.ft.toLocaleString()} ft<span class="tr-more">${S.trOpen? "Hide chart" : "Chart ›"}</span></small></button>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Temperature: measured past day and forecast next 18 hours">
       <rect x="${padL}" y="${Y(0).toFixed(1)}" width="${W-padL-padR}" height="${(H-bot-Y(0)).toFixed(1)}" fill="rgba(96,165,250,.06)"/>
       <line x1="${padL}" x2="${W-padR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#60a5fa" stroke-dasharray="3 3" stroke-width="1"/>
@@ -2843,7 +2843,7 @@ function renderGlide(){
 const NP_PAGES = { "Meissner Nordic (Bend), OR": "https://nordic-pulse.com/ski-areas/US/OR/Meissner-Sno-Park", "Elk Lake Resort (Nordic), OR": "https://nordic-pulse.com/ski-areas/US/OR/Elk-Lake-Resort", "Mt. Bachelor Nordic Center, OR": "https://nordic-pulse.com/ski-areas/US/OR/Mt-Bachelor-Nordic-Center" };
 function npEmbed(name){
   const u = NP_PAGES[name]; if(!u) return "";
-  return `<div class="np"><div class="np-f" data-np="${u}" role="button" tabindex="0" aria-label="Open the live grooming map">
+  return `<div class="np ${S.npOpen? "" : "np-min"}"><button class="np-open" type="button" onclick="S.npOpen=true;this.closest('.np').classList.remove('np-min')"><span class="np-live"></span><span><b>Live grooming map</b><small>Which trails were groomed, live from Nordic Pulse</small></span><i>›</i></button><div class="np-f" data-np="${u}" role="button" tabindex="0" aria-label="Open the live grooming map">
       <div class="np-ph"><div class="spin"></div><span>Loading live grooming…</span></div>
       <iframe data-src="${u}" title="Live grooming map from Nordic Pulse" referrerpolicy="no-referrer" tabindex="-1" aria-hidden="true"></iframe>
       <span class="np-tap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Explore the live map</span>
