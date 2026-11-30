@@ -841,6 +841,11 @@ section.card.auto-min .card-h::after{content:"Show ›";margin-left:auto;font-si
 .tr-tg{display:flex;flex-direction:column;align-items:flex-start;width:100%;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.tr-more{margin-left:8px;color:var(--ice);font-weight:500}.tr-min svg,.tr-min .tr-leg,.tr-min .tr-k{display:none}
 .np-open{display:none}.np-min .np-open{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:12px;background:#16161a;border:1px solid #26262c;color:var(--text);font:inherit;text-align:left;cursor:pointer}.np-open span:nth-child(2){flex:1;display:flex;flex-direction:column}.np-open b{font-size:14.5px;font-weight:600}.np-open small{font-size:12px;color:var(--mute)}.np-open i{font-style:normal;color:var(--mute);font-size:20px}.np-min .np-f,.np-min .np-c{display:none}
 .ss .u.dis{color:#fbbf24;text-decoration:underline dotted;text-underline-offset:3px}
+/* Today: the day's verdict and Right Now read as one card */
+.today-blk{margin:0 0 12px}.today-blk > .verdict{margin:0;border-radius:var(--r) var(--r) 0 0;background:var(--card);border:1px solid var(--line);border-bottom:0}
+.today-blk > .verdict + #nowCard{margin:0;border-radius:0 0 var(--r) var(--r);border-top:1px solid #1f1f23}
+.today-blk > #nowCard:only-child{margin:0}
+#nowCard .glance{margin:10px 0 2px;padding-top:10px;border-top:1px solid #1f1f23}
 </style>
 </head>
 <body>

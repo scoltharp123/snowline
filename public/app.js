@@ -525,7 +525,7 @@ function render(){
   const nIn = Object.keys(D.models).length, longIn = Object.keys(D.models).filter(id=>id!=="hrrr").length;
   const modelNote = nIn < MODELS.length-2 ? `<div class="callout rain">⏳ <b>${nIn} of ${MODELS.length} models loaded.</b> ${longIn<3? "The forecast past 2 days is incomplete until more arrive." : "The rest are still coming in."}${S.omLimited && Date.now()-S.omLimited<15*60e3? " Open-Meteo, the free weather service, has hit its hourly limit for this network; it resets within the hour." : ""} ${D.retrying? "Retrying now…" : `<a href="#" id="modelRetry">Try again</a>`}</div>` : "";
   S.shownLoc = S.loc.name;
-  const glance = glanceHTML(C, slNow);
+  const glance = glanceHTML(C, slNow); S.glanceHTML = glance;   /* shown in Right Now, next to the current weather */
   $("#app").innerHTML = `
   ${modelNote}
   ${goodMorningHTML(C, SIM)}
@@ -538,18 +538,16 @@ function render(){
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     ${/* ski-quality colors are explained by the ⓘ on the title (the legend row is gone) */""}
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
-    ${glance}
-    ${D.ensPending? "" : agreeHTML(C, N, winTot, conf)}
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
   </section>
   <div id="chgStrip"></div><div id="stormMini"></div>
   ${verdict? "" : `<div id="ncStrip"></div>`}
-  ${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
-     return verdict || callouts.slice(0,1).join(""); })()}<div id="rateStrip"></div><div id="rcptStrip"></div>
+<div id="rateStrip"></div><div id="rcptStrip"></div>
+  <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
+     return verdict || callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
   ${a2hsHTML()}
   ${isBach() && isAlp()? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${!isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
-  <section class="card" id="nowCard"></section>
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
   ${S.loc?.name==="Mt. Bachelor, OR" && isAlp()? `<section class="card" id="mtnCard"></section>` : ""}
   ${!isAlp() && S.mode!=="bc"? `<section class="card" id="glideCard"></section>` : ""}
@@ -791,7 +789,7 @@ function renderRightNow(C, SIM, e){
       `${(()=>{ const cn = coldNote(c, now); return cn? `<div class="full"><div class="l">Dress for it</div><div class="v">🧤 ${cn}</div></div>` : ""; })()}`,
       `${!isAlp()? (()=>{ const k = fromKit(c, now); return k && (k.glide||k.kick)? `<div class="full"><div class="l">From your wax box</div><div class="v">🧰 ${[k.glide?.name, k.kick?.name].filter(Boolean).join(" + ")}</div></div>` : ""; })() : ""}`,
       `${!isAlp()? (()=>{ const sg = waxSuggest(c, now); return sg?.text? `<div class="full"><div class="l">Your wax log</div><div class="v">🧠 ${sg.text}</div></div>` : ""; })() : ""}`].join("").trim(); return more? `<details class="more-today"><summary>More for today</summary><div class="kv">${more}</div></details>` : ""; })()}
-<div id="rnTrend"></div><div id="rnLive"></div>`; loadLiveStn();
+${S.glanceHTML || ""}<div id="rnTrend"></div><div id="rnLive"></div>`; loadLiveStn();
 }
 
 /* ---------- Hourly strip ---------- */
@@ -830,7 +828,7 @@ function rangeText(cons, r){
   let lo = r? r[0] : cons*0.7, hi = r? r[1] : cons*1.3; lo = Math.min(lo, cons); hi = Math.max(hi, cons);
   const L = Math.floor(snowNum(lo)), Hh = Math.max(L+1, Math.ceil(snowNum(hi)));
   if(snowNum(hi) < 0.5) return `0${imp()?'"':' cm'}`;
-  return `${L}–${Hh}${imp()?'"':' cm'}`;
+  return L <= 0? `up to ${Hh}${imp()?'"':' cm'}` : `${L}–${Hh}${imp()?'"':' cm'}`;   /* same wording as the rest of the app */
 }
 function renderDailyList(C, SIM){
   const rows = C.days.map((d,k)=>{
@@ -2989,7 +2987,7 @@ function renderGroom(){
     ${npHere? npEmbed(S.loc.name) + `<div class="grp">From Mt. Bachelor</div>` : ""}${npHere && D.preseason && !shut? "" : head2}${kinds? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${kinds}</div>` : ""}
     ${!nordic && !shut? liftsHTML(G.lifts) : ""}
     ${D.trails?.length? `<details class="nb" style="margin-top:8px"><summary>See groomed ${nordic? "trails" : "runs"}</summary><div class="list">${D.trails.map(x=>`<div class="li" style="min-height:38px"><span class="nm"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}${x.updated? " · "+ago(x.updated) : ""}</small></span></div>`).join("")}</div></details>` : ""}
-    ${R? `<div class="grp">Resort snow report</div><div class="fr"><div><b class="num">${R.overnight ?? "—"}″</b><small>Overnight</small></div><div><b class="num">${R.h24 ?? "—"}″</b><small>24 hours</small></div><div><b class="num">${R.base ?? "—"}″</b><small>Base</small></div></div>
+    ${R && !nordic? `<div class="grp">Resort snow report</div><div class="fr"><div><b class="num">${R.overnight ?? "—"}″</b><small>Overnight</small></div><div><b class="num">${R.h24 ?? "—"}″</b><small>24 hours</small></div><div><b class="num">${R.base ?? "—"}″</b><small>Base</small></div></div>
       ${R.text && !fresh? `<p class="muted clamp3" style="margin:8px 0 0;font-size:13px">${esc(R.text)}</p>` : ""}` : ""}
     <div class="muted" style="font-size:11px;margin-top:6px">From Mt. Bachelor's own mountain report.</div>`;
   wireNP(card);
