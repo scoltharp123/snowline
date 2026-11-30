@@ -339,5 +339,5 @@ export function buildPowder(sub, ov) {
   if (ov.inches < min) return null;
   const amt = v => metric ? Math.round(v * 2.54) + " cm" : Math.round(v) + '"';
   return { title: `❄️ ${amt(ov.inches)} overnight at Bachelor`, tag: "powder-" + ov.day, url: "/?s=" + encodeURIComponent(bach.name),
-    body: `Measured at the snow plot by West Village${ov.last3 >= 0.5 ? ". Still snowing." : "."} ${amt(ov.depth)} on the ground.`, day: ov.day };
+    body: `Measured at the snow plot by West Village${ov.pillow != null ? `, confirmed by the snow pillow by the Nordic Center` : ""}${ov.last3 >= 0.5 ? ". Still snowing." : "."} ${amt(ov.depth)} on the ground.`, day: ov.day };
 }

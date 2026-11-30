@@ -2,6 +2,7 @@
 // "N inches overnight, measured" to Bachelor followers when it's a real refresh.
 import { subs, send, buildPowder, plotOvernight, modelSet, quant } from "../lib/push.mjs";
 import { fetchFeed, logPlot } from "../lib/plot.mjs";
+import { pillowSeries, pillowWindow } from "../lib/pillow.mjs";
 
 export default async () => {
   let ov = null;
@@ -9,6 +10,11 @@ export default async () => {
   if (!ov) { console.log("powder: no fresh overnight reading"); return; }
   console.log(`powder: ${ov.inches}" overnight, last3 ${ov.last3}, depth ${ov.depth}`);
   if (ov.inches < 2) return;
+  // Second sensor: the OSU snow pillow sits a few hundred yards away at nearly the same height. When it's reporting,
+  // it must agree (at least half the plot's number) or nothing goes out.
+  try { const P = await pillowSeries(); const since = Date.now() - 13 * 3600e3, w = P && !P.error ? pillowWindow(P, since) : null;
+    if (w && Number.isFinite(w.snow)) { if (w.snow < Math.max(1, ov.inches * 0.5)) { console.log(`powder: plot ${ov.inches}" but pillow ${w.snow}"; not sending`); return; } ov.pillow = w.snow; }
+  } catch (e) {}
   // Cross-check: the snow plot can jump on drifting wind or a wet-snow clump. Only call it new snow when the models
   // agree it actually snowed overnight at the plot's height (~6,400 ft); if they can't be reached, stay quiet.
   try {

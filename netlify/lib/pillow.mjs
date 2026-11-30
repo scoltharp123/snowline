@@ -1,0 +1,43 @@
+// OSU snow pillow (Synoptic station OSUSP), 6,375 ft by the Mt. Bachelor Nordic Center: snow depth + the water in it,
+// every 10 minutes. Free one-station access from Synoptic (token in the SYNOPTIC_TOKEN env var; the account allows one
+// request at a time, so every reading is cached for 10 minutes and shared by all Snowline users and alerts).
+import { store } from "./shared.mjs";
+import { newSnow } from "./plot.mjs";
+
+export const PILLOW_FT = 6375;
+const URL0 = "https://api.synopticdata.com/v2/stations/timeseries";
+const num = v => (v == null || v === "" || !isFinite(+v)) ? null : +v;
+const setOf = (o, re) => Object.entries(o || {}).find(([k, v]) => re.test(k) && Array.isArray(v))?.[1] || null;
+
+export async function pillowSeries(force) {
+  const tok = process.env.SYNOPTIC_TOKEN; if (!tok) return null;
+  let st = null; try { st = store("snowline-pillow"); } catch (e) {}
+  if (!force && st) { try { const c = await st.get("series", { type: "json" }); if (c && Date.now() - c.at < 10 * 60e3) return c; } catch (e) {} }
+  const u = `${URL0}?stid=OSUSP&recent=2880&vars=snow_depth,snow_water_equiv,air_temp&units=english&obtimezone=utc&token=${encodeURIComponent(tok)}`;
+  const r = await fetch(u, { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(9000) });
+  const j = await r.json(); const S = j?.STATION?.[0], O = S?.OBSERVATIONS;
+  if (!O?.date_time?.length) { const err = { at: Date.now(), error: j?.SUMMARY?.RESPONSE_MESSAGE || `HTTP ${r.status}` }; return err; }
+  const t = O.date_time.map(x => Date.parse(x)), dep = setOf(O, /^snow_depth_set/), swe = setOf(O, /^snow_water_equiv_set/), tf = setOf(O, /^air_temp_set/);
+  const out = { at: Date.now(), name: S.NAME, elevFt: num(S.ELEVATION) || PILLOW_FT, vars: Object.keys(O).filter(k => k !== "date_time"),
+    pts: t.map((ms, i) => [ms, num(dep?.[i]), num(swe?.[i]), num(tf?.[i])]).filter(p => Number.isFinite(p[0])) };
+  try { await st?.setJSON("series", out); } catch (e) {}
+  return out;
+}
+// New snow and new water in a time window, from hourly medians (sensors jitter; a 3-hour median filter removes spikes)
+export function pillowWindow(P, fromMs, toMs = Date.now()) {
+  if (!P?.pts?.length) return null;
+  const last = P.pts.at(-1)[0]; if (Date.now() - last > 2 * 3600e3) return null;            // stale: say nothing
+  const hrs = new Map(); for (const [ms, d, w, f] of P.pts) { if (ms < fromMs || ms > toMs) continue; const h = Math.floor(ms / 36e5); const a = hrs.get(h) || []; a.push([d, w, f]); hrs.set(h, a); }
+  if (hrs.size < Math.min(4, Math.floor((toMs - fromMs) / 36e5))) return null;
+  const med = (a, k) => { const v = a.map(x => x[k]).filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const H = [...hrs.keys()].sort((a, b) => a - b).map(h => hrs.get(h)), depth = H.map(a => med(a, 0)), water = H.map(a => med(a, 1));
+  const snow = depth.some(Number.isFinite) ? newSnow(depth) : null, wat = water.some(Number.isFinite) ? newSnow(water) : null;
+  const tF = med(H.at(-1), 2);
+  return { snow, water: wat, slr: snow >= 1 && wat >= 0.08 ? Math.round(snow / wat) : null, depthIn: depth.filter(Number.isFinite).at(-1) ?? null, tC: tF == null ? null : (tF - 32) * 5 / 9, lastAt: last, ft: P.elevFt };
+}
+export async function pillowNow() {
+  try { const P = await pillowSeries(); if (!P || P.error) return P?.error ? { error: P.error } : null;
+    const w24 = pillowWindow(P, Date.now() - 24 * 3600e3), w3 = pillowWindow(P, Date.now() - 3 * 3600e3);
+    return w24 ? { new24: w24.snow, water24: w24.water, slr: w24.slr, new3: w3?.snow ?? null, depthIn: w24.depthIn, tC: w24.tC, at: w24.lastAt, ft: w24.ft } : null;
+  } catch (e) { return { error: String(e.message || e) }; }
+}
