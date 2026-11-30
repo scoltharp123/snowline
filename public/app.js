@@ -628,7 +628,7 @@ function setLiveT(name, pts){ try{
   for(const p of pts){ if(!isNum(p.ft)) continue; const R = cAt(p.ft);
     for(const [k, t] of p.h || []){ const i = ix.get(k), f = i==null? null : R.cons[i]?.Te; if(isNum(t) && isNum(f)) (acc[k] ||= []).push(t - f); } }
   const ks = Object.keys(acc).sort(); if(!ks.length) return;
-  const bias = {}; for(const k of ks){ const a = acc[k]; bias[k] = Math.max(-8, Math.min(8, a.reduce((x,y)=>x+y,0)/a.length)); }
+  const bias = {}; for(const k of ks){ const a = acc[k]; bias[k] = Math.max(-12, Math.min(12, a.reduce((x,y)=>x+y,0)/a.length)); /* the sensors win, up to ~22°F */ }
   const last = ks.at(-1), li = ix.get(last), bl = bias[last];
   for(let j=1; j<=6; j++){ const t = C.time[li+j]; if(t) bias[t] = bl*(1 - j/6); }                       // fade forward
   if(ks.length === 1) for(let j=1; j<6; j++){ const t = C.time[li-j]; if(t) bias[t] = bl*(1 - j/6); }   // one reading only: fade back too
@@ -639,7 +639,16 @@ function setLiveT(name, pts){ try{
 }catch(e){} }
 // the forecast with live corrections applied (a copy; the raw forecast stays untouched for comparisons)
 function liveAdj(C, name){ const L = S.liveT[name]; if(!L) return C;
-  return {...C, cons: C.cons.map((c, i) => { const b = L.bias[C.time[i]]; return c && b? {...c, Te: c.Te + b} : c; })}; }
+  const cons = C.cons.map((c, i) => { const b = L.bias[C.time[i]]; return c && b? {...c, Te: c.Te + b} : c; });
+  // the daily highs/lows for the days those hours belong to are recomputed too, so the Daily list agrees with Right Now
+  const dayIdx = new Map(C.days.map((d,k)=>[d,k])), touched = new Set();
+  C.time.forEach((t,i) => { if(L.bias[t]){ const k = dayIdx.get(periodOf(t)[0]); if(k!=null) touched.add(k); } });
+  const consDays = C.consDays.map((cd,k) => touched.has(k)? {...cd, tmax:-99, tmin:99, tmaxD:null, tminN:null} : cd);
+  C.time.forEach((t,i) => { const c = cons[i]; if(!c || !isNum(c.Te)) return; const [d,part] = periodOf(t), k = dayIdx.get(d); if(k==null || !touched.has(k)) return; const cd = consDays[k];
+    if(i < C.nowIdx){ if(part==="day") cd.tmaxD = cd.tmaxD==null? c.Te : Math.max(cd.tmaxD, c.Te); return; }
+    if(part==="day") cd.tmaxD = cd.tmaxD==null? c.Te : Math.max(cd.tmaxD, c.Te); else cd.tminN = cd.tminN==null? c.Te : Math.min(cd.tminN, c.Te);
+    cd.tmax = Math.max(cd.tmax, c.Te); cd.tmin = Math.min(cd.tmin, c.Te); });
+  return {...C, cons, consDays}; }
 /* Freezing-line chart: what a station measured over the last day, Snowline's forecast for that spot for the next 18 hours,
    the 32°F line, and rain or snow marked under each hour. Shown when temperatures are near freezing, which is exactly
    when people wonder why it isn't snowing (or when it will). */
@@ -1057,7 +1066,7 @@ function renderElevChart(C0){
   const levels = Array.from({length:steps+1},(_,i)=>loFt + (hiFt-loFt)*i/steps);
   const cons=[], mn=[], mx=[];
   for(const ft of levels){
-    const C = computeAt(ft/FT);
+    const C = liveAdj(computeAt(ft/FT), S.loc?.name);
     cons.push(snowNum(windowTotal(C.consDays.map(d=>d.day+d.night), N)));
     const v = Object.keys(D.models).filter(id=>S.enabled[id]).map(id=>modelWindow(C,id,N)).filter(isNum).map(snowNum);
     mn.push(v.length?Math.min(...v):null); mx.push(v.length?Math.max(...v):null);
@@ -2800,11 +2809,11 @@ function renderAFD(){
 const dewPt = (T, RH) => { if(!isNum(T) || !isNum(RH) || RH <= 0) return null; const a=17.62, b=243.12, g=Math.log(RH/100)+a*T/(b+T); return b*g/(a-g); };
 function cloudBaseAt(C, i, refM){ const c = C.cons[i]; if(!c || !isNum(c.RH) || !isNum(c.CC) || c.CC < 60) return null; const td = dewPt(c.Te, c.RH); if(td==null) return null; return refM + Math.max(0, 125*(c.Te - td)); }
 function elevDays(ftElev, nDays){
-  const C = computeAt(ftElev/FT), out = [];
+  const C = liveAdj(computeAt(ftElev/FT), S.loc?.name), out = [];
   for(let k=0;k<nDays;k++){ const d = C.days[k]; let wmax=0, gmax=0, chill=99, n=0, slS=0, slN=0;
     C.time.forEach((t,i)=>{ if(i < C.nowIdx && k===0) return; const [dd] = periodOf(t); if(dd!==d) return; const c=C.cons[i]; if(!c) return; n++;
       if(isNum(c.W)) wmax=Math.max(wmax,c.W); if(isNum(c.G)) gmax=Math.max(gmax,c.G); const h=+t.slice(11,13); if(h>=8 && h<=16){ const wc=windChill(c.Te, c.W); if(isNum(wc)) chill=Math.min(chill,wc); } if(isNum(c.sl)){ slS+=c.sl; slN++; } });
-    const cd = C.consDays[k]; out.push({ d, n, snow: cd.n? cd.day+cd.night : null, hi: cd.tmax>-99? cd.tmax : null, lo: cd.tmin<99? cd.tmin : null, wmax, gmax, chill: chill<99? chill : null, sl: slN? slS/slN : null }); }
+    const cd = C.consDays[k]; out.push({ d, n, snow: cd.n? cd.day+cd.night : null, hi: isNum(cd.tmaxD)? cd.tmaxD : cd.tmax>-99? cd.tmax : null, lo: isNum(cd.tminN)? cd.tminN : cd.tmin<99? cd.tmin : null, wmax, gmax, chill: chill<99? chill : null, sl: slN? slS/slN : null }); }
   return { C, out };
 }
 function renderElevTable(){
@@ -3032,13 +3041,13 @@ const lee = from => (from + 180) % 360;
 const aspectsAround = (deg, spread) => { const out = []; for(let d=-spread; d<=spread; d+=45){ const c = compass((deg+d+360)%360); if(!out.includes(c)) out.push(c); } return out; };
 function bcFacts(){
   const L0 = S.loc, ctx = S.ctx; if(!ctx || !S.data) return null;
-  const Ct = ctx.Ctop || (ctx.Ctop = computeAt(L0.top/FT)); const n = Ct.nowIdx, cons = Ct.cons;
+  const Ct = ctx.Ctop || (ctx.Ctop = liveAdj(computeAt(L0.top/FT), L0.name)); const n = Ct.nowIdx, cons = Ct.cons;
   const sumSnow = (a, b) => { let s=0, k=0; for(let i=Math.max(0,a); i<Math.min(cons.length,b); i++){ if(cons[i]){ s += cons[i].snow; k++; } } return k? s : null; };
   const windOver = (a, b) => { let u=0, v=0, sp=0, mx=0, k=0; for(let i=Math.max(0,a); i<Math.min(cons.length,b); i++){ const c=cons[i]; if(!c || !isNum(c.WD)) continue; const w = Math.max(c.RW||0, c.W||0); u+=Math.sin(c.WD*Math.PI/180)*w; v+=Math.cos(c.WD*Math.PI/180)*w; sp+=w; mx=Math.max(mx, c.G||w); k++; } return k? {from:(Math.atan2(u,v)*180/Math.PI+360)%360, avg:sp/k, max:mx} : null; };
   const past72 = sumSnow(n-72, n), next24 = sumSnow(n, n+24), next48 = sumSnow(n, n+48);
   const wPast = windOver(n-72, n), wNext = windOver(n, n+24);
   // warming and rain on snow at the summit and trailhead over the next 48 hours
-  const Cb = ctx.Cbase || (ctx.Cbase = computeAt(L0.base/FT));
+  const Cb = ctx.Cbase || (ctx.Cbase = liveAdj(computeAt(L0.base/FT), L0.name));
   let maxT = -99, maxTt = null, rainH = 0, rainBaseH = 0, minSL = 99999, maxSL = 0;
   for(let i=n; i<Math.min(cons.length, n+48); i++){ const c = cons[i]; if(!c) continue; if(c.Te > maxT){ maxT = c.Te; maxTt = Ct.time[i]; } if(c.P > 0.2 && c.frac < 0.5) rainH++; if(isNum(c.sl)){ minSL = Math.min(minSL, c.sl); maxSL = Math.max(maxSL, c.sl); }
     const cb = Cb.cons[i]; if(cb && cb.P > 0.2 && cb.frac < 0.5) rainBaseH++; }
@@ -3165,7 +3174,7 @@ function openingOutlook(){
   if(isAlp() || !S.ctx) return null;
   const L0 = S.loc, cfg = NORDIC_SPOTS[L0.name] || (/Nordic|Trails|XC|Sno-?Park/i.test(L0.name)? {thr:12, label:"Trail grooming"} : null);
   const PO = plotObs(), ob = PO && isNum(PO.depth)? {...PO, name: "Bachelor's snow plot"} : nearObs(); if(!cfg || !ob || !isNum(ob.depth)) return null;
-  const C2 = S.ctx.Cbase || (S.ctx.Cbase = computeAt(L0.base/FT));
+  const C2 = S.ctx.Cbase || (S.ctx.Cbase = liveAdj(computeAt(L0.base/FT), L0.name));
   let depth = ob.depth; const proj = [depth]; let hit = depth >= cfg.thr ? 0 : null;
   for(let k=0;k<Math.min(15,C2.days.length);k++){
     const cd = C2.consDays[k]; const fresh = cd.day+cd.night; const tmax = isNum(cd.tmaxD)? cd.tmaxD : (cd.tmax>-90? cd.tmax : 0);
