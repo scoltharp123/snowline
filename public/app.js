@@ -523,6 +523,7 @@ function render(){
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null}); })()}
     <div class="qleg" style="margin:8px 14px 0"><button class="qinfo" data-tip="quality" aria-label="What ski quality means">Ski quality <span>ⓘ</span></button><span><i style="background:#a78bfa"></i>Epic</span><span><i style="background:#38bdf8"></i>Great</span><span><i style="background:#86efac"></i>Good</span><span><i style="background:#fde68a"></i>Fair</span><span><i style="background:#fca5a5"></i>Poor</span></div>
+    ${(()=>{ try{ return weekHTML(C); }catch(err){ return ""; } })()}
     ${glance}
     ${D.ensPending? "" : agreeHTML(C, N, winTot, conf)}
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
@@ -980,6 +981,65 @@ function powderScore(C,k){
   let s = fresh*0.7 + dayS*0.35 + (ratio>14?1:ratio<9?-1:0) - (C.consDays[k].gmax>65?2:C.consDays[k].gmax>45?1:0);
   return clamp(Math.round(s),0,10);
 }
+// ---- "This week": a few plain sentences, written from the same numbers as the bars, so the words never disagree with
+// the chart. Days are the 6am–6am windows. Amounts come with the models' middle range when they disagree, and any
+// day the models split on says so. No AI: just rules over the forecast.
+function weekHTML(C){
+  const L = S.loc; if(!C?.consDays?.length || !L) return "";
+  const N = Math.min(7, C.days.length), ids = C.ids || [], q = (a,p) => { const m = a.filter(isNum).sort((x,y)=>x-y); if(!m.length) return null; const k = p*(m.length-1), i = Math.floor(k); return m[i] + ((m[i+1] ?? m[i]) - m[i])*(k-i); };
+  const nordic = !isAlp(), spread = L.top - L.base > 800;
+  const round500 = m => imp()? Math.round(m*FT/500)*500/FT : Math.round(m/100)*100;
+  // per-day facts
+  const day = C.days.slice(0, N).map((d, k) => {
+    const cd = C.consDays[k], snow = cd.n? cd.day + cd.night : 0, mv = ids.map(id => { const x = C.modelDays[id]?.[k]; return x && x.n >= x.exp*0.8? x.day + x.night : null; }).filter(isNum);
+    let rain = 0, slMin = Infinity, slMax = -Infinity, wet = 0;
+    for(let i = Math.max(C.nowIdx, 0); i < C.time.length; i++){ const [pd] = periodOf(C.time[i]); if(pd !== d) continue; const c = C.cons[i]; if(!c) continue;
+      if(c.P >= 0.25){ wet++; slMin = Math.min(slMin, c.sl); slMax = Math.max(slMax, c.sl); } rain += Math.max(0, (1 - (c.frac ?? 1)) * (c.P || 0)); }
+    rain /= 25.4;
+    const kind = snow >= 0.5 ? (rain >= 0.15 ? "mix" : "snow") : rain >= 0.1 ? "rain" : snow >= 0.2 ? "flurry" : "dry";   // 0.5″ rounds to 1″ on the bars, so it counts as a snow day here too
+    return { d, k, snow, mv, rain, slMin, slMax, wet, kind, tmax: cd.tmaxD ?? cd.tmax };
+  });
+  // group runs of the same weather (snow and mix together count as one storm)
+  const grp = x => x.kind === "mix" ? "snow" : x.kind;
+  const runs = []; for(const x of day){ const r = runs.at(-1); if(r && grp(r.xs[0]) === grp(x)) r.xs.push(x); else runs.push({ xs:[x] }); }
+  const when = xs => { const a = xs[0], b = xs.at(-1), nm = x => x.k === 0? "Today" : x.k === 1? "Tomorrow" : dow(x.d); return xs.length === 1? nm(a) : `${a.k === 0? "Today" : dow(a.d)}–${dow(b.d)}`; };
+  const amt = (v, lo, hi) => { const n = x => imp()? Math.round(x) : Math.round(x*2.54), u = imp()? "″" : " cm"; if(n(v) <= 1) return imp()? "up to 1″" : (n(v) <= 1? "a dusting" : "about 2 cm");
+    return n(hi) - n(lo) >= Math.max(2, Math.round(n(v)*0.25)) || (n(hi) - n(lo) === 1 && n(v) <= 4) ? `${Math.max(n(lo), 0)}–${n(hi)}${u}` : `about ${n(v)}${u}`; };
+  const lines = [];
+  for(const r of runs){
+    const xs = r.xs, g = grp(xs[0]), far = xs[0].k >= 4;
+    if(g === "snow"){
+      const rd = x => imp()? Math.round(x) : Math.round(x*2.54)/2.54, vBar = xs.reduce((a, x) => a + rd(x.snow), 0), v = xs.reduce((a, x) => a + x.snow, 0), mt = ids.map(id => xs.reduce((a, x) => { const y = C.modelDays[id]?.[x.k]; return a + (y && y.n? y.day + y.night : 0); }, 0));
+      const lo = Math.min(v, vBar, q(mt, 0.25) ?? v), hi = Math.max(v, vBar, q(mt, 0.75) ?? v),   /* bars rounded day by day vs the storm total: show both ends rather than pick one */ split = mt.filter(m => m >= v*0.5).length < mt.length*0.7;
+      let t = `${amt(v, lo, hi)} ${nordic? "on the trails" : spread? "at " + {base:"the base", mid:"mid-mountain", summit:"the top"}[S.band] : ""}`.trim();
+      if(!nordic && spread){ const other = S.band === "summit"? cAt(L.base) : cAt(L.top), ov = xs.reduce((a, x) => { const cd = other.consDays[x.k]; return a + (cd?.n? cd.day + cd.night : 0); }, 0);
+        if(Math.abs(ov - v) >= 1) t += `, ${amt(ov, ov*0.8, ov*1.2).replace(/^about /,"")} at the ${S.band === "summit"? "base" : "top"}`; }
+      const sl = Math.min(...xs.map(x => x.slMin)), slHi = Math.max(...xs.map(x => x.slMax));
+      if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(round500(sl))}` : "";
+      if(xs.some(x => x.kind === "mix") && isFinite(slHi) && slHi > L.base/FT) t += nordic? ". Some rain mixed in at times" : `. Rain at times below ${fmtEl(round500(slHi))}`;
+      if(split) t += ". Models split, so low confidence";
+      else if(far) t += ". Still a few days out";
+      lines.push([when(xs), t]);
+    } else if(g === "rain"){
+      const sl = Math.max(...xs.map(x => x.slMax));
+      const top = L.top/FT, txt = !isFinite(sl) ? "Rain" : sl > top - 100 ? (nordic? "Rain, wet on all the trails" : "Rain, snow level above the summit") : sl > L.base/FT ? `Rain below ${fmtEl(round500(sl))}, snow above` : "Rain and snow mixed";
+      lines.push([when(xs), `${txt}${far? ". Still a few days out" : ""}`]);
+    } else {
+      const fl = xs.some(x => x.kind === "flurry"), warm = xs.every(x => isNum(x.tmax) && x.tmax > 1);
+      const cold = xs.every(x => isNum(x.tmax) && x.tmax <= -3);
+      lines.push([when(xs), `${fl? "Mostly dry" : "Dry"}${warm? ", mild afternoons" : cold? " and cold" : ""}${fl? ", a few flurries" : ""}`]);
+    }
+  }
+  // keep it short: today's weather and the next few changes
+  const shown = lines.slice(0, 4);
+  // beyond the week: one honest line about the pattern
+  const lrIdx = C.consDays.slice(N, 15).findIndex(d => d.n && d.day + d.night >= 1);
+  const lr = C.consDays.slice(N, 15).reduce((a, d) => a + (d.n? d.day + d.night : 0), 0);
+  const tail = lr >= 6 && lrIdx >= 0 ? `Longer range looks more active after ${md(C.days[N + lrIdx])}, but that far out the models often change.`
+    : lr < 1 ? `Nothing significant shows up through ${md(C.days[Math.min(14, C.days.length - 1)])}.` : `A few light chances after that; nothing big yet.`;
+  return `<div class="wk"><div class="wk-h">This week</div><ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p></div>`;
+}
+
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
   const N = 5, D = S.data, L = S.loc;   // same 5-day window as the totals passed in, so the words match Snow Summary
   const daily = C.consDays.map(d=>d.day+d.night);
