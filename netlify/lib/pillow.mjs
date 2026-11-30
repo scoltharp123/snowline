@@ -9,9 +9,20 @@ const URL0 = "https://api.synopticdata.com/v2/stations/timeseries";
 const num = v => (v == null || v === "" || !isFinite(+v)) ? null : +v;
 const setOf = (o, re) => Object.entries(o || {}).find(([k, v]) => re.test(k) && Array.isArray(v))?.[1] || null;
 
+// SYNOPTIC_TOKEN may hold the account's API key (starts with "K") rather than a token: swap it for a token once and keep it
+async function token(st) {
+  const v = (process.env.SYNOPTIC_TOKEN || "").trim(); if (!v) return null;
+  if (!/^K/.test(v) || v.length < 36) return v;
+  try { const c = await st?.get("token", { type: "json" }); if (c?.token && c.key === v.slice(-6)) return c.token; } catch (e) {}
+  const r = await fetch(`https://api.synopticdata.com/v2/auth?apikey=${encodeURIComponent(v)}`, { signal: AbortSignal.timeout(9000) });
+  const j = await r.json().catch(() => ({})); const t = j?.TOKEN || j?.token; if (!t) throw new Error("Synoptic auth: " + (j?.message || j?.SUMMARY?.RESPONSE_MESSAGE || `HTTP ${r.status}`));
+  try { await st?.setJSON("token", { token: t, key: v.slice(-6), at: Date.now() }); } catch (e) {}
+  return t;
+}
 export async function pillowSeries(force) {
-  const tok = process.env.SYNOPTIC_TOKEN; if (!tok) return null;
+  if (!process.env.SYNOPTIC_TOKEN) return null;
   let st = null; try { st = store("snowline-pillow"); } catch (e) {}
+  const tok = await token(st);
   if (!force && st) { try { const c = await st.get("series", { type: "json" }); if (c && Date.now() - c.at < 10 * 60e3) return c; } catch (e) {} }
   const u = `${URL0}?stid=OSUSP&recent=2880&vars=snow_depth,snow_water_equiv,air_temp&units=english&obtimezone=utc&token=${encodeURIComponent(tok)}`;
   const r = await fetch(u, { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(9000) });
