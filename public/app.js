@@ -519,6 +519,7 @@ function render(){
   const glance = glanceHTML(C, slNow);
   $("#app").innerHTML = `
   ${modelNote}
+  ${goodMorningHTML(C, SIM)}
   <div id="nwsAlerts"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   <section class="card" id="snowCard">
@@ -579,7 +580,8 @@ function render(){
   renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
   { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
-  introAnim();
+  introAnim(); try{ tintTop(C, SIM); }catch(e){}
+  if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
   const ensT = ensWindowTotals(C, N); const lo = ensT.length? pct(ensT,.1) : Math.min(...modelTots), hi = ensT.length? pct(ensT,.9) : Math.max(...modelTots);
@@ -778,7 +780,8 @@ function renderHourStrip(C, SIM){
   for(let i=C.nowIdx; i<Math.min(C.time.length, C.nowIdx+48); i++){
     const c = C.cons[i]; if(!c) continue; const t = C.time[i], hr = +t.slice(11,13);
     const pp = C.pop.get(t); const pc = pp && pp[1] ? Math.round(100*pp[0]/pp[1]) : null; const ty = ptype(c);
-    h += `<div class="hc"><div class="hc-t">${i===C.nowIdx?"Now":hl(hr).replace("a","am").replace("p","pm")}</div><div class="hc-d">${i===C.nowIdx || hr===0? dow(t.slice(0,10)) : "&nbsp;"}</div>
+    h += `<div class="hc">${(()=>{ const wet = c.P >= 0.1 || c.snow >= 0.02, k = !wet? "" : ty==="none"? "snow" : ty; const prev = C.cons[i-1], cross = prev && isNum(prev.sl) && isNum(c.sl) && i > C.nowIdx && ((prev.sl <= S.loc.base/FT) !== (c.sl <= S.loc.base/FT));
+      return `<div class="hc-b ${k}" ${k? `title="${k}"` : ""}></div>${cross? `<div class="hc-x">${c.sl > S.loc.base/FT? "rain line ↑" : "snow line ↓"}</div>` : ""}`; })()}<div class="hc-t">${i===C.nowIdx?"Now":hl(hr).replace("a","am").replace("p","pm")}</div><div class="hc-d">${i===C.nowIdx || hr===0? dow(t.slice(0,10)) : "&nbsp;"}</div>
       <div class="hc-p" style="border-color:${pc==null? "transparent" : pc>=20?PT[ty==="none"?"snow":ty]:"#2a2a2e"};color:${pc>=20?PT[ty==="none"?"snow":ty]:"var(--mute)"}">${pc==null? "&nbsp;" : pc+"%"}</div>
       <div class="hc-i" style="color:${ty==="none"?"#e8e8ea":PT[ty]}">${wxIcon(c, hr, 24)}</div><div class="hc-v">${fmtT(c.Te)}</div>
       ${c.snow>=0.05? `<div class="hc-s">${fmtSnow(c.snow,1)}</div>`:`<div class="hc-s muted">&nbsp;</div>`}
@@ -941,6 +944,27 @@ function favCompareHTML(list, byName){
     </svg>
     <div class="tr-leg">${rows.map(r => `<span><i class="tr-l" style="border-color:${r.c}"></i>${sn(r.sp)}</span>`).join("")}</div></div>`;
 }
+// Favorites at a glance: one row per spot. Today's quality, the last 24 h (measured where Snowline has a sensor),
+// snow today and tomorrow (the same 6am–6am numbers as each spot's bars), and a dot when it's snowing right now.
+function favGlanceHTML(list, byName){
+  const td = todayStr(), tm = dateAdd(td, 1);
+  const rows = list.map(sp => {
+    const fc = store.get("fc:" + sp.name, null), own = fc?.full && Date.now() - fc.t < 3*3600e3, r0 = byName.get(sp.name);
+    const dates = own? fc.full.dates : r0?.dates15, vals = own? fc.full.vals : r0?.days15; if(!dates || !vals) return null;
+    const v = d => { const k = dates.indexOf(d); return k >= 0 && isNum(vals[k])? vals[k] : null; };
+    const plot = /^Mt\. Bachelor/.test(sp.name) && LIVE_C.bach?.j?.plot, meas = plot && isNum(plot.new24);
+    const l24 = meas? plot.new24 : own? fc.full.p24 : r0?.last24;
+    const call = own && fc.call && fc.call.d === td? fc.call : null;
+    const nc = Object.entries(S.nc || {}).find(([k]) => k.startsWith(sp.name + "|"))?.[1], live = nc? ncAnalyze(nc.m, nc.off)?.state === "now" : false;
+    return { sp, l24, meas, a: v(td), b: v(tm), sc: call?.sc, live };
+  }).filter(Boolean);
+  if(rows.length < 2) return "";
+  const n = x => !isNum(x)? "—" : x < 0.5? "0" : String(Math.round(snowNum(x)));
+  return `<div class="card fg"><div class="fg-h"><span></span><span>24 h</span><span>Today</span><span>Tmrw</span></div>
+    ${rows.map(r => `<button class="fg-r" data-n="${encodeURIComponent(r.sp.name)}" type="button"><span class="fg-n"><i class="fg-q" style="background:${isNum(r.sc)? scoreColor(r.sc) : "#3a3a40"}" title="${isNum(r.sc)? qWord(r.sc) : ""}"></i><b>${esc(dispName(r.sp.name))}</b>${r.live? `<span class="nc-dot" title="Snowing now"></span>` : ""}${isNum(r.sc)? `<small>${qWord(r.sc)}</small>` : ""}</span>
+      <span class="num ${r.meas? "fg-m" : ""}">${n(r.l24)}${r.meas? "<sup>✓</sup>" : ""}</span><span class="num ${r.a >= 0.5? "fg-s" : ""}">${n(r.a)}</span><span class="num ${r.b >= 0.5? "fg-s" : ""}">${n(r.b)}</span></button>`).join("")}
+    <div class="fg-f">${imp()? "Inches" : "cm"} · days run 6am–6am · ✓ measured at the snow plot</div></div>`;
+}
 async function renderFavs(force){
   const el = $("#view-favs");
   const list = S.favs.length ? S.favs : DEFAULT_FAVS.map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean);
@@ -950,6 +974,7 @@ async function renderFavs(force){
   el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:14px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
     ${a2hsHTML()}
     ${S.favs.length? "" : `<div class="callout">Tap ☆ on any forecast to add it here. Until then, here are some spots near Bend.</div>`}
+    ${favGlanceHTML(list, byName)}
     ${weekendHTML(list, F.rows)}
     ${favCompareHTML(list, byName)}
     <div class="seg scroll fav-views" id="favViews">${FAV_VIEWS.map(([k,l])=>`<button data-fv="${k}" class="${(S.favView||"snow")===k?"on":""}">${l}</button>`).join("")}</div>
@@ -2478,6 +2503,40 @@ function restoreSpot(v){ const s = S.sp[v]; if(!s || (v==="forecast" && s.loc !=
   const go = () => scrollTo({top: s.y}); requestAnimationFrame(go); setTimeout(go, 120); setTimeout(()=>{ if(Math.abs(scrollY - s.y) > 40) go(); }, 500); return true; }
 
 // Tap a day in the Snow Summary bars: jump to that day in the Daily list, opened.
+/* ---- Good morning: on the first open of the day before 10am, one line at the very top ---- */
+function goodMorningHTML(C, SIM){
+  try{
+    const now = new Date(), key = "gm|" + todayStr(); if(now.getHours() >= 10 || now.getHours() < 4) return "";
+    S.gmSession ||= String(Date.now()); const seen = store.get(key, null); if(seen && seen !== S.gmSession) return "";   // once per day: only during the visit that first showed it
+    store.set(key, S.gmSession);
+    const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx?.e*FT) <= 1500)? ob0 : null, c = C.cons[C.nowIdx];
+    const parts = [];
+    if(ob && isNum(ob.new24)) parts.push(ob.new24 >= 0.5? `<b>${fmtSnow(ob.new24, 0)}</b> overnight at ${/snow plot/i.test(ob.name)? "the plot" : "the sensor"}` : "no new snow overnight");
+    else if(isNum(C.past24) && C.past24 >= 0.5) parts.push(`about ${fmtSnow(C.past24, 0)} overnight (est.)`);
+    if(c && isNum(c.Te)) parts.push(fmtT(c.Te));
+    const ds = SIM? daySummary(C, SIM, C.days[0]) : null; if(ds?.best && ds.best.avg >= 5) parts.push(`${qWord(ds.best.avg)} ${hl(ds.best.from)}–${hl(ds.best.to)}`);   /* only worth saying when it's good */
+    if(!parts.length) return "";
+    return `<div class="gm" id="gm"><span class="gm-h">Good morning</span><span>${parts.join(" · ")}</span></div>`;
+  }catch(e){ return ""; }
+}
+// The header picks up a faint wash of today's quality color (purple Epic, blue Great); plain when it's poor
+function tintTop(C, SIM){ const top = $("#top"); if(!top) return; let sc = null;
+  try{ const ds = SIM? daySummary(C, SIM, C.days[0]) || daySummary(C, SIM, C.days[1]) : null; sc = ds?.best?.avg; }catch(e){}
+  top.style.setProperty("--tint", isNum(sc) && sc >= 6.5? (sc >= 8? "rgba(167,139,250,.16)" : "rgba(56,189,248,.12)") : isNum(sc) && sc >= 5? "rgba(74,222,128,.07)" : "transparent"); }
+
+/* ---- A page that adapts: cards you never touch start folded (one tap opens them, and that counts as use).
+   Counted on this phone only. Core cards never fold. ---- */
+const FOLDABLE = ["camCard","fxCard","mtnCard","glideCard","newsCard","groomCard","hourCard","mxCard"];
+function useStats(){ return store.get("cardUse", {opens:0, used:{}}); }
+function noteOpen(){ const u = useStats(); u.opens = (u.opens||0) + 1; store.set("cardUse", u); }
+function noteUse(id){ const u = useStats(); u.used[id] = (u.used[id]||0) + 1; store.set("cardUse", u); }
+function applyFold(){ const u = useStats(); if((u.opens||0) < 12) return;   // learn for about two weeks of opens first
+  for(const id of FOLDABLE){ const c = document.getElementById(id); if(!c || c.dataset.foldSet || !c.querySelector(":scope > .card-h")) continue; c.dataset.foldSet = 1;
+    if(!(u.used[id] > 0)) { c.classList.add("auto-min"); } } }
+document.addEventListener("click", e => { const c = e.target.closest?.("section.card[id]"); if(!c || !FOLDABLE.includes(c.id)) return;
+  if(c.classList.contains("auto-min")){ e.preventDefault(); e.stopPropagation(); c.classList.remove("auto-min"); }
+  noteUse(c.id); }, true);
+
 /* ---- First open: the bars rise and the numbers count up (once per visit). Powder days: a short snowfall burst. ---- */
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function countUp(el, ms = 650){ const m = el.textContent.match(/^(\D*)(\d+)(.*)$/s); if(!m) return; const to = +m[2]; if(to < 2) return; const t0 = performance.now();
