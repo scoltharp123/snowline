@@ -2437,7 +2437,11 @@ function favStep(dir){
    tapping it opens instantly (ready in memory), its chip shows its snow, and alerts quote the same number. */
 function callFor(C, SIM){ try{ const td = todayStr(), d = new Date().getHours() < 14? td : dateAdd(td, 1), x = daySummary(C, SIM, d);
   return x?.best? { d, sc: Math.round(x.best.avg*10)/10, lab: x.best.sim.label, from: x.best.from, to: x.best.to } : null; }catch(e){ return null; } }
-function fcFull(C){ return { past: pastDaysSnow(C), dates: C.days.slice(0,15), vals: C.consDays.slice(0,15).map(x=>x.n? Math.round((x.day+x.night)*10)/10 : null), p24: isNum(C.past24)? Math.round(C.past24*10)/10 : null }; }
+function fcFull(C){ return { past: pastDaysSnow(C), dates: C.days.slice(0,15), vals: C.consDays.slice(0,15).map(x=>x.n? Math.round((x.day+x.night)*10)/10 : null), p24: isNum(C.past24)? Math.round(C.past24*10)/10 : null, hr: hrNext(C) }; }
+// The next 36 hours, hour by hour, for the night-before alert: Snowline's own snow plus each model's, so the alert says what the app says
+function hrNext(C){ const a = C.nowIdx, b = Math.min(C.time.length, a+36), r = x => Math.round((x||0)*20)/20; if(b <= a) return null;
+  const m = {}; for(const id of C.ids||[]){ if(id === "hrrr" || !C.per?.[id]) continue; const v = C.per[id].slice(a,b); if(v.filter(Boolean).length >= (b-a)*0.8) m[id] = v.map(x=>r(x?.snow)); }
+  return { t0: C.time[a], v: C.cons.slice(a,b).map(c=>r(c?.snow)), m }; }
 function warmFav(f, ref, det, ens){
   const models = {}; det.forEach((d,i)=>{ if(d) models[MODELS[i].id] = d; });
   const first = Object.values(models).sort((a,b)=>b.time.length-a.time.length)[0]; if(!first || Object.keys(models).length < 4) return;
@@ -3371,7 +3375,7 @@ function pushRules(){ const all=[...S.favs, ...PRESETS]; return activeRules().ma
 // Share Snowline's own daily forecast for your spots with the alert server (at most every 3 hours), so alerts match the app
 async function pushFc(){ try{
   if(!store.get("pushOn") || Date.now() - store.get("fcSyncAt", 0) < 3*3600e3) return; const sub = await pushSub(); if(!sub) return;
-  const fc = {}; for(const sp of pushSpots()){ const f = store.get("fc:" + sp.name, null); if(f?.full?.dates && Date.now() - f.t < 6*3600e3) fc[sp.name] = {t: f.t, dates: f.full.dates, vals: f.full.vals}; }
+  const fc = {}; for(const sp of pushSpots()){ const f = store.get("fc:" + sp.name, null); if(f?.full?.dates && Date.now() - f.t < 6*3600e3) fc[sp.name] = {t: f.t, dates: f.full.dates, vals: f.full.vals, hr: f.full.hr || null}; }
   if(!Object.keys(fc).length) return;
   await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"fc", endpoint: sub.endpoint, fc})}); store.set("fcSyncAt", Date.now());
 }catch(e){} }

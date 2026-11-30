@@ -28,7 +28,7 @@ export default async (req) => {
     const rec = b.endpoint && await s.get(subKey(b.endpoint), { type: "json" }); if (!rec) return json({ error: "not subscribed" }, { status: 404 });
     const clean = {}; for (const [name, f] of Object.entries(b.fc || {}).slice(0, 6)) {
       if (!Array.isArray(f?.dates) || !Array.isArray(f?.vals)) continue;
-      clean[String(name).slice(0, 80)] = { t: Math.min(+f.t || 0, Date.now()), dates: f.dates.slice(0, 15).map(d => String(d).slice(0, 10)), vals: f.vals.slice(0, 15).map(v => Math.max(0, Math.min(200, +v || 0))) }; }
+      clean[String(name).slice(0, 80)] = { t: Math.min(+f.t || 0, Date.now()), dates: f.dates.slice(0, 15).map(d => String(d).slice(0, 10)), vals: f.vals.slice(0, 15).map(v => Math.max(0, Math.min(200, +v || 0))), hr: cleanHr(f.hr) }; }
     rec.fc = { ...(rec.fc || {}), ...clean }; await s.setJSON(subKey(b.endpoint), rec); return json({ ok: true });
   }
   if (b.action === "unsubscribe") { if (b.endpoint) await s.delete(subKey(b.endpoint)); return json({ ok: true }); }
@@ -42,3 +42,11 @@ export default async (req) => {
   return json({ error: "unknown action" }, { status: 400 });
 };
 export const config = { path: "/api/push" };
+
+// Hourly snow for the next 36 h (Snowline's blend + each model), as the app computed it; anything odd is dropped
+function cleanHr(h) {
+  if (!h || !/^\d{4}-\d\d-\d\dT\d\d:00$/.test(String(h.t0)) || !Array.isArray(h.v)) return null;
+  const arr = a => a.slice(0, 36).map(x => Math.max(0, Math.min(10, +x || 0)));
+  const m = {}; for (const [id, a] of Object.entries(h.m || {}).slice(0, 10)) if (/^[a-z0-9_]{2,30}$/.test(id) && Array.isArray(a)) m[id] = arr(a);
+  return { t0: h.t0, v: arr(h.v), m };
+}

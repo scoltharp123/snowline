@@ -358,8 +358,35 @@ export function combine(alert, brief) {
   return alert || brief || null;
 }
 
-// ---- Night-before call: around 8pm, only when a favorite gets 4"+ (at the elevation the person skis) by tomorrow noon.
-// One message an evening at most, best spots first; quiet every other night so people trust it.
+// ---- Night-before call: around 8pm, only when a favorite gets 4"+ by 9am tomorrow (first chair).
+// The number comes from Snowline's own hourly forecast the app shared (what people see in the app), with the
+// models' spread as a range, so it never promises more than the forecast does. Without a fresh app forecast it
+// falls back to the drier of two global models. One message an evening at most; quiet every other night.
+const EVE_END = 9;   // "by morning" means through 9am
+function ownNight(sub, sp, now = Date.now()) {
+  const f = sub.fc?.[sp.name], h = f?.hr; if (!h || now - f.t > 12 * 3600e3) return null;
+  const nk = new Date(now).toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" }).slice(0, 13).replace(" ", "T") + ":00";
+  const tom = new Date(now + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), end = `${tom}T${String(EVE_END).padStart(2, "0")}:00`;
+  const at = k => { const d = (Date.parse(k + "Z") - Date.parse(h.t0 + "Z")) / 36e5; return Math.round(d); };
+  const a = Math.max(0, at(nk)), b = at(end); if (b > h.v.length || b - a < 6) return null;   // need tonight fully covered
+  const sum = arr => arr.slice(a, b).reduce((s, x) => s + x, 0);
+  let last = -1; for (let i = a; i < Math.min(h.v.length, b + 4); i++) if (h.v[i] >= 0.1) last = i;
+  const t0h = +h.t0.slice(11, 13), stops = last >= 0 ? (t0h + last + 1) % 24 : null;
+  const ms = Object.values(h.m || {}).map(sum).sort((x, y) => x - y);
+  return { snow: sum(h.v), models: ms, stops };
+}
+async function rawNight(sp, prefs) {
+  const s = bandSpot(sp, prefs), elev = Math.round((s.top || s.base || 5000) / 3.28084);
+  const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lon}&elevation=${elev}&hourly=snowfall,rain,temperature_2m&models=ecmwf_ifs025,gfs_seamless&forecast_days=2&timezone=America%2FLos_Angeles`);
+  const h = j.hourly, nk = new Date().toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" }).slice(0, 13).replace(" ", "T") + ":00";
+  const tom = new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const i0 = Math.max(0, h.time.findIndex(t => t >= nk)), iN = h.time.indexOf(`${tom}T${String(EVE_END).padStart(2, "0")}:00`); if (iN < 0) return null;
+  const tot = k => { let s = 0, r = 0; for (let i = i0; i < iN; i++) { s += (h[`snowfall_${k}`]?.[i] || 0) / 2.54; r += (h[`rain_${k}`]?.[i] || 0) / 25.4; } return { s, r }; };
+  const e = tot("ecmwf_ifs025"), g = tot("gfs_seamless"), low = e.s <= g.s ? e : g;
+  let last = -1; for (let i = i0; i < iN + 4 && i < h.time.length; i++) if (Math.min(h.snowfall_ecmwf_ifs025?.[i] || 0, h.snowfall_gfs_seamless?.[i] || 0) >= 0.25) last = i;
+  return { snow: low.s, rain: Math.max(e.r, g.r), models: [e.s, g.s].sort((x, y) => x - y), stops: last >= 0 ? (+h.time[last].slice(11, 13) + 1) % 24 : null,
+    t: (h.temperature_2m_ecmwf_ifs025 || h.temperature_2m_gfs_seamless || [])[h.time.indexOf(`${tom}T09:00`)] };
+}
 export async function buildEve(sub) {
   if (sub.prefs?.eve === false || !(sub.spots || []).length) return null;
   const dayKey = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
@@ -368,25 +395,25 @@ export async function buildEve(sub) {
   const hits = [];
   for (const sp of sub.spots.slice(0, 6)) {
     try {
-      const s = bandSpot(sp, sub.prefs), elev = Math.round((s.top || s.base || 5000) / 3.28084);
-      const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lon}&elevation=${elev}&hourly=snowfall,rain,temperature_2m&forecast_days=2&timezone=auto`);
-      const h = j.hourly, off = j.utc_offset_seconds * 1000, nk = new Date(Date.now() + off).toISOString().slice(0, 13) + ":00";
-      const i0 = Math.max(0, h.time.findIndex(t => t >= nk)), tom = new Date(Date.now() + off + 864e5).toISOString().slice(0, 10), iN = h.time.indexOf(tom + "T12:00");
-      if (iN < 0) continue;
-      let snow = 0, rain = 0, last = -1;
-      for (let i = i0; i < iN; i++) { const v = (h.snowfall[i] || 0) / 2.54; snow += v; rain += (h.rain[i] || 0) / 25.4; if (v >= 0.1) last = i; }
-      if (snow < min || rain > 0.15) continue;   // a real refresh, not a rain-soaked one
-      const stops = last >= 0 ? +h.time[last].slice(11, 13) : null;
-      hits.push({ name: shortName(sp.name), snow, stops, t: h.temperature_2m[h.time.indexOf(tom + "T09:00")] });
+      const x = ownNight(sub, sp) || await rawNight(sp, sub.prefs); if (!x) continue;
+      if (x.rain > 0.15) continue;                     // a rain-soaked refresh isn't the call
+      // Range = the middle of the models (25th–75th percentile), always containing Snowline's own number
+      const q = p => { const m = x.models; if (m.length < 2) return x.snow; const k = p * (m.length - 1), i = Math.floor(k); return m[i] + ((m[i + 1] ?? m[i]) - m[i]) * (k - i); };
+      const lo = Math.min(x.snow, q(0.25)), hi = Math.max(x.snow, q(0.75));
+      if (x.snow < min || lo < min * 0.6) continue;   // only when the forecast itself, and most models, back it
+      hits.push({ name: shortName(sp.name), full: sp.name, snow: x.snow, lo, hi, stops: x.stops, t: x.t });
     } catch (e) {}
   }
   if (!hits.length) return null;
   hits.sort((a, b) => b.snow - a.snow);
-  const amt = v => metric ? Math.round(v * 2.54) + " cm" : Math.round(v) + '"', hr = x => x === 0 ? "midnight" : x < 12 ? x + "a" : x === 12 ? "noon" : (x - 12) + "p";
-  const top = hits[0], cold = top.t != null && top.t <= -4;
-  const line = x => `${x.name}: ~${amt(x.snow)} by morning${x.stops != null && x.stops >= 6 && x.stops < 12 ? `, easing around ${hr(x.stops)}` : ""}`;
-  return { title: `Tomorrow's the call ❄️ ${top.name}`, body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (cold ? "\nCold and light. Set the alarm." : "\nSet the alarm."),
-    tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(sub.spots.find(s => shortName(s.name) === top.name)?.name || ""), dayKey };
+  const n = v => metric ? Math.round(v * 2.54) : Math.round(v), u = metric ? " cm" : '"';
+  const amt = x => { const a = n(x.lo), b = n(x.hi); return b - a >= (metric ? 3 : 2) ? `${a}–${b}${u}` : `about ${n(x.snow)}${u}`; };
+  const hr = x => x === 0 ? "midnight" : x < 12 ? x + "a" : x === 12 ? "noon" : (x - 12) + "p";
+  const line = x => `${x.name}: ${amt(x)} by ${EVE_END}a${x.stops != null && x.stops >= 4 && x.stops <= 12 ? `, tapering around ${hr(x.stops)}` : x.stops != null && x.stops > 12 && x.stops < 20 ? ", still snowing after" : ""}`;
+  const top = hits[0], cold = top.t != null && top.t <= -4, solid = top.lo >= min;
+  return { title: `Tomorrow's the call ❄️ ${top.name}`,
+    body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (solid ? (cold ? "\nCold and light. Set the alarm." : "\nSet the alarm.") : "\nCheck the morning numbers before you go."),
+    tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(top.full), dayKey };
 }
 
 // Powder morning: what Bachelor's snow plot actually measured overnight (5pm → now), sent around 5:30am.
