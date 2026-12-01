@@ -12,8 +12,10 @@ export function vapid() {
 export const subKey = (endpoint) => "sub-" + Buffer.from(endpoint).toString("base64url").slice(-80);
 // Netlify Blob stores are shared by every deploy of the site. Subscriptions made on staging or a deploy preview go to their
 // own list, so production's scheduled alerts only ever read production's subscribers (and staging can't change them).
-const CTX = process.env.CONTEXT || "production";
-export const subs = () => store(CTX === "production" ? "snowline-push" : "snowline-push-" + CTX.replace(/[^a-z-]/g, ""));
+// The deploy context comes from the function's own invocation (CONTEXT is a build-time variable and isn't set at runtime).
+// Scheduled jobs only run on production, so they always read production's list.
+export function deployContext(ctx) { return ctx?.deploy?.context || globalThis.Netlify?.context?.deploy?.context || "production"; }
+export const subs = (ctx) => { const c = deployContext(ctx); return store(c === "production" ? "snowline-push" : "snowline-push-" + String(c).replace(/[^a-z-]/g, "")); };
 
 export async function send(sub, payload) {
   const wp = vapid();

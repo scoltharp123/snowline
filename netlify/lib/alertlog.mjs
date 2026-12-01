@@ -15,7 +15,7 @@ const PLOT = { lat: 43.9792, lon: -121.6886, m: 1951 }, MODELS = ["ecmwf_ifs025"
 async function plotRange(from, to) {
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${PLOT.lat}&longitude=${PLOT.lon}&elevation=${PLOT.m}&hourly=snowfall&models=${MODELS.join(",")}&past_days=1&forecast_days=10&timezone=America%2FLos_Angeles`, { signal: AbortSignal.timeout(9000) });
-    const h = (await r.json()).hourly, idx = h.time.map((t, i) => [t.slice(0, 13), i]).filter(([k]) => k >= from && k < to).map(([, i]) => i);
+    const h = (await r.json()).hourly, idx = h.time.map((t, i) => [t.slice(0, 13), i]).filter(([k]) => k > from && k <= to).map(([, i]) => i);
     const tot = MODELS.map(m => h[`snowfall_${m}`] ? idx.reduce((a, i) => a + (h[`snowfall_${m}`][i] || 0) / 2.54, 0) : null).filter(Number.isFinite).sort((a, b) => a - b);
     if (tot.length < 3) return null; const q = p => { const k = p * (tot.length - 1), i = Math.floor(k); return tot[i] + ((tot[i + 1] ?? tot[i]) - tot[i]) * (k - i); };
     return { pLo: +q(0.25).toFixed(1), pHi: +q(0.75).toFixed(1), pV: +q(0.5).toFixed(1) };
@@ -46,6 +46,9 @@ export function gradeList(L, plot, now = Date.now()) {
     // Graded on the plot's own forecast range (same models, same hours, 6,400 ft), with 1" or 15% of room for sensor noise.
     // Alerts logged without that range are left ungraded rather than judged on a different elevation.
     if (!Number.isFinite(a.pLo)) { a.grade = "nodata"; n++; continue; }
+    // The plot can only check an alert it was expected to share in: when the models put much less snow at 6,400 ft than the
+    // alert promised higher up (a summit 8–12" with 0–1" at the plot), measuring the plot says nothing about the alert.
+    if (!(a.pV >= 1 && a.pV >= 0.3 * a.v)) { a.grade = "elsewhere"; n++; continue; }
     const lo = a.pLo - Math.max(1, 0.15 * a.pLo), hi = a.pHi + Math.max(1, 0.15 * a.pHi);
     a.grade = m >= lo && m <= hi ? "hit" : m > hi ? "under" : "over"; n++;
   }
@@ -59,7 +62,7 @@ export async function gradeAlerts(now = Date.now()) {
 }
 export async function alertRecord() {
   let L = []; try { L = (await st().get(KEY, { type: "json" })) || []; } catch (e) {}
-  const g = L.filter(a => a.grade && a.grade !== "nodata");
+  const g = L.filter(a => a.grade && a.grade !== "nodata" && a.grade !== "elsewhere");
   return { graded: g.length, hits: g.filter(a => a.grade === "hit").length, pending: L.filter(a => !a.grade).length,
     recent: L.slice(-20).reverse().map(({ type, spot, from, to, lo, hi, pLo, pHi, measured, grade }) => ({ type, spot, from, to, lo, hi, pLo, pHi, measured, grade })) };
 }

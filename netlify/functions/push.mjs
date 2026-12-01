@@ -3,11 +3,13 @@ import { json } from "../lib/shared.mjs";
 import { subs, subKey, send, buildAlert, buildBrief, combine, plotOvernight } from "../lib/push.mjs";
 import { fetchFeed } from "../lib/plot.mjs";
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "GET") return json({ publicKey: process.env.VAPID_PUBLIC_KEY || null });
   if (req.method !== "POST") return json({ error: "POST only" }, { status: 405 });
   let b; try { b = await req.json(); } catch (e) { return json({ error: "bad json" }, { status: 400 }); }
-  const s = subs();
+  // the request's host settles it too: anything not served from the production site keeps its own subscriber list
+  const host = new URL(req.url).host, ctx = context?.deploy?.context || (/^(staging|deploy-preview-\d+)--/.test(host) ? "branch-deploy" : undefined);
+  const s = subs(ctx ? { deploy: { context: ctx } } : context);
   if (b.action === "subscribe") {
     if (!b.sub?.endpoint || !Array.isArray(b.spots)) return json({ error: "sub and spots required" }, { status: 400 });
     const rec = { sub: b.sub, spots: b.spots.slice(0, 6).map(x => ({ name: String(x.name).slice(0, 80), lat: +x.lat, lon: +x.lon, base: +x.base, top: +x.top })), prefs: { overnight: +b.prefs?.overnight || 4, forecast: +b.prefs?.forecast || 8, brief: ["off","snow","daily"].includes(b.prefs?.brief) ? b.prefs.brief : "snow", units: b.prefs?.units === "met" ? "met" : "imp" },

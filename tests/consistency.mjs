@@ -63,6 +63,7 @@ for (const spot of ['Mt. Bachelor, OR','Mt. Bachelor Nordic Center, OR','Meissne
     const plot = { depthIn: 30, new24: 6, new3: 1, ft: 6400 };
     set(plot, { new24: 5.6, water24: 0.4, slr: 14, depthIn: 26, at: Date.now() - 5*3600e3, cmp: { plot: 6, pillow: 5.6, agree: true, disagree: false } });
     ok(/✓✓/.test(label()), `agreeing sensors should read "Measured ✓✓", got "${label()}"`); ok(liveSLR() === 14, `density tuning should use the pillow when sensors agree (got ${liveSLR()})`);
+    const other = fcFull(S.ctx.C, 'Meissner Nordic (Bend), OR'); ok(other.p24m === false, `another spot saved in the background must not inherit Bachelor's plot reading (got p24m=${other.p24m})`);
     const fc = store.get('fc:Mt. Bachelor, OR'); ok(fc?.full?.p24 === 6 && fc.full.p24m, `Favorites' saved last 24 h should be the measured 6″ (got ${fc?.full?.p24})`);
     await new Promise(z => setTimeout(z, 1200));   // let the first step's powder toast come and go
     set(plot, { new24: 1, water24: 0.1, slr: 10, depthIn: 26, at: Date.now() - 6*3600e3, cmp: { plot: 6, pillow: 1, agree: false, disagree: true } });

@@ -231,14 +231,15 @@ async function load(loc){
   if(S.loc !== loc) return;
   const models = {}; det.forEach((d,i)=>{ if(d && d!==TIMEOUT) models[MODELS[i].id] = d; });
   const first = Object.values(models).sort((a,b)=>b.time.length-a.time.length)[0];   // models now cover different ranges: use the longest as the timeline
-  $("#upd").classList.remove("on"); $("#app").classList.remove("stale");
+  $("#upd").classList.remove("on"); $("#app").classList.remove("stale"); if(first) savedPill(false);
   if(first && S.fromSnap === loc.name){ S.fromSnap = null; setTimeout(flashUpdated, 250); }
-  if(!first && keep){ toast(navigator.onLine===false? "No signal · showing the last forecast" : "Couldn't refresh · showing the last forecast"); return; }
-  if(!first){
+  if(!first && keep){ toast(navigator.onLine===false? "No signal · showing the last forecast" : "Couldn't refresh · showing the last forecast"); savedPill(true);
+    clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc) load(loc); }, 60e3); return; }   // and try again in a minute
+  if(!first){ savedPill(true);
     const limited = S.omLimited && Date.now()-S.omLimited < 120e3, sn = await getSnap(loc.name);
-    const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : "The weather service isn't answering right now (it's not your connection). Snowline will try again on its own in a minute, or pull down to try now.";
+    const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : "The forecast couldn't load: the weather service or the connection isn't answering. Snowline will try again on its own in a minute, or pull down to try now.";
     if(sn && Date.now()-sn.t < 36*3600e3){ $("#app").innerHTML = `<div class="callout rain">⏳ <b>Showing the forecast from ${new Date(sn.t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}.</b> ${why}</div>` + sn.html; $("#app").classList.add("stale"); }
-    else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : "Weather service not answering"}</h2><div class="muted" style="margin-top:6px">${why}</div></div>`;
+    else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : "Forecast didn't load"}</h2><div class="muted" style="margin-top:6px">${why}</div></div>`;
     clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc && !S.data) load(loc); }, limited? 10*60e3 : 60e3);
     return; }
   S.data = { ref, models, ens: [], ensNames: [], time:first.time, offset:first.offset, tz:first.tz, fetched:new Date(), ensPending:true };
@@ -717,7 +718,7 @@ function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bach
   // Two sensors a few hundred yards apart should read about the same; when they don't (wind drifting snow onto one,
   // ice on a sensor), neither number is trustworthy as "measured"
   const disagree = !!cmp?.disagree;
-  return {name: "Bachelor's snow plot", new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, cmp, disagree, confirmed: !!cmp?.agree && P.new24 >= 1}; }
+  return {name: "Bachelor's snow plot", new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, cmp, disagree, confirmed: !!cmp?.agree && P.new24 >= 1 && Date.now() - Q.at <= 6*3600e3}; }   /* confirm today's 24 h only when the pillow's window covers 18+ of those hours */
 async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60e3) return o;
   o = LIVE_C.bach = {at: Date.now(), j: await api("/bachlive")};
   if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")){ if(S.ctx){ S.ctx.zc = {}; S.ctx.Cbase = S.ctx.Ctop = null; } render(); }          // first reading: redraw with the measured numbers
@@ -2661,9 +2662,10 @@ function favStep(dir){
    tapping it opens instantly (ready in memory), its chip shows its snow, and alerts quote the same number. */
 function callFor(C, SIM){ try{ const td = todayStr(), d = new Date().getHours() < 14? td : dateAdd(td, 1), x = daySummary(C, SIM, d);
   return x?.best? { d, sc: Math.round(x.best.avg*10)/10, lab: x.best.sim.label, from: x.best.from, to: x.best.to } : null; }catch(e){ return null; } }
-function fcFull(C){ return { past: pastDaysSnow(C), dates: C.days.slice(0,15), vals: C.consDays.slice(0,15).map(x=>x.n? Math.round((x.day+x.night)*10)/10 : null), p24: meas24(C), p24m: meas24(C, true), hr: hrNext(C) }; }
+function fcFull(C, name = S.loc?.name){ return { past: pastDaysSnow(C), dates: C.days.slice(0,15), vals: C.consDays.slice(0,15).map(x=>x.n? Math.round((x.day+x.night)*10)/10 : null), p24: meas24(C, false, name), p24m: meas24(C, true, name), hr: hrNext(C) }; }
 // Last 24 h for saved forecasts: measured (snow plot / nearby sensor near this elevation) when Snowline has it, like Snow Summary
-function meas24(C, flag){ try{ const ob0 = plotObs() || nearObs(), e = S.ctx?.e ?? bandElev(), ob = ob0 && !ob0.disagree && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
+function meas24(C, flag, name){ try{ if(name !== S.loc?.name) return flag? false : isNum(C.past24)? Math.round(C.past24*10)/10 : null;   /* a sensor reading belongs to the spot on screen only */
+  const ob0 = plotObs() || nearObs(), e = S.ctx?.e ?? bandElev(), ob = ob0 && !ob0.disagree && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
   if(ob && isNum(ob.new24)) return flag? true : Math.round(ob.new24*10)/10; }catch(err){} return flag? false : isNum(C.past24)? Math.round(C.past24*10)/10 : null; }
 // The next 36 hours, hour by hour, for the night-before alert: Snowline's own snow plus each model's, so the alert says what the app says
 function hrNext(C){ const a = C.nowIdx, b = Math.min(C.time.length, a+36), r = x => Math.round((x||0)*20)/20; if(b <= a) return null;
@@ -2678,7 +2680,7 @@ function warmFav(f, ref, det, ens){
   const ok = modesFor(f), ln = store.get("lastNordic","skate"), mode = ok.includes(S.mode)? S.mode : ok.includes(ln)? ln : ok[0];
   const keep = {data:S.data, loc:S.loc, band:S.band, ctx:S.ctx, mode:S.mode}; let C, call = null;
   try{ S.data = data; S.loc = f; S.mode = mode; S.band = bandFor(mode); S.ctx = {...(S.ctx||{}), zc:{}}; C = liveAdj(computeAt(bandElev()), f.name); call = callFor(C, simulate(C)); if(call) call.mode = mode; }
-  finally{ const fb = S.band; Object.assign(S, keep); if(C) store.set("fc:" + f.name, (()=>{ const d = {}; C.days.slice(0,7).forEach((dd,k)=>{ const x = C.consDays[k]; if(x?.n) d[dd] = Math.round((x.day+x.night)*10)/10; }); return {t:Date.now(), d, band:fb, full: fcFull(C), call}; })()); }
+  finally{ const fb = S.band; Object.assign(S, keep); if(C) store.set("fc:" + f.name, (()=>{ const d = {}; C.days.slice(0,7).forEach((dd,k)=>{ const x = C.consDays[k]; if(x?.n) d[dd] = Math.round((x.day+x.night)*10)/10; }); return {t:Date.now(), d, band:fb, full: fcFull(C, f.name), call}; })()); }
   favRowRender();
 }
 function preloadFavs(){
@@ -4359,7 +4361,9 @@ async function prepFavView(view, list){
 
 /* ---------- Offline ---------- */
 if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("/sw.js").catch(()=>{});
-function updateOnline(){ document.body.classList.toggle("offline", !navigator.onLine); const p=$("#offPill"); if(p) p.classList.toggle("on", !navigator.onLine); }
+function updateOnline(){ document.body.classList.toggle("offline", !navigator.onLine); const p=$("#offPill"); if(p){ p.textContent = !navigator.onLine? "Offline · showing saved forecast" : "Couldn't refresh · showing saved forecast"; p.classList.toggle("on", !navigator.onLine || !!S.refreshFailed); } }
+// the pill also shows when the phone is online but the forecast couldn't be refreshed (weather service down, bad signal)
+function savedPill(on){ S.refreshFailed = on; updateOnline(); }
 addEventListener("online", ()=>{ updateOnline(); if(S.loc) load(S.loc); }); addEventListener("offline", updateOnline);
 
 /* ---------- Powder card (shareable image) ---------- */
