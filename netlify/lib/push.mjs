@@ -29,7 +29,7 @@ export async function send(sub, payload) {
 
 // Alerts check snow at the elevation the person picked (base / mid / summit; summit by default).
 export function bandSpot(sp, prefs) {
-  const b = +sp.base || +sp.top || 5000, t = +sp.top || b, k = prefs?.band || "summit";
+  const b = +sp.base || +sp.top || 5000, t = +sp.top || b, k = prefs?.band || "base";
   return { ...sp, top: k === "base" ? b : k === "mid" ? Math.round((b + t) / 2) : t };
 }
 // ---- Where every alert number comes from ----
@@ -164,7 +164,7 @@ export async function buildAlert(sub, ov) {
     : `${top.lab[0].toUpperCase() + top.lab.slice(1)}${top.peak ? `, mostly ${({Sun:"Sunday",Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday"})[top.peak]}` : ""}.`;
   const also = list.slice(1, 4).map(h => `${h.name} ${amt(h)}${h.kind === "night" ? " overnight" : ""}`);
   return { title, body: first + (also.length ? ` Also: ${also.join(", ")}.` : ""), url: "/?s=" + encodeURIComponent(top.full), tag: "snowline-daily",
-    log: list.slice(0, 4).filter(h => h.kind === "fc").map(h => ({ spot: h.full, from: h.win[0], to: h.win[1], lo: h.x.lo, hi: h.x.hi, v: h.x.v })) };
+    log: list.slice(0, 4).filter(h => h.kind === "fc").map(h => ({ spot: h.full, from: h.win[0], to: h.win[1], lo: h.x.lo, hi: h.x.hi, v: h.x.v, band: sub.prefs?.band || "base" })) };
 }
 
 // ---- Morning brief ----
@@ -201,7 +201,7 @@ export async function buildBrief(sub, force, ov) {
   const met = sub.prefs?.units === "metric" || sub.prefs?.units === "met";
   const snow = (inch) => met ? `${Math.round(inch * 2.54)} cm` : `${inch < 1 ? inch.toFixed(1) : Math.round(inch)}″`;
   const temp = (c) => c == null ? null : met ? `${Math.round(c)}°C` : `${Math.round((c * 9) / 5 + 32)}°`;
-  const where = { base: "at the base", mid: "mid-mountain", summit: "up top" }[sub.prefs?.band || "summit"];
+  const where = { base: "at the base", mid: "mid-mountain", summit: "up top" }[sub.prefs?.band || "base"];
   const lines = [];
   let matters = false;
 
@@ -255,7 +255,7 @@ export async function buildWatch(sub) {
     const short = shortName(sp.name), dow = d => DOW[new Date(d + "T12:00:00Z").getUTCDay()];
     const when = st.e > st.s ? `${dow(ms.dates[st.s])}–${dow(ms.dates[st.e])}` : dow(ms.dates[st.s]);
     const amt = snowAmt(st, metric);
-    out.push({ key, v: st.v, spot: sp.name, log: { spot: sp.name, from: `${ms.dates[st.s]}T06`, to: `${addDays(ms.dates[st.e], 1)}T06`, lo: st.lo, hi: st.hi, v: st.v },
+    out.push({ key, v: st.v, spot: sp.name, log: { spot: sp.name, from: `${ms.dates[st.s]}T06`, to: `${addDays(ms.dates[st.e], 1)}T06`, lo: st.lo, hi: st.hi, v: st.v, band: sub.prefs?.band || "base" },
       title: `🚨 Storm watch: ${amt} for ${short} ${when}`,
       line: `${short}: ${amt} ${when}, still a few days out, so it can shift. Tap to open the forecast.` });
   }
@@ -328,7 +328,7 @@ export async function buildEve(sub) {
   return { title: `Tomorrow's the call ❄️ ${top.name}`,
     body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (solid ? (cold ? "\nCold and light. Set the alarm." : "\nSet the alarm.") : "\nCheck the morning numbers before you go."),
     tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(top.full), dayKey,
-    log: hits.slice(0, 2).map(h => ({ spot: h.full, from: nowKeyPT().slice(0, 13), to: `${new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}T${String(EVE_END).padStart(2, "0")}`, lo: h.lo, hi: h.hi, v: h.snow })) };
+    log: hits.slice(0, 2).map(h => ({ spot: h.full, from: nowKeyPT().slice(0, 13), to: `${new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}T${String(EVE_END).padStart(2, "0")}`, lo: h.lo, hi: h.hi, v: h.snow, band: sub.prefs?.band || "base" })) };
 }
 
 // Powder morning: what Bachelor's snow plot actually measured overnight (5pm → now), sent around 5:30am.

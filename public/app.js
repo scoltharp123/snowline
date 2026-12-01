@@ -51,7 +51,7 @@ const store = {
   set(k,v){try{localStorage.setItem("snowline_"+k,JSON.stringify(v))}catch(e){}}
 };
 const S = {
-  loc: null, mode: store.get("mode","alpine"), band: store.get("band","summit"), win: store.get("win",5), units: store.get("units","imp"),
+  loc: null, mode: store.get("mode","alpine"), band: store.get("band","base"), win: store.get("win",5), units: store.get("units","imp"),
   enabled: store.get("enabled", Object.fromEntries(MODELS.map(m=>[m.id,true]))),
   favs: store.get("favs", []), data: null, charts: {}
 };
@@ -189,7 +189,9 @@ function syncModeFor(loc){
   if(S.mode==="skate" || S.mode==="classic") store.set("lastNordic", S.mode);
 }
 /* Elevation follows the sport: Nordic forecasts the trails (base), Alpine mid-mountain, Tour the summit. Tapping the forecast-point line overrides it per sport. */
-function bandFor(m){ return store.get("band_"+m, null) || ({skate:"base", classic:"base", alpine:"mid", bc:"summit"}[m] || "mid"); }
+function bandFor(m){ return store.get("band_"+m, null) || ({skate:"base", classic:"base", alpine:"base", bc:"summit"}[m] || "base"); }
+// one-time move to Base as the default height (forecast and alerts), Dec 2026
+if(!store.get("baseDefault1")){ store.set("baseDefault1", 1); ["band","band_alpine","band_skate","band_classic","alertBand"].forEach(k=>{ try{ localStorage.removeItem("snowline_"+k); }catch(e){} }); S.band = bandFor(S.mode); }
 function applyBand(){ S.band = bandFor(S.mode); store.set("band", S.band); }
 function openBandPicker(){
   const L = S.loc; if(!L) return; const opts = [["base","Base",L.base],["mid","Mid-mountain",(L.base+L.top)/2],["summit","Summit",L.top]], def = ({skate:"base", classic:"base", alpine:"mid", bc:"summit"})[S.mode];
@@ -725,10 +727,12 @@ async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60
   if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")){ if(S.ctx){ S.ctx.zc = {}; S.ctx.Cbase = S.ctx.Ctop = null; } render(); }          // first reading: redraw with the measured numbers
   return o; }
 // The OSU snow pillow by the Nordic Center (via Synoptic): a second, independent snow measurement next to the snow plot
-function pillowRow(J){ const Q = J?.pillow; if(!Q || !(Date.now() - Q.at < 26*3600e3)) return "";
-  const ago = Date.now() - Q.at, asOf = ago > 75*60e3? ` · as of ${new Date(Q.at).toLocaleTimeString([], {hour:"numeric", minute: new Date(Q.at).getMinutes()? "2-digit" : undefined})}` : "";
+function pillowRow(J){ const Q = J?.pillow; if(!Q || !isNum(Q.at)) return "";   /* never hidden: an old reading shows with its time */
+  const ago = Date.now() - Q.at, when = new Date(Q.at), asOf = ago > 75*60e3? ` · as of ${ago > 20*3600e3? when.toLocaleDateString([], {weekday:"short"}) + " " : ""}${when.toLocaleTimeString([], {hour:"numeric", minute: when.getMinutes()? "2-digit" : undefined})}${ago > 3*3600e3? ", waiting on its next batch" : ""}` : "";
+  // depths: the two sensors sit on different ground, so they differ; say it plainly rather than leave people guessing
+  const pd = J.plot?.depthIn, dd = isNum(pd) && isNum(Q.depthIn) && Math.abs(pd - Q.depthIn) >= 1? `<small>Depth here ${fmtSnow(Q.depthIn,0)} vs ${fmtSnow(pd,0)} at the snow plot: different spots, different drifting. New snow is what's compared.</small>` : "";
   const cm = Q.cmp, agree = cm? (cm.disagree? false : cm.agree? true : null) : null;
-  return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : agree===false? ` <span style="color:#fbbf24">· plot measured ${fmtSnow(cm.plot,0)} over the same hours</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow${liveSLR()? ", tuning the next 24 h" : ""}` : ""}</span><small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft${asOf} · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
+  return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : agree===false? ` <span style="color:#fbbf24">· plot measured ${fmtSnow(cm.plot,0)} over the same hours</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow${liveSLR()? ", tuning the next 24 h" : ""}` : ""}</span>${dd}<small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft${asOf} · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
 const PILLOW_FT = 6375;
 async function loadBachLive(L0){
   try{
@@ -1008,7 +1012,7 @@ async function renderFavs(force){
       const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.top, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Mid") : "Summit";
       return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${sp.name===bestFav? `<em>Best pick</em>` : ""}${scoreChip(call.sc)}</div>` : r.d5>=6? `<span class="badge" style="background:#33236b;color:#d9ccff">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
         ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || snowSummaryHTML(r.last24, r.days15, r.dates15, {labels:true, h:56, past: r.past || []})}</div>`; }).join("")}
-    <div class="muted" style="text-align:center;margin:10px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "At the height you ski: Mid for alpine, Base for Nordic"}</div>`;
+    <div class="muted" style="text-align:center;margin:10px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
   el.querySelectorAll("#wkSeg button").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); S.wkDay = b.dataset.d; renderFavs(); });
   el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(S.favEdit) return; const n=decodeURIComponent(b.dataset.n); const sp=[...S.favs,...PRESETS].find(x=>x.name===n); location.hash="forecast"; load(sp); });
   const fe=$("#favEdit"); if(fe) fe.onclick = () => { S.favEdit=!S.favEdit; renderFavs(); };
@@ -2223,7 +2227,7 @@ async function enableAlerts(fromWelcome){
     if(fromWelcome){ const add = [...W.picks].filter(n=>!S.favs.some(f=>f.name===n)).map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean); if(add.length){ S.favs = S.favs.concat(add.map(p=>({...p}))); store.set("favs", S.favs); } }
     const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("No problem. You can turn alerts on later from the bell."); return false; }
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})});
+    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})});
     store.set("pushOn", true); toast("Alerts on 🔔"); return true;
   }catch(e){ toast("Couldn't turn on alerts. Try again from the bell."); return false; }
 }
@@ -3176,9 +3180,11 @@ async function renderAvy(){
     const z=A.zone, d=A.detail, end = Date.parse(z.end_date || d?.expires_time || ""), expired = isFinite(end) && end < Date.now();
     const lvl = expired? 0 : z.danger, [nm,col] = expired? ["Expired","#3a4a6b"] : AVY_LVL[lvl] || ["No rating","#3a4a6b"];
     mini = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0?lvl:"–"}</span>`;
-    sv = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0? lvl+" · ":""}${expired? "Forecast expired" : z.off_season? "Off season" : nm}</span>`;
+    const md2 = t => { const x = Date.parse(t || ""); return isFinite(x)? new Date(x).toLocaleDateString([], {month:"short", day:"numeric"}) : null; }, iss = md2(d?.published_time || z.start_date), exp = md2(d?.expires_time || z.end_date);
+    sv = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0? lvl+" · ":""}${expired? `Expired${exp? " "+exp : ""}` : z.off_season? "Off season" : nm}</span>`;
+    S.avyDates = iss || exp ? `${iss? "Issued "+iss : ""}${iss && exp? " · " : ""}${exp? (expired? "expired " : "expires ")+exp : ""}` : "";
     const band = (lab, v) => { const [n,c]=AVY_LVL[v]||["—","#333"]; return `<div class="avb"><span>${lab}</span><i style="background:${c}"></i><b>${v>0? v+" · "+n : "—"}</b></div>`; };
-    body = `<p class="bc-alert" style="margin:0 0 10px"><b>⚠️ Avalanches are deadly.</b> This is the avalanche center's forecast, shown as published. Snowline adds no rating or recommendation of its own; read the full forecast and make your own decisions.</p><div class="muted" style="margin-bottom:8px">${z.center||""} · ${z.name||""}${d?.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}):""}</div>
+    body = `${S.avyDates? `<div class="muted" style="margin:0 0 8px;font-size:13px">${esc(z.center || "Avalanche center")} forecast · ${S.avyDates}${expired? ". A new one comes out when the season's forecasts resume or the next is issued." : ""}</div>` : ""}<p class="bc-alert" style="margin:0 0 10px"><b>⚠️ Avalanches are deadly.</b> This is the avalanche center's forecast, shown as published. Snowline adds no rating or recommendation of its own; read the full forecast and make your own decisions.</p><div class="muted" style="margin-bottom:8px">${z.center||""} · ${z.name||""}${d?.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}):""}</div>
       ${d?.danger? `<div class="avbands">${band("Above treeline",d.danger.upper)}${band("Near treeline",d.danger.middle)}${band("Below treeline",d.danger.lower)}</div>` : `<div class="now"><span style="width:44px;height:44px;border-radius:12px;background:${col};display:grid;place-items:center;color:#000;font-weight:800;font-size:20px">${lvl>0?lvl:"–"}</span><div class="lab">${nm}</div></div>`}
       ${d?.tomorrow? `<div class="muted" style="margin-top:6px">Tomorrow: ${["upper","middle","lower"].map(k=>(AVY_LVL[d.tomorrow[k]]||["—"])[0]).join(" / ")}</div>`:""}
       ${d?.bottomLine? `<p class="desc">${d.bottomLine}</p>` : z.travel_advice? `<p class="desc">${z.travel_advice}</p>` : ""}
@@ -3600,7 +3606,7 @@ function ruleLabel(r){ const sp = r.spot==="*favs"? "Any favorite" : r.spot==="*
 // Alerts should say the same number the spot's page says. When you've opened a spot in the last 6 hours, its
 // full multi-model Snowline forecast is used for the window; otherwise the quick all-spots scan fills in.
 function snowlineWin(name, win){ const r = store.get("fc:" + name, null), n = {d3:3, d5:5}[win];
-  if(!r || !n || Date.now() - r.t > 6*3600e3 || (r.band && r.band !== store.get("alertBand","mid"))) return null; let td; try{ td = todayStr(); }catch(e){ td = new Date().toLocaleDateString("en-CA"); }
+  if(!r || !n || Date.now() - r.t > 6*3600e3 || (r.band && r.band !== store.get("alertBand","base"))) return null; let td; try{ td = todayStr(); }catch(e){ td = new Date().toLocaleDateString("en-CA"); }
   let s = 0; for(let k = 0; k < n; k++){ const v = r.d[dateAdd(td, k)]; if(v == null) return null; s += v; } return s; }
 function evalAlerts(F){
   const hits = [];
@@ -3624,7 +3630,7 @@ async function pushFc(){ try{
   try{ await send(); }catch(e){ if(e.status !== 404) throw e; await pushSync(); await send(); }
   store.set("fcSyncAt", Date.now());
 }catch(e){} }
-async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})}); }catch(e){} }
+async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})}); }catch(e){} }
 function renderAlerts(){
   const el = $("#view-alerts"); const spots = finderSpots(); const on = store.get("pushOn", false);
   if(!alertRules().length && !store.get("alertsSeeded")){ store.set("alerts", [{spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); store.set("alertsSeeded", 1); }
@@ -3644,7 +3650,7 @@ function renderAlerts(){
       ${sw("briefTog", "Morning brief", "Around 6am: overnight snow, more today, grooming and the temperature up top", briefOn)}
       ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 6px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div>` : ""}
       <div class="al-row al-band"><div><b>Check snow at</b><div class="muted">The elevation alerts and the brief use at each favorite</div></div></div>
-      <div class="seg sm" id="bandAl" style="margin:0 0 6px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","mid")===k?"on":""}">${l}</button>`).join("")}</div>
+      <div class="seg sm" id="bandAl" style="margin:0 0 6px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","base")===k?"on":""}">${l}</button>`).join("")}</div>
       ${on? `<button class="link" id="pTest" style="padding-left:0;margin-top:6px">Send a test notification</button>` : ""}
       <div id="aHits"></div></div>
     <details class="sec" id="customAl"><summary><span class="ttl">Custom alerts</span><span class="sv">${alertRules().filter(r=>r.spot!=="*favs").length || "Add your own"}</span></summary><div class="sec-b">
@@ -3667,7 +3673,7 @@ function renderAlerts(){
     if(on){ try{ const sub = await pushSub(); if(sub){ await post({action:"unsubscribe", endpoint:sub.endpoint}).catch(()=>{}); await sub.unsubscribe(); } }catch(e){} store.set("pushOn", false); toast("Lock-screen alerts off"); renderAlerts(); return; }
     try{ const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("Notifications are blocked in Settings"); return; }
       const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
+      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
     }catch(e){ toast("Couldn't turn on notifications"); } };
   document.querySelectorAll("#briefSeg button").forEach(b=>b.onclick=()=>{ store.set("brief", b.dataset.b); document.querySelectorAll("#briefSeg button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(b.dataset.b==="off"? "Morning brief off" : b.dataset.b==="daily"? "Morning brief every day" : "Morning brief on snow days"); });
   const flip = (id, get, set, msg) => { const b = $("#"+id); if(b) b.onclick = () => { const v = !get(); set(v); b.classList.toggle("on", v); b.setAttribute("aria-checked", v); pushSync(); toast(msg(v)); }; };

@@ -28,7 +28,7 @@ export async function logAlerts(type, items) {
     for (const it of items) {
       const id = `${type}|${it.spot}|${it.from}`; if (L.some(x => x.id === id)) continue;   // many people get the same alert; log it once
       const pr = /^Mt\. Bachelor/.test(it.spot) ? await plotRange(it.from, it.to) : null;
-      L.push({ id, type, spot: it.spot, from: it.from, to: it.to, lo: +(+it.lo).toFixed(1), hi: +(+it.hi).toFixed(1), v: +(+it.v).toFixed(1), ...(pr || {}), sentAt: Date.now() });
+      L.push({ id, type, spot: it.spot, band: it.band || "base", from: it.from, to: it.to, lo: +(+it.lo).toFixed(1), hi: +(+it.hi).toFixed(1), v: +(+it.v).toFixed(1), ...(pr || {}), sentAt: Date.now() });
     }
     await st().setJSON(KEY, L.slice(-400));
   } catch (e) {}
@@ -45,6 +45,11 @@ export function gradeList(L, plot, now = Date.now()) {
     const m = newSnow(ks.map(k => plot[k])); a.measured = m;
     // Graded on the plot's own forecast range (same models, same hours, 6,400 ft), with 1" or 15% of room for sensor noise.
     // Alerts logged without that range are left ungraded rather than judged on a different elevation.
+    // Base alerts are for ~6,300 ft, right beside the plot (6,400 ft): grade exactly what the alert said
+    if (a.band === "base") { const lo = a.lo - Math.max(1, 0.15 * a.lo), hi = a.hi + Math.max(1, 0.15 * a.hi); a.basis = "said";
+      a.grade = m >= lo && m <= hi ? "hit" : m > hi ? "under" : "over"; n++; continue; }
+    // Mid/Top alerts can't be measured at the base: grade the models' forecast for the plot over the same hours instead
+    a.basis = "plot";
     if (!Number.isFinite(a.pLo)) { a.grade = "nodata"; n++; continue; }
     // The plot can only check an alert it was expected to share in: when the models put much less snow at 6,400 ft than the
     // alert promised higher up (a summit 8–12" with 0–1" at the plot), measuring the plot says nothing about the alert.
@@ -64,5 +69,5 @@ export async function alertRecord() {
   let L = []; try { L = (await st().get(KEY, { type: "json" })) || []; } catch (e) {}
   const g = L.filter(a => a.grade && a.grade !== "nodata" && a.grade !== "elsewhere");
   return { graded: g.length, hits: g.filter(a => a.grade === "hit").length, pending: L.filter(a => !a.grade).length,
-    recent: L.slice(-20).reverse().map(({ type, spot, from, to, lo, hi, pLo, pHi, measured, grade }) => ({ type, spot, from, to, lo, hi, pLo, pHi, measured, grade })) };
+    recent: L.slice(-20).reverse().map(({ type, spot, band, basis, from, to, lo, hi, pLo, pHi, measured, grade }) => ({ type, spot, band, basis, from, to, lo, hi, pLo, pHi, measured, grade })) };
 }

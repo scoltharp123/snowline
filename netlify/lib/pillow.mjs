@@ -53,8 +53,11 @@ export function pillowWindow(P, fromMs, toMs = Date.now(), maxAge = 8 * 3600e3) 
 }
 export async function pillowNow() {
   try { const P = await pillowSeries(); if (!P || P.error) return P?.error ? { error: P.error } : null;
-    const end = P.pts?.at(-1)?.[0] || Date.now(), w24 = pillowWindow(P, end - 24 * 3600e3), w3 = pillowWindow(P, end - 3 * 3600e3);
-    return w24 ? { new24: w24.snow, water24: w24.water, slr: w24.slr, new3: w3?.snow ?? null, depthIn: w24.depthIn, tC: w24.tC, at: w24.lastAt, ft: w24.ft } : null;
+    // Never hide the sensor: whatever its age, report its last reading with the time it was taken (the app labels it)
+    const W = 7 * 864e5, end = P.pts?.at(-1)?.[0] || Date.now(), w24 = pillowWindow(P, end - 24 * 3600e3, end, W), w3 = pillowWindow(P, end - 3 * 3600e3, end, W);
+    if (w24) return { new24: w24.snow, water24: w24.water, slr: w24.slr, new3: w3?.snow ?? null, depthIn: w24.depthIn, tC: w24.tC, at: w24.lastAt, ft: w24.ft };
+    const last = [...(P.pts || [])].reverse().find(p => Number.isFinite(p[1]));
+    return last ? { new24: null, water24: null, slr: null, new3: null, depthIn: last[1], tC: Number.isFinite(last[3]) ? (last[3] - 32) * 5 / 9 : null, at: last[0], ft: P.elevFt } : null;
   } catch (e) { return { error: String(e.message || e) }; }
 }
 // One line per snowy day: what the pillow measured (new snow, water, snow-to-liquid ratio). Builds Bachelor's own
