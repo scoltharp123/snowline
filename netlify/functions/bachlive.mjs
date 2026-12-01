@@ -1,8 +1,8 @@
 // GET /api/bachlive → Mt. Bachelor's own live lift-top weather (the same feed as its "Live 24 Hour Weather" page).
 // Cached at the edge for 5 minutes so every Snowline user shares one call. ?raw=1 shows the feed's first readings.
 import { json } from "../lib/shared.mjs";
-import { fetchFeed, pacific, logPlot, plotHours, newSnow, PLOT_FT } from "../lib/plot.mjs";
-import { pillowNow, pillowSeries, logPillowDay } from "../lib/pillow.mjs";
+import { fetchFeed, pacific, logPlot, plotHours, newSnow, readPlot, PLOT_FT } from "../lib/plot.mjs";
+import { pillowNow, pillowSeries, logPillowDay, compareSensors } from "../lib/pillow.mjs";
 
 const ORDER = [["summit", "Summit"], ["northwest", "Northwest"], ["pine", "Pine Marten"], ["cloud", "Cloudchaser"], ["sunrise", "Sunrise"], ["village", "West Village"], ["snowplot", "Snow plot"]];
 const num = v => { const n = typeof v === "string" ? parseFloat(v) : v; return Number.isFinite(n) ? n : null; };
@@ -25,7 +25,7 @@ function reading(r) {
 
 export default async (req) => {
   const raw = new URL(req.url).searchParams.has("raw");
-  if (new URL(req.url).searchParams.has("pillow")) { const P = await pillowSeries(true).catch(e => ({ error: String(e) })); return json({ hasToken: !!process.env.SYNOPTIC_TOKEN, name: P?.name, vars: P?.vars, n: P?.pts?.length, last: P?.pts?.slice(-3), error: P?.error, now: await pillowNow() }, { cache: 0 }); }
+  if (new URL(req.url).searchParams.has("pillow")) { const P = await pillowSeries().catch(e => ({ error: String(e) }));   /* cached like everything else: this URL is public */ return json({ hasToken: !!process.env.SYNOPTIC_TOKEN, name: P?.name, vars: P?.vars, n: P?.pts?.length, last: P?.pts?.slice(-3), error: P?.error, now: await pillowNow() }, { cache: 0 }); }
   try {
     const j = await fetchFeed();
     try { await logPlot(j); } catch (e) {}                                              // keep the snow plot history going
@@ -45,7 +45,8 @@ export default async (req) => {
       seen.add(name); lifts.push({ name, rank: hit < 0 ? 99 : hit, ...x, hist });
     }
     lifts.sort((a, b) => a.rank - b.rank);
-    const pillow = await pillowNow();  try { await logPillowDay(pillow); } catch (e) {}                                                   // the OSU snow pillow, when Synoptic access is set up
+    const pillow = await pillowNow();
+    if (pillow && !pillow.error) { try { pillow.cmp = compareSensors(pillow, { ...(await readPlot()), ...h }); } catch (e) {} }   // same 24 h at both sensors  try { await logPillowDay(pillow); } catch (e) {}                                                   // the OSU snow pillow, when Synoptic access is set up
     return json({ lifts, plot, pillow: pillow && !pillow.error ? pillow : null, at: Date.now(), link: "https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" }, { cache: 300 });
   } catch (e) {
     return json({ lifts: [], error: String(e.message || e) }, { cache: 120 });

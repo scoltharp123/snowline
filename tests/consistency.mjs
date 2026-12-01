@@ -1,12 +1,14 @@
 // Run: serve public/ on :8822, then `node tests/consistency.mjs` (needs playwright). Fails if any number disagrees across the app.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+// Playwright from the project (npm i -D playwright) or this machine's global install
+const { chromium } = await import('playwright').catch(() => import('/opt/npm-tools/node_modules/playwright/index.mjs'));
+import { existsSync, readFileSync } from 'node:fs';
 const b = await chromium.launch(); const ctx = await b.newContext({ serviceWorkers:'block', viewport:{width:390,height:844}, deviceScaleFactor:2 }); const p = await ctx.newPage(); await p.addInitScript(()=>{ Object.defineProperty(navigator,'standalone',{get:()=>true}); localStorage.setItem('snowline_welcomed','1'); });
 p.on('pageerror', e=>console.log('PAGEERR', e.message, (e.stack||'').split('\n').slice(0,4).join(' | ')));
-await p.route(/cdnjs\.cloudflare\.com/, r=>{ const u=r.request().url(); const f = /leaflet.*\.css/.test(u)? 'node_modules/leaflet/dist/leaflet.css' : /leaflet/.test(u)? 'node_modules/leaflet/dist/leaflet.js' : /Chart/.test(u)? 'node_modules/chart.js/dist/chart.umd.js' : null; if(!f) return r.fulfill({status:200, body:''}); r.fulfill({path:f, contentType: f.endsWith('.css')?'text/css':'text/javascript'}); });
+await p.route(/cdnjs\.cloudflare\.com/, r=>{ const u=r.request().url(); const f = /leaflet.*\.css/.test(u)? 'node_modules/leaflet/dist/leaflet.css' : /leaflet/.test(u)? 'node_modules/leaflet/dist/leaflet.js' : null; if(f && existsSync(f)) return r.fulfill({status:200, body: readFileSync(f), contentType: f.endsWith('.css')? 'text/css' : 'application/javascript'}); return r.fulfill({status:200, body:'', contentType: /\.css/.test(u)? 'text/css' : 'application/javascript'}); });
 await p.route(/fonts\.|arcgis|opentopo/, r=>r.fulfill({status:200, body:''}));
 await p.route(/\/api\//, r=>{ const u=r.request().url();
   if(/\/api\/bachlive/.test(u)){ const K=j=>new Date(Date.now()-8*3600e3-j*3600e3).toISOString().slice(0,13)+':00'; const H=(base)=>Array.from({length:24},(_,j)=>[K(j), base+2*Math.sin((24-j)/24*6.28)]); const T=Date.now()-40*60e3;
-  return r.fulfill({contentType:'application/json', body:JSON.stringify({lifts:[{name:'Northwest',tC:2.4,w:65.7,g:116.6,dir:213,at:T,hist:H(2.4)},{name:'Sunrise',tC:3.7,w:12.5,g:89.6,dir:30,at:T,hist:H(3.7)},{name:'Snow plot',tC:5,depthIn:7.41,at:T,hist:H(5)}],plot:{depthIn:7.41,new24:0,new3:0,ft:6400}})}); }
+  return r.fulfill({contentType:'application/json', body:JSON.stringify({lifts:[{name:'Northwest',tC:2.4,w:65.7,g:116.6,dir:213,at:T,hist:H(2.4)},{name:'Sunrise',tC:3.7,w:12.5,g:89.6,dir:30,at:T,hist:H(3.7)},{name:'Snow plot',tC:5,depthIn:7.41,at:T,hist:H(5)}],plot:{depthIn:7.41,new24:0,new3:0,ft:6400}, pillow:{new24:0,water24:0,slr:null,depthIn:3.9,tC:1.5,at:Date.now()-5*3600e3,cmp:null}})}); }
   if(/\/api\/groom/.test(u)) return r.fulfill({contentType:'application/json', body:JSON.stringify({spot:'Mt. Bachelor Nordic Center, OR', source:'Mt. Bachelor', link:'https://www.mtbachelor.com/nordic/conditions-grooming-report/', nordic:{total:29, open:22, groomed:18, kinds:{'Skate And Classic':12,'Skate':6}, latest:Date.now()-4*3600e3, trails:[{name:'Common Corridor', groom:'Skate And Classic', updated:Date.now()-4*3600e3}]}, alpine:{total:100,open:0,groomed:0,kinds:{},trails:[]}, report:{overnight:3,h24:5,base:42,text:'Fresh snow overnight.'}})});
   if(/\/api\/stake/.test(u)) { if(/f=/.test(u)) return r.fulfill({status:200, contentType:'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN0cOT4DwADmgHM7J2HewAAAABJRU5ErkJggg==','base64')}); return r.fulfill({contentType:'application/json', body:JSON.stringify({frames:[0,1,2,3,4].map(k=>({t:Date.now()-(5-k)*1800e3, src:'/api/stake?f=img-'+k})), page:'https://www.mtbachelor.com'})}); }
   if(/\/api\/avyobs/.test(u)) return r.fulfill({contentType:'application/json', body:JSON.stringify({total:9, obs:[{id:'a', date:'2026-11-19', where:'Tumalo Mtn NE bowl', pro:true, org:'COAC', flags:{cracking:true, collapsing:false, avalanchesSeen:true, triggered:false, caught:false}, avalanches:'Small wind slab release on a NE aspect near ridgeline, about 8 inches deep.', link:'https://coavalanche.org/pages/observations#/view/observations/a'},{id:'b', date:'2026-11-17', where:'Ball Butte', pro:false, flags:{}, summary:'Breezy, soft snow below treeline.', link:'https://coavalanche.org/pages/observations#/view/observations/b'}]})});
@@ -51,5 +53,26 @@ for (const spot of ['Mt. Bachelor, OR','Mt. Bachelor Nordic Center, OR','Meissne
     return out;
   });
   console.log(`${spot}: ${r.length? r.length + ' mismatch(es)\n  - ' + r.join('\n  - ') : 'all consistent'}`); fails += r.length;
+}
+// Two snow sensors (plot + OSU pillow): what the app says when they agree, disagree, or can't be compared
+{
+  await p.goto('http://127.0.0.1:8822/?s='+encodeURIComponent('Mt. Bachelor, OR'), {waitUntil:'domcontentloaded'}); await p.waitForSelector('#nowCard .rn', {timeout:30000}); await p.waitForTimeout(4000);
+  const r = await p.evaluate(async ()=>{
+    const out = [], ok = (c, m) => { if(!c) out.push(m); }, label = () => document.querySelector('#snowCard .ss .u')?.textContent || '';
+    const set = (pl, pil) => { LIVE_C.bach = { at: Date.now(), j: { plot: pl, pillow: pil, lifts: [] } }; render(); };
+    const plot = { depthIn: 30, new24: 6, new3: 1, ft: 6400 };
+    set(plot, { new24: 5.6, water24: 0.4, slr: 14, depthIn: 26, at: Date.now() - 5*3600e3, cmp: { plot: 6, pillow: 5.6, agree: true, disagree: false } });
+    ok(/✓✓/.test(label()), `agreeing sensors should read "Measured ✓✓", got "${label()}"`); ok(liveSLR() === 14, `density tuning should use the pillow when sensors agree (got ${liveSLR()})`);
+    const fc = store.get('fc:Mt. Bachelor, OR'); ok(fc?.full?.p24 === 6 && fc.full.p24m, `Favorites' saved last 24 h should be the measured 6″ (got ${fc?.full?.p24})`);
+    await new Promise(z => setTimeout(z, 1200));   // let the first step's powder toast come and go
+    set(plot, { new24: 1, water24: 0.1, slr: 10, depthIn: 26, at: Date.now() - 6*3600e3, cmp: { plot: 6, pillow: 1, agree: false, disagree: true } });
+    ok(/disagree/i.test(label()), `disagreeing sensors should say so, got "${label()}"`); ok(liveSLR() === null, 'no density tuning when sensors disagree');
+    document.querySelector('#toast')?.classList.remove('on'); Object.keys(localStorage).filter(k => k.includes('pb|')).forEach(k => localStorage.removeItem(k)); measuredBurst(); await new Promise(z => setTimeout(z, 900));
+    ok(!/fresh/.test(document.querySelector('#toast.on')?.textContent || ''), 'no powder burst when sensors disagree');
+    set(plot, { new24: 5, water24: 0.4, slr: 12, depthIn: 26, at: Date.now() - 30*3600e3, cmp: null });
+    ok(!/disagree|✓✓/i.test(label()), `stale pillow: plain "Measured", got "${label()}"`); ok(liveSLR() === null, 'no density tuning from a stale pillow');
+    return out;
+  });
+  console.log(`Snow sensors: ${r.length? r.length + ' problem(s)\n  - ' + r.join('\n  - ') : 'all as expected'}`); fails += r.length;
 }
 console.log(fails? `FAIL ${fails}` : 'PASS'); await b.close(); process.exit(fails? 1 : 0);

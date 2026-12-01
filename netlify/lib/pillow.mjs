@@ -22,12 +22,15 @@ async function token(st) {
 export async function pillowSeries(force) {
   if (!process.env.SYNOPTIC_TOKEN) return null;
   let st = null; try { st = store("snowline-pillow"); } catch (e) {}
-  const tok = await token(st);
-  if (!force && st) { try { const c = await st.get("series", { type: "json" }); if (c && Date.now() - c.at < 10 * 60e3) return c; } catch (e) {} }
+  let cached = null; if (st) { try { cached = await st.get("series", { type: "json" }); } catch (e) {} }
+  if (!force && cached && !cached.error && Date.now() - cached.at < 10 * 60e3) return cached;
+  // one Synoptic request at a time for the whole app: if another fetch started in the last 20 s, use what we have
+  try { const lk = await st?.get("lock", { type: "json" }); if (lk && Date.now() - lk.at < 20e3) return cached; await st?.setJSON("lock", { at: Date.now() }); } catch (e) {}
+  let tok; try { tok = await token(st); } catch (e) { return cached || { at: Date.now(), error: String(e.message || e) }; }   // sign-in trouble: keep the last good reading
   const u = `${URL0}?stid=OSUSP&recent=2880&vars=snow_depth,snow_water_equiv,air_temp&units=english&obtimezone=utc&token=${encodeURIComponent(tok)}`;
   const r = await fetch(u, { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(9000) });
   const j = await r.json(); const S = j?.STATION?.[0], O = S?.OBSERVATIONS;
-  if (!O?.date_time?.length) { const err = { at: Date.now(), error: j?.SUMMARY?.RESPONSE_MESSAGE || `HTTP ${r.status}` }; return err; }
+  if (!O?.date_time?.length) return cached || { at: Date.now(), error: j?.SUMMARY?.RESPONSE_MESSAGE || `HTTP ${r.status}` };
   const t = O.date_time.map(x => Date.parse(x)), dep = setOf(O, /^snow_depth_set/), swe = setOf(O, /^snow_water_equiv_set/), tf = setOf(O, /^air_temp_set/);
   const out = { at: Date.now(), name: S.NAME, elevFt: num(S.ELEVATION) || PILLOW_FT, vars: Object.keys(O).filter(k => k !== "date_time"),
     pts: t.map((ms, i) => [ms, num(dep?.[i]), num(swe?.[i]), num(tf?.[i])]).filter(p => Number.isFinite(p[0])) };
@@ -62,4 +65,16 @@ export async function logPillowDay(now) {
     const L = (await st.get("slrlog", { type: "json" })) || {}; const prev = L[d];
     if (!prev || now.new24 > prev.snow) { L[d] = { snow: now.new24, water: now.water24, slr: now.slr }; const keys = Object.keys(L).sort().slice(-200); await st.setJSON("slrlog", Object.fromEntries(keys.map(k => [k, L[k]]))); }
   } catch (e) {}
+}
+// Compare the two sensors fairly: new snow at the plot over exactly the pillow's 24-hour window (ending at the pillow's
+// last batch, however old). plotH: Pacific hour key -> plot depth (history + the live feed). Returns null without enough
+// plot hours in that window. Disagree = both can't be right: more than 2" and more than half apart.
+export function compareSensors(pillow, plotH) {
+  if (!pillow || !Number.isFinite(pillow.new24) || !plotH) return null;
+  const key = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" }).slice(0, 13).replace(" ", "T");
+  const a = key(pillow.at - 24 * 3600e3), b = key(pillow.at), ks = Object.keys(plotH).filter(k => k >= a && k <= b).sort();
+  if (ks.length < 16) return null;
+  const plot = newSnow(ks.map(k => plotH[k])), big = Math.max(plot, pillow.new24);
+  const disagree = big >= 2 && Math.abs(plot - pillow.new24) > Math.max(2, 0.5 * big);
+  return { plot: Math.round(plot * 10) / 10, pillow: pillow.new24, disagree, agree: !disagree && big >= 1, hours: ks.length };
 }

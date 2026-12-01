@@ -10,11 +10,15 @@ export default async () => {
   if (!ov) { console.log("powder: no fresh overnight reading"); return; }
   console.log(`powder: ${ov.inches}" overnight, last3 ${ov.last3}, depth ${ov.depth}`);
   if (ov.inches < 2) return;
-  // Second sensor: the OSU snow pillow sits a few hundred yards away at nearly the same height. When it's reporting,
-  // it must agree (at least half the plot's number) or nothing goes out.
-  try { const P = await pillowSeries(); const since = Date.now() - 13 * 3600e3, w = P && !P.error ? pillowWindow(P, since, Date.now(), 4 * 3600e3) : null;   // only a recent batch counts for an alert
-    if (w && Number.isFinite(w.snow)) { if (w.snow < Math.max(1, ov.inches * 0.5)) { console.log(`powder: plot ${ov.inches}" but pillow ${w.snow}"; not sending`); return; } ov.pillow = w.snow; }
-  } catch (e) {}
+  // Second sensor: the OSU snow pillow sits a few hundred yards away at nearly the same height. It sends its readings in
+  // batches, so compare over the overnight hours its latest batch covers (at least 6 of them). If it disagrees, nothing goes
+  // out. If its batch is too old to cover the night, the models check below still applies, and the log says so.
+  try { const P = await pillowSeries(); const since = Date.now() - 13 * 3600e3, last = P?.pts?.at(-1)?.[0];
+    const w = P && !P.error && last && last - since >= 6 * 3600e3 ? pillowWindow(P, since, last, 12 * 3600e3) : null;
+    if (w && Number.isFinite(w.snow)) { const share = Math.min(1, (last - since) / (13 * 3600e3));
+      if (w.snow < Math.max(1, ov.inches * 0.5 * share)) { console.log(`powder: plot ${ov.inches}" but pillow ${w.snow}" over the hours it covers; not sending`); return; } ov.pillow = w.snow; }
+    else console.log(`powder: pillow check skipped (latest batch ${last ? new Date(last).toISOString() : "none"})`);
+  } catch (e) { console.log("powder: pillow unavailable", e.message); }
   // Cross-check: the snow plot can jump on drifting wind or a wet-snow clump. Only call it new snow when the models
   // agree it actually snowed overnight at the plot's height (~6,400 ft); if they can't be reached, stay quiet.
   try {

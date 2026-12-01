@@ -10,7 +10,10 @@ export function vapid() {
   return webpush;
 }
 export const subKey = (endpoint) => "sub-" + Buffer.from(endpoint).toString("base64url").slice(-80);
-export const subs = () => store("snowline-push");
+// Netlify Blob stores are shared by every deploy of the site. Subscriptions made on staging or a deploy preview go to their
+// own list, so production's scheduled alerts only ever read production's subscribers (and staging can't change them).
+const CTX = process.env.CONTEXT || "production";
+export const subs = () => store(CTX === "production" ? "snowline-push" : "snowline-push-" + CTX.replace(/[^a-z-]/g, ""));
 
 export async function send(sub, payload) {
   const wp = vapid();

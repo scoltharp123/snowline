@@ -42,6 +42,7 @@ h1{font-size:30px;line-height:1.15}.lead{color:#c9d4e3;margin:10px 0 22px}
 <div class="card how"><h2>How it's graded</h2><div class="sub">Same rules for every spot</div>
 <p><b>The forecast:</b> the one Snowline showed the morning before each snow day, saved automatically and never edited afterward.</p>
 <p><b>What fell:</b> the nearest SNOTEL snow gauge (an automated U.S. government station that measures new snow and the water in it), and for Mt. Bachelor, the resort's daily 24-hour snow report.</p>
+<p><b>Snow alerts</b> are graded separately, against Mt. Bachelor's snow plot (see Snow alerts above), not the SNOTEL gauges.</p>
 <p><b>A storm counts as close</b> when Snowline was within 2″, or within 25% on storms over 8″. Measured depth runs a bit low because new snow settles, so the water amount is used when picking the closest weather model.</p>
 <p class="muted">Snowline is free forever, with no ads and no account. Snow data from USDA NRCS SNOTEL and Mt. Bachelor; weather models via Open-Meteo.</p></div>
 </main>
@@ -88,10 +89,10 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
   const T = {eve:"Night-before call", forecast:"Snow coming", watch:"Storm watch"}, inch = v => v == null ? "—" : Math.round(v) + "″";
   const G = {hit:["On target","#4ade80"], over:["Less fell","#fbbf24"], under:["More fell","#60a5fa"]};
   const rows = (A.recent || []).filter(a => a.grade && a.grade !== "nodata").slice(0, 8);
-  document.getElementById("alerts").innerHTML = `<div class="card"><h2>Snow alerts</h2><div class="sub">${A.graded ? `<b>${A.hits} of ${A.graded}</b> forecast alerts on target this season, graded against Mt. Bachelor's snow plot` : "Every forecast alert is logged when it's sent and graded against Mt. Bachelor's snow plot once its time window passes. The first grades appear after the next alert."}</div>
-    ${rows.map(a => `<div class="row"><span>${T[a.type] || a.type} · ${new Date(a.from.slice(0,10)+"T12:00").toLocaleDateString([], {month:"short", day:"numeric"})}</span><span class="r" style="color:${G[a.grade]?.[1]}">${G[a.grade]?.[0] || ""}</span><small>Said ${inch(a.lo)}–${inch(a.hi)} · plot measured ${inch(a.measured)}</small></div>`).join("")}
+  document.getElementById("alerts").innerHTML = `<div class="card"><h2>Snow alerts</h2><div class="sub">${A.graded >= 5 ? `<b>${A.hits} of ${A.graded}</b> forecast alerts on target this season` : A.graded ? `${A.graded} graded so far. A season score shows once there are at least 5.` : "Every forecast alert is logged when it's sent and graded once its time window passes. The first grades appear after the next alert."}</div>
+    ${rows.map(a => `<div class="row"><span>${T[a.type] || a.type} · ${new Date(a.from.slice(0,10)+"T12:00").toLocaleDateString([], {month:"short", day:"numeric"})}</span><span class="r" style="color:${G[a.grade]?.[1]}">${G[a.grade]?.[0] || ""}</span><small>Alert said ${inch(a.lo)}–${inch(a.hi)} · forecast at the plot ${inch(a.pLo)}–${inch(a.pHi)} · measured ${inch(a.measured)}</small></div>`).join("")}
     ${A.pending ? `<div class="row"><span class="muted">${A.pending} waiting to be graded</span><span class="r"></span></div>` : ""}
-    <p class="muted" style="font-size:12px;margin:8px 0 0">On target means the measured snow landed in the alert's range, give or take: the snow plot sits at 6,400 ft, below most alert elevations.</p></div>`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Graded at Mt. Bachelor's West Village snow plot (6,400 ft). Alerts are often for higher on the mountain, so each one is graded on what the same weather models forecast for the plot over the same hours. On target means the plot measured within that range, give or take 1″ (or 15% on big storms) for sensor noise. Only Mt. Bachelor alerts are graded.</p></div>`;
 })();
 </script>
 </body></html>
