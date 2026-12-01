@@ -2958,7 +2958,7 @@ function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc || isAlp()) r
   const np = NP_PAGES[S.loc.name], D = extrasFor(S.loc).groom?.nordic;
   const txt = D?.groomed? `<b>${D.groomed} of ${D.total} groomed</b>${D.latest? ` · ${ago(D.latest)}` : ""}` : np? `<b>Live grooming map</b>` : "";
   if(!txt){ el.innerHTML = ""; return; }
-  el.innerHTML = `<button class="v-sub gr-l" type="button"><span>🚜</span><span class="vs-t">${txt}</span><span class="gr-np">${np? "Nordic Pulse ›" : "›"}</span></button>`;
+  el.innerHTML = `<button class="v-sub gr-l" type="button"><span>🎿</span><span class="vs-t">${txt}</span><span class="gr-np">${np? "Nordic Pulse ›" : "›"}</span></button>`;
   el.querySelector("button").onclick = () => np? npOpen(np) : $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); }
 function renderGroom(){
   renderGrLine();
