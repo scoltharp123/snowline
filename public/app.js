@@ -138,7 +138,7 @@ async function getJSON(url, tries=3, wait=1500){
 }
 async function getJSONnet(url, tries=3, wait=1500){
   // remember why the weather service failed, so the message can say (no answer, an error code, or no network at all)
-  let r; try{ r = await fetch(url, { signal: AbortSignal.timeout?.(15000) }); }catch(e){ S.omWhy = e?.name === "TimeoutError" || e?.name === "AbortError"? "timeout" : navigator.onLine === false? "offline" : "network"; S.omWhyAt = Date.now(); if(tries>1){ await new Promise(z=>setTimeout(z, wait)); return getJSONnet(url, tries-1, wait*2.5); } throw e; }
+  let r; try{ r = await fetch(url, { signal: AbortSignal.timeout?.(60000) });   /* only ends a dead connection; slow answers still land */ }catch(e){ S.omWhy = e?.name === "TimeoutError" || e?.name === "AbortError"? "timeout" : navigator.onLine === false? "offline" : "network"; S.omWhyAt = Date.now(); if(tries>1){ await new Promise(z=>setTimeout(z, wait)); return getJSONnet(url, tries-1, wait*2.5); } throw e; }
   if((r.status===429 || r.status>=500) && tries>1){ await new Promise(z=>setTimeout(z, wait+Math.random()*800)); return getJSONnet(url, tries-1, wait*2.5); }
   if(r.status===429){ S.omLimited = Date.now(); } if(!r.ok){ S.omWhy = "http " + r.status; S.omWhyAt = Date.now(); throw new Error(r.status); } const j = await r.json(); if(j.error) throw new Error(j.reason||"error"); S.omLimited = 0; return j; }
 async function fetchDet(m, loc, ref){
@@ -236,12 +236,12 @@ async function load(loc){
   if(first && S.fromSnap === loc.name){ S.fromSnap = null; setTimeout(flashUpdated, 250); }
   if(!first && keep){ toast(navigator.onLine===false? "No signal · showing the last forecast" : "Couldn't refresh · showing the last forecast"); savedPill(true);
     clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc) load(loc); }, 60e3); return; }   // and try again in a minute
-  if(!first){ savedPill(true);
+  if(!first){ savedPill(true); const slow = !S.omWhy || Date.now() - (S.omWhyAt||0) > 90e3;   // nothing has failed: Open-Meteo is just slow
     const limited = S.omLimited && Date.now()-S.omLimited < 120e3, sn = await getSnap(loc.name);
-    const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : `The forecast couldn't load: ${({timeout: "Open-Meteo, the weather service, didn't answer within 15 seconds", network: "this phone couldn't reach Open-Meteo, the weather service (often a weak or blocked connection)", offline: "this phone is offline"})[S.omWhy] || (/^http 5/.test(S.omWhy||"")? `Open-Meteo, the weather service, is having trouble (error ${S.omWhy.slice(5)})` : S.omWhy? `Open-Meteo answered with error ${S.omWhy.slice(5)}` : "the weather service or the connection isn't answering")}. Snowline will try again on its own in a minute, or pull down to try now.`;
+    const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : slow ? "Open-Meteo, the weather service, is answering slowly right now. This updates by itself the moment the forecast arrives." : `The forecast couldn't load: ${({timeout: "Open-Meteo, the weather service, didn't answer within a minute", network: "this phone couldn't reach Open-Meteo, the weather service (often a weak or blocked connection)", offline: "this phone is offline"})[S.omWhy] || (/^http 5/.test(S.omWhy||"")? `Open-Meteo, the weather service, is having trouble (error ${S.omWhy.slice(5)})` : S.omWhy? `Open-Meteo answered with error ${S.omWhy.slice(5)}` : "the weather service or the connection isn't answering")}. Snowline will try again on its own in a minute, or pull down to try now.`;
     if(sn && Date.now()-sn.t < 36*3600e3){ $("#app").innerHTML = `<div class="callout rain">⏳ <b>Showing the forecast from ${new Date(sn.t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}.</b> ${why}</div>` + sn.html; $("#app").classList.add("stale"); }
-    else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : "Forecast didn't load"}</h2><div class="muted" style="margin-top:6px">${why}</div></div>`;
-    clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc && !S.data) load(loc); }, limited? 10*60e3 : 60e3);
+    else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : slow? "Loading slowly…" : "Forecast didn't load"}</h2><div class="muted" style="margin-top:6px">${why}</div></div>`;
+    clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc && !S.data) load(loc); }, limited? 10*60e3 : slow? 15e3 : 60e3);   /* slow: look again soon; the retry joins the requests already running */
     return; }
   S.data = { ref, models, ens: [], ensNames: [], time:first.time, offset:first.offset, tz:first.tz, fetched:new Date(), ensPending:true };
   MEM.set(loc.name, {t:Date.now(), data:S.data});
@@ -535,7 +535,7 @@ function render(){
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
-      return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">No signal · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
+      return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     ${/* ski-quality colors are explained by the ⓘ on the title (the legend row is gone) */""}
@@ -715,7 +715,7 @@ function renderTrend(st){ try{
 // Bachelor's snow plot (hourly depth sensor near West Village), shared by Mt. Bachelor and Bachelor Nordic.
 const PLOT_FT = 6400;
 function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return null;
-  const Q = j.pillow && Date.now() - j.pillow.at < 8*3600e3? j.pillow : null, cmp = Q?.cmp;   // the OSU snow pillow (batches arrive hours late), compared over its own 24 h window
+  const Q = j.pillow && Date.now() - j.pillow.at < 26*3600e3? j.pillow : null, cmp = Q?.cmp;   /* the comparison itself is fair at any age (same window at both sensors) */   // the OSU snow pillow (batches arrive hours late), compared over its own 24 h window
   // Two sensors a few hundred yards apart should read about the same; when they don't (wind drifting snow onto one,
   // ice on a sensor), neither number is trustworthy as "measured"
   const disagree = !!cmp?.disagree;
@@ -725,7 +725,7 @@ async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60
   if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")){ if(S.ctx){ S.ctx.zc = {}; S.ctx.Cbase = S.ctx.Ctop = null; } render(); }          // first reading: redraw with the measured numbers
   return o; }
 // The OSU snow pillow by the Nordic Center (via Synoptic): a second, independent snow measurement next to the snow plot
-function pillowRow(J){ const Q = J?.pillow; if(!Q || !(Date.now() - Q.at < 8*3600e3)) return "";
+function pillowRow(J){ const Q = J?.pillow; if(!Q || !(Date.now() - Q.at < 26*3600e3)) return "";
   const ago = Date.now() - Q.at, asOf = ago > 75*60e3? ` · as of ${new Date(Q.at).toLocaleTimeString([], {hour:"numeric", minute: new Date(Q.at).getMinutes()? "2-digit" : undefined})}` : "";
   const cm = Q.cmp, agree = cm? (cm.disagree? false : cm.agree? true : null) : null;
   return `<div class="rn-live"><span class="np-live"></span><span><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:#86efac">✓ matches the plot</span>` : agree===false? ` <span style="color:#fbbf24">· plot measured ${fmtSnow(cm.plot,0)} over the same hours</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr}:1 ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow${liveSLR()? ", tuning the next 24 h" : ""}` : ""}</span><small>OSU snow pillow · ${PILLOW_FT.toLocaleString()} ft${asOf} · data: <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
@@ -991,6 +991,8 @@ async function renderFavs(force){
   if(!S.finder || force) el.innerHTML = `<div class="vh"><h1>Favorites</h1></div>${list.map(()=>`<div class="skel" style="height:170px"></div>`).join("")}`;
   let F; try{ F = await loadFinder(force); }catch(e){ el.innerHTML = `<div class="vh"><h1>Favorites</h1></div><div class="card err">Couldn't load forecasts. Try again in a minute.</div>`; return; }
   const byName = new Map(F.rows.map(r=>[r.spot.name, r]));
+  const stale = list.filter(sp => { const f = store.get("fc:" + sp.name, null); return !(f?.full && Date.now() - f.t < 3*3600e3); });
+  if(stale.length && !S.favWarming){ S.favWarming = true; S.preT = 0; preloadFavs(true); setTimeout(()=>{ S.favWarming = false; }, 60e3); }   // the cards below update as each spot finishes
   el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:14px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
     ${a2hsHTML()}
     ${S.favs.length? "" : `<div class="callout">Tap ☆ on any forecast to add it here. Until then, here are some spots near Bend.</div>`}
@@ -1006,7 +1008,7 @@ async function renderFavs(force){
       const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.top, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Mid") : "Summit";
       return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${sp.name===bestFav? `<em>Best pick</em>` : ""}${scoreChip(call.sc)}</div>` : r.d5>=6? `<span class="badge" style="background:#33236b;color:#d9ccff">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
         ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || snowSummaryHTML(r.last24, r.days15, r.dates15, {labels:true, h:56, past: r.past || []})}</div>`; }).join("")}
-    <div class="muted" style="text-align:center;margin:10px 0;font-size:12px">At the height you ski: Mid for alpine, Base for Nordic</div>`;
+    <div class="muted" style="text-align:center;margin:10px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "At the height you ski: Mid for alpine, Base for Nordic"}</div>`;
   el.querySelectorAll("#wkSeg button").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); S.wkDay = b.dataset.d; renderFavs(); });
   el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(S.favEdit) return; const n=decodeURIComponent(b.dataset.n); const sp=[...S.favs,...PRESETS].find(x=>x.name===n); location.hash="forecast"; load(sp); });
   const fe=$("#favEdit"); if(fe) fe.onclick = () => { S.favEdit=!S.favEdit; renderFavs(); };
@@ -2684,7 +2686,7 @@ function warmFav(f, ref, det, ens){
   finally{ const fb = S.band; Object.assign(S, keep); if(C) store.set("fc:" + f.name, (()=>{ const d = {}; C.days.slice(0,7).forEach((dd,k)=>{ const x = C.consDays[k]; if(x?.n) d[dd] = Math.round((x.day+x.night)*10)/10; }); return {t:Date.now(), d, band:fb, full: fcFull(C, f.name), call}; })()); }
   favRowRender();
 }
-function preloadFavs(){
+function preloadFavs(now){
   if(S.preT && Date.now() - S.preT < 40*60e3) return; S.preT = Date.now();
   const fresh = n => { const r = store.get("fc:" + n, null); return r?.full && Date.now() - r.t < 30*60e3; };
   const list = (S.favs||[]).filter(f=>(f.name!==S.loc?.name || !fresh(f.name)) && isNum(f.lat) && isNum(f.base) && isNum(f.top)).slice(0,5); let k = 0;
@@ -2692,11 +2694,11 @@ function preloadFavs(){
     const ref = ((f.base+f.top)/2)/FT;
     const ensP = Promise.all(ENS.map(m=>fetchEns(m, f, ref).catch(()=>null)));
     const det = await Promise.all(MODELS.map(m=>fetchDet(m, f, ref).catch(()=>null)));
-    try{ warmFav(f, ref, det, []); }catch(e){}
+    try{ warmFav(f, ref, det, []); if(S.view === "favs") renderFavs(); }catch(e){}
     // ensembles (odds and range) patch into the warmed page when they land; never hold up the next spot for them
     ensP.then(ens=>{ const m = MEM.get(f.name); if(ens && m && !m.data.ens.length){ m.data.ens = ens.filter(Boolean); m.data.ensNames = ens.map((e,i)=>e?ENS[i].name:null).filter(Boolean); } });
     setTimeout(next, 1500); };
-  setTimeout(next, 5000);
+  setTimeout(next, now? 200 : 5000);
 }
 
 // 4) Directions to the right lot, in Apple Maps on iPhone and Google Maps elsewhere.
@@ -3171,9 +3173,10 @@ async function renderAvy(){
   if(!S.loc) return; const L0 = S.loc; const X = extrasFor(L0); const A = X.avy;
   let mini="—", sv="", body;
   if(A && A.zone){
-    const z=A.zone, d=A.detail, lvl=z.danger, [nm,col] = AVY_LVL[lvl] || ["No rating","#3a4a6b"];
+    const z=A.zone, d=A.detail, end = Date.parse(z.end_date || d?.expires_time || ""), expired = isFinite(end) && end < Date.now();
+    const lvl = expired? 0 : z.danger, [nm,col] = expired? ["Expired","#3a4a6b"] : AVY_LVL[lvl] || ["No rating","#3a4a6b"];
     mini = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0?lvl:"–"}</span>`;
-    sv = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0? lvl+" · ":""}${z.off_season? "Off season" : nm}</span>`;
+    sv = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0? lvl+" · ":""}${expired? "Forecast expired" : z.off_season? "Off season" : nm}</span>`;
     const band = (lab, v) => { const [n,c]=AVY_LVL[v]||["—","#333"]; return `<div class="avb"><span>${lab}</span><i style="background:${c}"></i><b>${v>0? v+" · "+n : "—"}</b></div>`; };
     body = `<p class="bc-alert" style="margin:0 0 10px"><b>⚠️ Avalanches are deadly.</b> This is the avalanche center's forecast, shown as published. Snowline adds no rating or recommendation of its own; read the full forecast and make your own decisions.</p><div class="muted" style="margin-bottom:8px">${z.center||""} · ${z.name||""}${d?.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}):""}</div>
       ${d?.danger? `<div class="avbands">${band("Above treeline",d.danger.upper)}${band("Near treeline",d.danger.middle)}${band("Below treeline",d.danger.lower)}</div>` : `<div class="now"><span style="width:44px;height:44px;border-radius:12px;background:${col};display:grid;place-items:center;color:#000;font-weight:800;font-size:20px">${lvl>0?lvl:"–"}</span><div class="lab">${nm}</div></div>`}
@@ -3616,7 +3619,10 @@ async function pushFc(){ try{
   if(!store.get("pushOn") || Date.now() - store.get("fcSyncAt", 0) < 3*3600e3) return; const sub = await pushSub(); if(!sub) return;
   const fc = {}; for(const sp of pushSpots()){ const f = store.get("fc:" + sp.name, null); if(f?.full?.dates && Date.now() - f.t < 6*3600e3) fc[sp.name] = {t: f.t, dates: f.full.dates, vals: f.full.vals, hr: f.full.hr || null}; }
   if(!Object.keys(fc).length) return;
-  await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"fc", endpoint: sub.endpoint, fc})}); store.set("fcSyncAt", Date.now());
+  const send = () => api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"fc", endpoint: sub.endpoint, fc})});
+  // 404: this server doesn't know the subscription (made on another deploy, or cleaned up). Subscribe again, then send.
+  try{ await send(); }catch(e){ if(e.status !== 404) throw e; await pushSync(); await send(); }
+  store.set("fcSyncAt", Date.now());
 }catch(e){} }
 async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","mid"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})}); }catch(e){} }
 function renderAlerts(){
@@ -3950,7 +3956,7 @@ function renderMiniMap(){
 async function drawMiniMap(){
   const card=$("#miniMapCard"); if(!card || !S.loc) return; const L0=S.loc;
   try{ await needMap(); }catch(e){ card.remove(); return; } if(!$("#miniMapCard") || S.loc!==L0) return;
-  card.innerHTML = `<div class="card-h"><h2>Snow map</h2><button class="link" id="mmBig">Full map ↗</button></div><div id="miniMap"></div>${snowLegendHTML()}
+  card.innerHTML = `<div class="card-h"><h2>Snow map</h2><button class="link" id="mmBig">Full map ↗</button></div><div id="miniMap"></div>${miniLegendHTML()}
     <div class="mm-ctl"><button class="mm-play" id="mmPlay" aria-label="Play">▶</button><input type="range" id="mmSlide" min="0" max="6" value="6" aria-label="Day"><span class="mm-lbl" id="mmLbl">Loading…</span></div>`;
   $("#mmBig").onclick = () => { location.hash="maps"; };
   if(miniMap){ try{ miniMap.remove(); }catch(e){} miniMap=null; } clearInterval(miniTimer);
@@ -3995,7 +4001,7 @@ function snowFieldURL(vals, N){
   }
   ctx.putImageData(img, 0, 0); return cv.toDataURL();
 }
-function snowLegendHTML(){ const st = [1,3,6,12,24]; return `<div class="mm-leg"><span class="mm-bar" style="background:linear-gradient(90deg,${st.map(v=>`rgba(${snowRGBAc(v).slice(0,3).map(Math.round).join(",")},1)`).join(",")})"></span><span class="mm-ticks">${st.map(v=>`<i>${imp()? v+"″" : Math.round(v*2.54)}</i>`).join("")}</span></div>`; }
+function miniLegendHTML(){ const st = [1,3,6,12,24]; return `<div class="mm-leg"><span class="mm-bar" style="background:linear-gradient(90deg,${st.map(v=>`rgba(${snowRGBAc(v).slice(0,3).map(Math.round).join(",")},1)`).join(",")})"></span><span class="mm-ticks">${st.map(v=>`<i>${imp()? v+"″" : Math.round(v*2.54)}</i>`).join("")}</span></div>`; }
 
 /* ---------- nearby stations (Snow Report) ---------- */
 function stationChartSVG(s){

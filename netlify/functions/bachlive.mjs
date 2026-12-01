@@ -25,7 +25,7 @@ function reading(r) {
 
 export default async (req) => {
   const raw = new URL(req.url).searchParams.has("raw");
-  if (new URL(req.url).searchParams.has("pillow")) { const P = await pillowSeries().catch(e => ({ error: String(e) }));   /* cached like everything else: this URL is public */ return json({ hasToken: !!process.env.SYNOPTIC_TOKEN, name: P?.name, vars: P?.vars, n: P?.pts?.length, last: P?.pts?.slice(-3), error: P?.error, now: await pillowNow() }, { cache: 0 }); }
+  // (the ?pillow inspection endpoint was for setup only; removed now that the pillow is verified)
   try {
     const j = await fetchFeed();
     try { await logPlot(j); } catch (e) {}                                              // keep the snow plot history going

@@ -8,7 +8,7 @@ export default async (req, context) => {
   if (req.method !== "POST") return json({ error: "POST only" }, { status: 405 });
   let b; try { b = await req.json(); } catch (e) { return json({ error: "bad json" }, { status: 400 }); }
   // the request's host settles it too: anything not served from the production site keeps its own subscriber list
-  const host = new URL(req.url).host, ctx = context?.deploy?.context || (/^(staging|deploy-preview-\d+)--/.test(host) ? "branch-deploy" : undefined);
+  const host = new URL(req.url).host, ctx = context?.deploy?.context || (/^(staging|deploy-preview-\d+|[0-9a-f]{24})--/.test(host) ? "branch-deploy" : undefined);
   const s = subs(ctx ? { deploy: { context: ctx } } : context);
   if (b.action === "subscribe") {
     if (!b.sub?.endpoint || !Array.isArray(b.spots)) return json({ error: "sub and spots required" }, { status: 400 });
