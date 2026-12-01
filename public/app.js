@@ -137,9 +137,10 @@ async function getJSON(url, tries=3, wait=1500){
   return getJSONnet(url, tries, wait);
 }
 async function getJSONnet(url, tries=3, wait=1500){
-  let r; try{ r = await fetch(url, { signal: AbortSignal.timeout?.(15000) }); }catch(e){ if(tries>1){ await new Promise(z=>setTimeout(z, wait)); return getJSONnet(url, tries-1, wait*2.5); } throw e; }
+  // remember why the weather service failed, so the message can say (no answer, an error code, or no network at all)
+  let r; try{ r = await fetch(url, { signal: AbortSignal.timeout?.(15000) }); }catch(e){ S.omWhy = e?.name === "TimeoutError" || e?.name === "AbortError"? "timeout" : navigator.onLine === false? "offline" : "network"; S.omWhyAt = Date.now(); if(tries>1){ await new Promise(z=>setTimeout(z, wait)); return getJSONnet(url, tries-1, wait*2.5); } throw e; }
   if((r.status===429 || r.status>=500) && tries>1){ await new Promise(z=>setTimeout(z, wait+Math.random()*800)); return getJSONnet(url, tries-1, wait*2.5); }
-  if(r.status===429){ S.omLimited = Date.now(); } if(!r.ok) throw new Error(r.status); const j = await r.json(); if(j.error) throw new Error(j.reason||"error"); S.omLimited = 0; return j; }
+  if(r.status===429){ S.omLimited = Date.now(); } if(!r.ok){ S.omWhy = "http " + r.status; S.omWhyAt = Date.now(); throw new Error(r.status); } const j = await r.json(); if(j.error) throw new Error(j.reason||"error"); S.omLimited = 0; return j; }
 async function fetchDet(m, loc, ref){
   for(const api of m.api){
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&elevation=${ref.toFixed(0)}&hourly=${DET_VARS}&models=${api}&timezone=auto&past_days=5&forecast_days=${m.days||16}`;
@@ -237,7 +238,7 @@ async function load(loc){
     clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc) load(loc); }, 60e3); return; }   // and try again in a minute
   if(!first){ savedPill(true);
     const limited = S.omLimited && Date.now()-S.omLimited < 120e3, sn = await getSnap(loc.name);
-    const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : "The forecast couldn't load: the weather service or the connection isn't answering. Snowline will try again on its own in a minute, or pull down to try now.";
+    const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : `The forecast couldn't load: ${({timeout: "Open-Meteo, the weather service, didn't answer within 15 seconds", network: "this phone couldn't reach Open-Meteo, the weather service (often a weak or blocked connection)", offline: "this phone is offline"})[S.omWhy] || (/^http 5/.test(S.omWhy||"")? `Open-Meteo, the weather service, is having trouble (error ${S.omWhy.slice(5)})` : S.omWhy? `Open-Meteo answered with error ${S.omWhy.slice(5)}` : "the weather service or the connection isn't answering")}. Snowline will try again on its own in a minute, or pull down to try now.`;
     if(sn && Date.now()-sn.t < 36*3600e3){ $("#app").innerHTML = `<div class="callout rain">⏳ <b>Showing the forecast from ${new Date(sn.t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}.</b> ${why}</div>` + sn.html; $("#app").classList.add("stale"); }
     else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : "Forecast didn't load"}</h2><div class="muted" style="margin-top:6px">${why}</div></div>`;
     clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc && !S.data) load(loc); }, limited? 10*60e3 : 60e3);
