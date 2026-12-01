@@ -2,7 +2,7 @@
 // Cached at the edge for 5 minutes so every Snowline user shares one call. ?raw=1 shows the feed's first readings.
 import { json } from "../lib/shared.mjs";
 import { fetchFeed, pacific, logPlot, plotHours, newSnow, readPlot, PLOT_FT } from "../lib/plot.mjs";
-import { pillowNow, pillowSeries, logPillowDay, compareSensors } from "../lib/pillow.mjs";
+import { pillowNow, pillowSeries, logPillowDay, logPillowDays, compareSensors } from "../lib/pillow.mjs";
 
 const ORDER = [["summit", "Summit"], ["northwest", "Northwest"], ["pine", "Pine Marten"], ["cloud", "Cloudchaser"], ["sunrise", "Sunrise"], ["village", "West Village"], ["snowplot", "Snow plot"]];
 const num = v => { const n = typeof v === "string" ? parseFloat(v) : v; return Number.isFinite(n) ? n : null; };
@@ -46,7 +46,7 @@ export default async (req) => {
     }
     lifts.sort((a, b) => a.rank - b.rank);
     const pillow = await pillowNow();
-    if (pillow && !pillow.error) { try { pillow.cmp = compareSensors(pillow, { ...(await readPlot()), ...h }); } catch (e) {} }   // same 24 h at both sensors  try { await logPillowDay(pillow); } catch (e) {}                                                   // the OSU snow pillow, when Synoptic access is set up
+    if (pillow && !pillow.error) { try { pillow.cmp = compareSensors(pillow, { ...(await readPlot()), ...h }); } catch (e) {} }   // same 24 h at both sensors  try { await logPillowDay(pillow); } catch (e) {}  try { await logPillowDays(await pillowSeries()); } catch (e) {}                                                   // the OSU snow pillow, when Synoptic access is set up
     return json({ lifts, plot, pillow: pillow && !pillow.error ? pillow : null, at: Date.now(), link: "https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" }, { cache: 300 });
   } catch (e) {
     return json({ lifts: [], error: String(e.message || e) }, { cache: 120 });

@@ -1038,6 +1038,9 @@ function powderScore(C,k){
   return clamp(Math.round(s),0,10);
 }
 // A storm's snow over days ks: Snowline's number, how the bars add up, and the models' middle range around them
+// the daily scoreboard summary, fetched at most every 6 hours
+function scoreboardFetch(){ const c = store.get("scoreboard", null); if(S.sbP || (c && Date.now() - c.t < 6*3600e3)) return;
+  S.sbP = fetch(API + "/scoreboard").then(r => r.ok? r.json() : null).then(j => { if(j) store.set("scoreboard", { t: Date.now(), days: j.days, hits: j.hits }); }).catch(()=>{}).finally(()=>{ S.sbP = null; }); }
 function stormRange(C, ks){
   const ids = C.ids || [], q = (a,p) => { const m = a.filter(isNum).sort((x,y)=>x-y); if(!m.length) return null; const k = p*(m.length-1), i = Math.floor(k); return m[i] + ((m[i+1] ?? m[i]) - m[i])*(k-i); };
   const dv = k => { const cd = C.consDays[k]; return cd?.n? cd.day + cd.night : 0; }, rd = x => imp()? Math.round(x) : Math.round(x*2.54)/2.54;
@@ -1116,7 +1119,16 @@ function weekHTML(C, SIM){
   const lr = C.consDays.slice(N, 15).reduce((a, d) => a + (d.n? d.day + d.night : 0), 0);
   const tail = lr >= 6 && lrIdx >= 0 ? `Longer range looks more active after ${md(C.days[N + lrIdx])}, but that far out the models often change.`
     : lr < 1 ? `Nothing significant shows up through ${md(C.days[Math.min(14, C.days.length - 1)])}.` : `A few light chances after that; nothing big yet.`;
-  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p></div>`;
+  const SB = /^Mt\. Bachelor/.test(S.loc?.name||"")? store.get("scoreboard", null) : null; scoreboardFetch();
+  const sbLine = SB && SB.days >= 7? `<a class="wk-sb" href="/accuracy.html">📊 Last ${SB.days} mornings: within 1″ on <b>${SB.hits}</b> · see every day ›</a>` : "";
+  // How much to trust the week: do the separate weather models agree on the next 7 days' snow?
+  const agreeHTML7 = (()=>{ const ks = Array.from({length: Math.min(7, C.days.length)}, (_, k) => k), R7 = stormRange(C, ks), n = x => imp()? Math.round(x) : Math.round(x*2.54), u = imp()? "″" : " cm";
+    const mt = (C.ids||[]).map(id => ks.reduce((a, k) => { const y = C.modelDays[id]?.[k]; return a + (y && y.n? y.day + y.night : 0); }, 0)).filter(isNum).sort((x, y) => x - y);
+    if(mt.length < 3 || (R7.v < 1 && mt.at(-1) < 2)) return "";
+    const mn = mt[0], mx = mt.at(-1), tight = (R7.hi - R7.lo) <= Math.max(2, 0.4*R7.v) && (mx - mn) <= Math.max(3, R7.v);
+    return tight ? `<div class="wk-ag ok"><b>Models agree</b> on ${snowRangeTxt(R7.v, R7.lo, R7.hi).replace(/^about /, "about ")} this week</div>`
+      : `<div class="wk-ag split"><b>Models disagree</b> this week: ${n(mn)}${u} to ${n(mx)}${u}. Trust the range, not one number.</div>`; })();
+  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p>${sbLine}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
@@ -2253,6 +2265,13 @@ function saveScore(loc){
     const fc = Object.entries(tot).filter(([d,o])=>o[2]>=22).sort().slice(0,5).map(([d,o])=>[d, Math.round(o[0]*10)/10, Math.round(o[1]*100)/100]);
     if(!fc.length) return;
     fetch(API+"/score", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({station: st.id, issued, fc})}).then(r=>{ if(r.ok) store.set(key, issued); }).catch(()=>{});
+    // The daily scoreboard: Snowline's forecast at the snow plot's height (~Base), in Snowline's own 6am–6am days,
+    // saved the first time anyone opens Bachelor each day, then graded against the plot (and the pillow) once each day is over
+    if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-plot-bachelor") !== issued){
+      const Cp = computeAt(6400/FT), wat = {}; Cp.time.forEach((t,i)=>{ const c = Cp.cons[i]; if(c) { const [pd] = periodOf(t); wat[pd] = (wat[pd]||0) + (c.P||0)/25.4; } });
+      const fp = Cp.days.slice(1, 4).map((d, k) => { const cd = Cp.consDays[k+1]; return cd?.n >= 20? [d, Math.round((cd.day + cd.night)*10)/10, Math.round((wat[d]||0)*100)/100] : null; }).filter(Boolean);
+      if(fp.length) fetch(API+"/score", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({station:"plot:bachelor", issued, fc:fp})}).then(r=>{ if(r.ok) store.set("score-plot-bachelor", issued); }).catch(()=>{});
+    }
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-resort-bachelor2") !== issued){
       const Cm = computeAt(6400/FT), tm = {};   // Bachelor's daily report reads its snow stake near West Village (~6,400 ft)
       Cm.time.forEach((t,i)=>{ const c = Cm.cons[i]; if(!c || i < Cm.nowIdx) return; const d = t.slice(0,10); if(d <= issued) return; const o = tm[d] ||= [0,0,0]; o[0] += c.snow; o[1] += (c.P||0)/25.4; o[2]++; });

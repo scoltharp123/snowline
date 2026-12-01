@@ -81,3 +81,23 @@ export function compareSensors(pillow, plotH) {
   const disagree = big >= 2 && Math.abs(plot - pillow.new24) > Math.max(2, 0.5 * big);
   return { plot: Math.round(plot * 10) / 10, pillow: pillow.new24, disagree, agree: !disagree && big >= 1, hours: ks.length };
 }
+// The pillow's new snow for each finished 6am–6am day, kept so the daily scoreboard can show it next to the plot
+// (Synoptic only gives us the last 48 hours, so each day is written down while it's still in reach).
+export async function logPillowDays(P) {
+  if (!P?.pts?.length) return;
+  try {
+    const st = store("snowline-pillow"), L = (await st.get("days", { type: "json" })) || {};
+    const last = P.pts.at(-1)[0], pt = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" });
+    let changed = false;
+    for (let back = 1; back <= 2; back++) {
+      const d = new Date(Date.now() - back * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+      if (L[d] != null) continue;
+      const pts = P.pts.filter(p => { const k = pt(p[0]); return k >= `${d} 06` && k < `${nextDay(d)} 06`; });
+      if (pts.length < 100 || last < Date.parse(nextDay(d) + "T14:00:00Z")) continue;        // most of the day's 10-minute readings, and the day is over
+      const w = pillowWindow(P, pts[0][0], pts.at(-1)[0], 7 * 864e5); if (w && Number.isFinite(w.snow)) { L[d] = w.snow; changed = true; }
+    }
+    if (changed) { const ks = Object.keys(L).sort().slice(-120); await st.setJSON("days", Object.fromEntries(ks.map(k => [k, L[k]]))); }
+  } catch (e) {}
+}
+const nextDay = d => new Date(Date.parse(d + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
+export async function pillowDays() { try { return (await store("snowline-pillow").get("days", { type: "json" })) || {}; } catch (e) { return {}; } }

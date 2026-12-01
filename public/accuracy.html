@@ -36,6 +36,7 @@ h1{font-size:30px;line-height:1.15}.lead{color:#c9d4e3;margin:10px 0 22px}
 <h1>How accurate is Snowline?</h1>
 <p class="lead">Every morning Snowline saves its own snow forecast. After each storm it compares that forecast with what actually fell, using government snow gauges and Mt. Bachelor's own snow report. Here's the season so far.</p>
 <div id="hero"></div>
+<div id="board"></div>
 <div id="spots"><div class="loading">Grading every spot…</div></div>
 <div id="alerts"></div>
 <a class="cta" href="/">Open the forecast</a>
@@ -82,6 +83,17 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
   document.getElementById("hero").innerHTML = storms
     ? `<div class="hero"><div class="big">${within}<small>/${storms}</small></div><div><b>storms forecast within 2″ this season</b><br><span class="muted">Across Central Oregon, graded against what actually fell.</span></div></div>`
     : `<div class="hero"><div class="big">🎯</div><div><b>The season's first grades are coming</b><br><span class="muted">Snowline saves its forecast every morning and grades it after each storm. Check back after the next snowfall.</span></div></div>`;
+})();
+// Every morning, graded: Snowline's forecast for each 6am–6am day at Mt. Bachelor's base, made the day before, next to what
+// the snow plot and the OSU snow pillow measured
+(async () => {
+  let B; try { B = await (await fetch("/api/scoreboard")).json(); } catch (e) { return; }
+  const inch = v => v == null ? "—" : (v < 1 && v > 0 ? v.toFixed(1) : Math.round(v)) + "″", day = d => new Date(d + "T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"});
+  const head = B.days >= 7 ? `<b>Within 1″ on ${B.hits} of the last ${B.days} mornings</b>${B.snowyDays ? ` · ${B.snowyHits} of ${B.snowyDays} on days with snow` : ""}${B.avgErr != null ? ` · off by ${B.avgErr}″ on average${Math.abs(B.bias) >= 0.3 ? `, ${B.bias > 0 ? "a little high" : "a little low"}` : ""}` : ""}`
+    : B.days ? `${B.days} morning${B.days > 1 ? "s" : ""} graded so far. The 30-day score shows after a week.` : "Snowline saves its forecast every morning and grades it here once the day is over. The first grades show after the first full day.";
+  document.getElementById("board").innerHTML = `<div class="card"><h2>Every morning, graded</h2><div class="sub">${head}</div>
+    ${(B.rows || []).slice(0, 14).map(r => `<div class="row"><span>${day(r.d)}</span><span class="r" style="color:${r.hit ? "#4ade80" : "#fbbf24"}">${r.hit ? "✓" : "✗"}</span><small>Snowline said ${inch(r.fc)} · snow plot ${inch(r.plot)}${r.pillow != null ? ` · snow pillow ${inch(r.pillow)}` : ""}</small></div>`).join("")}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Each day runs 6am to 6am. The forecast is the one Snowline showed the day before, at the base (6,400 ft, beside the plot). Measured by Mt. Bachelor's West Village snow plot; the OSU snow pillow (data: <a href="https://synopticdata.com">Synoptic</a>) is shown alongside as a second sensor. Within 1″ counts as on target (25% on big days). Dry days count too.</p></div>`;
 })();
 // Alerts: every forecast alert Snowline sends is logged once, then graded against Mt. Bachelor's snow plot
 (async () => {
