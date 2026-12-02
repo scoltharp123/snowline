@@ -2800,7 +2800,7 @@ function renderReceipt(){
   const got = R.st.obsSnow, mark = R.nailed? "✓ Nailed it" : R.close? "✓ On target" : got > R.said? "More than forecast" : "Less than forecast";
   el.innerHTML = `<div class="rc"><div class="rc-b"><div class="rc-h">🧾 Storm receipt · ${esc(R.range)}</div>
       <div class="rc-n"><span>Snowline said <b>${fmtSnow(R.said,0)}</b></span><span>${esc((R.fell||"Measured").replace(" reported",""))} got <b>${fmtSnow(got,0)}</b></span><span class="rc-v ${R.close? "ok" : ""}">${mark}</span>${(r=>r? `<span>Season <b>${r.w}/${r.n}</b> on target</span>` : "")(trustRecord())}</div></div>
-    ${R.close? `<button class="rc-sh" onclick="openRecapSheet()">Share</button>` : `<button class="rc-sh" onclick="openRecapSheet()">Details</button>`}<button class="rc-x" aria-label="Hide">✕</button></div>`;
+    ${recapShareable(R)? `<button class="rc-sh" onclick="openRecapSheet()">Share</button>` : `<a class="rc-dt" href="/accuracy.html">Details ›</a>`}<button class="rc-x" aria-label="Hide">✕</button></div>`;
   el.querySelector(".rc-x").onclick = ()=>{ store.set("rcptHide", key); el.innerHTML = ""; };
 }
 
@@ -3729,7 +3729,7 @@ function renderTrack(){
     const bar = (val, col, lab) => `<div class="tk-row"><span class="tk-l">${lab}</span><div class="tk-bar"><i style="width:${Math.max(3,val/maxV*100)}%;background:${col}"></i></div><b class="num">${fmtSnow(val,0)}</b></div>`;
     last = `<div class="grp">Last storm · ${range(L0.start,L0.end)}<span style="float:right;color:${vd.c};text-transform:none;letter-spacing:0">${vd.t}</span></div>
       ${isNum(s1)? bar(s1, "#38bdf8", "Snowline") : ""}${bar(L0.fcstSnow, "#5a6b85", "Models avg")}${bar(L0.obsSnow, "#e6edf7", "Measured")}
-      ${L0.obsSnow >= 2 || rl? `<button class="btn wide" style="margin:8px 0 4px" onclick="openRecapSheet()">📣 Share the storm recap</button>` : ""}
+      ${(L0.obsSnow >= 2 || rl) && recapShareable(recapData())? `<button class="btn wide" style="margin:8px 0 4px" onclick="openRecapSheet()">📣 Share the storm recap</button>` : ""}
       <div class="muted" style="margin:2px 0 4px;font-size:13px">Models ranged ${fmtSnow(L0.fcstLo,0)}–${fmtSnow(L0.fcstHi,0)}${L0.closest? ` · closest: <b style="color:var(--text)">${MNAME(L0.closest.id)}</b> (${fmtSnow(L0.closest.s,0)})` : ""}</div>
       ${st.length>1? `<div class="list" style="margin-top:6px">${st.slice(1,5).map(x=>{ const f = isNum(x.snowline?.s)? x.snowline.s : x.fcstSnow, w=verdict(f,x.obsSnow); return `<div class="li" style="min-height:40px"><span class="nm">${range(x.start,x.end)}</span><span class="muted" style="white-space:nowrap">${fmtSnow(f,0)} ${isNum(x.snowline?.s)? "Snowline" : "fcst"} · ${fmtSnow(x.obsSnow,0)} fell</span><b style="color:${w.c};margin-left:10px;font-size:12px;white-space:nowrap">${w.t}</b></div>`; }).join("")}</div>` : ""}`; }
   el.dataset.sv = rr? `${rr.within} of ${rr.storms} storms within 2″` : R && R.storms? `${R.within} of ${R.storms} storms within 2″` : v.status==="ok"? "Model scorecard" : "Last storms";
@@ -4442,8 +4442,11 @@ async function drawRecapCard(fmt="post"){
   g.fillStyle="#6b7a94"; g.font="500 26px Inter, sans-serif"; g.fillText(`Free snow forecasts · ${location.host}`, 72, H-(fmt==="story"? 150 : 52));
   return cv;
 }
+// Share a storm receipt when Snowline was close, or when more fell than forecast. A storm that came in under the
+// forecast stays on the record (receipt strip + accuracy page) but isn't made into a card to post.
+function recapShareable(R){ return !!R && (R.close || R.st.obsSnow > R.said); }
 async function openRecapSheet(){
-  const R = recapData(); if(!R) return; openSheet("shareSheet"); const box=$("#shareBox"); let fmt = store.get("shareFmt","post"), url=null, file=null;
+  const R = recapData(); if(!R) return; if(!recapShareable(R)){ location.href = "/accuracy.html"; return; } openSheet("shareSheet"); const box=$("#shareBox"); let fmt = store.get("shareFmt","post"), url=null, file=null;
   const place = S.loc.name.replace(/, [A-Z]{2}$/,""), link = location.origin + location.pathname + `?s=${encodeURIComponent(S.loc.name)}`;
   const msg = R.st.obsSnow > R.said + 2? `${fmtSnow(R.st.obsSnow,0)} fell at ${place}! Even more than the ${fmtSnow(R.said,0)} forecast ❄️` : `${R.who} ${fmtSnow(R.said,0)} for ${place}, and ${fmtSnow(R.st.obsSnow,0)} fell. ${R.close? "Called it 🎯" : ""}`.trim();
   const draw = async () => { box.innerHTML = `<div class="loading"><div class="spin"></div>Making your recap…</div>`;
