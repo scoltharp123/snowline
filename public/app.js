@@ -540,7 +540,7 @@ function render(){
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
-    ${/* ski-quality colors are explained by the ⓘ on the title (the legend row is gone) */""}
+    <div class="qkey" aria-label="Ski quality colors">${[["Epic",8.6],["Great",7],["Good",5.5],["Fair",4],["Poor",2]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}</div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
   </section>
