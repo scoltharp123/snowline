@@ -46,3 +46,21 @@
   from = "/tm/usfs/*"
   to = "https://www.fs.usda.gov/sites/nfs/files/legacy-media/:splat"
   status = 200
+
+# Short links to each main spot (snowline-forecast.netlify.app/nordic etc.)
+[[redirects]]
+  from = "/bachelor"
+  to = "/?s=Mt.%20Bachelor%2C%20OR"
+  status = 302
+[[redirects]]
+  from = "/nordic"
+  to = "/?s=Mt.%20Bachelor%20Nordic%20Center%2C%20OR"
+  status = 302
+[[redirects]]
+  from = "/meissner"
+  to = "/?s=Meissner%20Nordic%20(Bend)%2C%20OR"
+  status = 302
+[[redirects]]
+  from = "/elk-lake"
+  to = "/?s=Elk%20Lake%20Resort%20(Nordic)%2C%20OR"
+  status = 302
