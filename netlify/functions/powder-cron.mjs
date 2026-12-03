@@ -27,9 +27,9 @@ export default async () => {
     else console.log(`powder: pillow check skipped (latest batch ${last ? new Date(last).toISOString() : "none"})`);
   } catch (e) { console.log("powder: pillow unavailable", e.message); }
   // Cross-check: the snow plot can jump on drifting wind or a wet-snow clump. Only call it new snow when the models
-  // agree it actually snowed overnight at the plot's height (~6,400 ft); if they can't be reached, stay quiet.
+  // agree it actually snowed overnight at the plot's height (6,300 ft); if they can't be reached, stay quiet.
   try {
-    const ms = await modelSet({ lat: 43.9792, lon: -121.6886, top: 6400 }, 1), p = quant(ms.past12, 0.5), r = quant(ms.rain12, 0.5);
+    const ms = await modelSet({ lat: 43.9792, lon: -121.6886, top: 6300 }, 1), p = quant(ms.past12, 0.5), r = quant(ms.rain12, 0.5);
     if (p < Math.max(0.5, ov.inches * 0.3) || r > 0.15) { console.log(`powder: plot says ${ov.inches}" but models ${p.toFixed(1)}" snow / ${r.toFixed(2)}" rain; not sending`); return; }
   } catch (e) { console.log("powder: models unavailable; not sending"); return; }
   const s = subs(); const { blobs } = await s.list(); let sent = 0, gone = 0;

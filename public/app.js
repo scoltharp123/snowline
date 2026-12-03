@@ -648,7 +648,7 @@ const LIVE_C = {};
 // station's own height, hour by hour; the difference corrects Snowline's temperatures for those hours (fading out over
 // the next 6). Everything downstream (Right Now, the hourly strip, and the snow surface model: melt, refreeze, corn,
 // wet snow) then works from what the mountain actually did, not only what the models expected.
-const BACH_FT = {"Northwest":8060, "Pine Marten":7730, "Cloudchaser":7500, "Sunrise":7250, "Snow plot":6400};   // station heights (lift tops; snow plot near West Village)
+const BACH_FT = {"Northwest":8060, "Pine Marten":7730, "Cloudchaser":7500, "Sunrise":7250, "Snow plot":6300};   // station heights (lift tops; snow plot near West Village)
 S.liveT = {};
 function setLiveT(name, pts){ try{
   const C = S.ctx?.C; if(!C || S.loc?.name !== name) return; const ix = idxOf(C), acc = {}, eFt = (S.ctx.e ?? bandElev())*FT;
@@ -727,8 +727,9 @@ function renderTrend(st){ try{
       ${yTicks}${xT}${bars}</svg>
     <div class="tr-leg"><span><i class="tr-l"></i>Measured</span><span><i class="tr-l tr-d"></i>Forecast</span><span><i class="tr-b" style="background:#60a5fa"></i>Snow</span><span><i class="tr-b" style="background:#4ade80"></i>Rain</span></div></div>`;
 }catch(e){} }
-// Bachelor's snow plot (hourly depth sensor near West Village), shared by Mt. Bachelor and Bachelor Nordic.
-const PLOT_FT = 6400;
+// Bachelor's snow plot: the hourly "West Village: Depth" reading from Bachelor's own weather feed
+// (shown at mtbachelor.com/the-mountain/live-24-hour-weather/), shared by Mt. Bachelor and Bachelor Nordic.
+const PLOT_FT = 6300;
 function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return null;
   const Q = j.pillow && Date.now() - j.pillow.at < 26*3600e3? j.pillow : null, cmp = Q?.cmp;   /* the comparison itself is fair at any age (same window at both sensors) */   // the OSU snow pillow (batches arrive hours late), compared over its own 24 h window
   // Two sensors a few hundred yards apart should read about the same; when they don't (wind drifting snow onto one,
@@ -780,10 +781,10 @@ async function loadLiveStn(){
     const w = kmh(p.windSpeed), g = kmh(p.windGust);
     { const hk = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Los_Angeles", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", hourCycle:"h23"}), seen = new Set(), h = [];
       for(const q of o.ps || [p]){ const t = q.temperature?.value; if(!isNum(t) || !q.timestamp) continue; const k = hk.format(new Date(q.timestamp)).replace(" ", "T") + ":00"; if(seen.has(k)) continue; seen.add(k); h.push([k, t]); }
-      // the snow plot sits in the Nordic Center's own parking lot (West Village), so it leads; Century Dr fills in wind
+      // the snow plot is Bachelor's West Village station, so it leads; Century Dr fills in wind
       setLiveT(L0.name, [{ft: st.ft, h}, ...(plot? [{ft: PLOT_FT, h: plot.hist}] : [])]);
       renderTrend(plot && plot.hist.length >= 6? {label: "West Village snow plot", ft: PLOT_FT, hist: plot.hist} : {label: st.name, ft: st.ft, hist: h}); }
-    const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>Snow plot by the Nordic lodge · ${PLOT_FT.toLocaleString()} ft</small></div>` : "";
+    const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>Mt. Bachelor's West Village station · ${PLOT_FT.toLocaleString()} ft · data: <a href="https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" target="_blank" rel="noopener">Mt. Bachelor</a></small></div>` : "";
     $("#rnLive").innerHTML = plotRow + pillowRow(bf?.j) + `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${st.name} · ${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"}</small></div>`;
   }catch(e){}
 }
@@ -2296,12 +2297,12 @@ function saveScore(loc){
     // The daily scoreboard: Snowline's forecast at the snow plot's height (~Base), in Snowline's own 6am–6am days,
     // saved the first time anyone opens Bachelor each day, then graded against the plot (and the pillow) once each day is over
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-plot-bachelor") !== issued){
-      const Cp = computeAt(6400/FT), wat = {}; Cp.time.forEach((t,i)=>{ const c = Cp.cons[i]; if(c) { const [pd] = periodOf(t); wat[pd] = (wat[pd]||0) + (c.P||0)/25.4; } });
+      const Cp = computeAt(PLOT_FT/FT), wat = {}; Cp.time.forEach((t,i)=>{ const c = Cp.cons[i]; if(c) { const [pd] = periodOf(t); wat[pd] = (wat[pd]||0) + (c.P||0)/25.4; } });
       const fp = Cp.days.slice(1, 4).map((d, k) => { const cd = Cp.consDays[k+1]; return cd?.n >= 20? [d, Math.round((cd.day + cd.night)*10)/10, Math.round((wat[d]||0)*100)/100] : null; }).filter(Boolean);
       if(fp.length) fetch(API+"/score", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({station:"plot:bachelor", issued, fc:fp})}).then(r=>{ if(r.ok) store.set("score-plot-bachelor", issued); }).catch(()=>{});
     }
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-resort-bachelor2") !== issued){
-      const Cm = computeAt(6400/FT), tm = {};   // Bachelor's daily report reads its snow stake near West Village (~6,400 ft)
+      const Cm = computeAt(PLOT_FT/FT), tm = {};   // Bachelor's daily report reads its West Village snow stake (6,300 ft)
       Cm.time.forEach((t,i)=>{ const c = Cm.cons[i]; if(!c || i < Cm.nowIdx) return; const d = t.slice(0,10); if(d <= issued) return; const o = tm[d] ||= [0,0,0]; o[0] += c.snow; o[1] += (c.P||0)/25.4; o[2]++; });
       const fr = Object.entries(tm).filter(([d,o])=>o[2]>=22).sort().slice(0,5).map(([d,o])=>[d, Math.round(o[0]*10)/10, Math.round(o[1]*100)/100]);
       if(fr.length) fetch(API+"/score", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({station:"resort:bachelor2", issued, fc:fr})}).then(r=>{ if(r.ok) store.set("score-resort-bachelor2", issued); }).catch(()=>{});

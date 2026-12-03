@@ -3,7 +3,7 @@
 import { store } from "./shared.mjs";
 
 export const FEED = "https://api.mtbachelor.com/api/v1/dor/24-hour-weather";
-export const PLOT_FT = 6400;   // assumed near the West Village snow stake; adjust if Bachelor says otherwise
+export const PLOT_FT = 6300;   // West Village station, 6,300 ft per mtbachelor.com/the-mountain/live-24-hour-weather/
 const KEY = "plot-bachelor", KEEP_DAYS = 200;
 
 // Bachelor writes Pacific clock time but labels it "Z". Read it as Pacific.
