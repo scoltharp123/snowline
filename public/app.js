@@ -4848,7 +4848,7 @@ $("#pGo").onclick = () => { const [lat,lon] = $("#pLL").value.split(",").map(Num
 function seg(id, attr, key, cb){ const el=$(id); el.querySelectorAll("button").forEach(b=>{ b.classList.toggle("on", String(S[key])===b.dataset[attr]); b.onclick=()=>{ S[key] = key==="win"? +b.dataset[attr] : b.dataset[attr]; store.set(key,S[key]); el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); cb(); }; }); }
 seg("#modeSeg","m","mode",()=>{ S.autoBC = false; applyBand(); if(S.mode==="bc") bcAcknowledge(); render(); });
 applyBand();
-$("#ltSub").onclick = e => { const b = e.target.closest("[data-band]"); if(!b) return; const k = b.dataset.band, def = ({skate:"base", classic:"base", alpine:"mid", bc:"summit"})[S.mode];
+$("#ltSub").onclick = e => { const b = e.target.closest("[data-band]"); if(!b) return; const k = b.dataset.band, def = ({skate:"base", classic:"base", alpine:"base", bc:"summit"})[S.mode];
   store.set("band_"+S.mode, k===def? null : k); applyBand(); render(); }; seg("#bandSeg","b","band",render); seg("#unitSeg","u","units",()=>{ render(); if(location.hash==="#maps") renderFinder(); });
 seg("#mapWin","w","win",()=>{ render(); tlStop(); S.tl.h = Math.min(S.grid?.maxH||240, S.win*24); if(S.tl.mode!=="fc") setTlMode("fc"); else paintField(); });
 document.querySelectorAll("#mapLayers button").forEach(b=>b.onclick=()=>{ b.classList.toggle("on"); applyLayers(); renderMapKey(); });
