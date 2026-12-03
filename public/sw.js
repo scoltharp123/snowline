@@ -1,7 +1,7 @@
 // Snowline service worker: offline app + saved forecasts, and push notifications
-const V = "snowline-v116";
+const V = "snowline-v117";
 const TRAILMAPS = "sl-trailmaps";   // official trail maps the user chose to download; kept across app updates
-const SHELL = ["/", "/index.html", "/app.js?v=__APPV__", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest"];
+const SHELL = ["/", "/index.html", "/app.js?v=f8ad543ec9", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest"];
 const WEATHER = /(^|\.)open-meteo\.com$/;
 const STATIC_CDN = /(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 

@@ -1629,10 +1629,10 @@ function finderSpots(){ const seen = new Set(); return [...S.favs, ...PRESETS].f
 async function loadFinder(force){
   if(S.finder && !force && Date.now()-S.finder.at < 30*60e3) return S.finder;
   const spots = finderSpots();
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${spots.map(s=>s.lat).join(",")}&longitude=${spots.map(s=>s.lon).join(",")}&elevation=${spots.map(s=>(s.top/FT).toFixed(0)).join(",")}&hourly=temperature_2m,precipitation,freezing_level_height,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=auto&past_days=1&forecast_days=16`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${spots.map(s=>s.lat).join(",")}&longitude=${spots.map(s=>s.lon).join(",")}&elevation=${spots.map(s=>(s.base/FT).toFixed(0)).join(",")}&hourly=temperature_2m,precipitation,freezing_level_height,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=auto&past_days=1&forecast_days=16`;
   let j = await getJSON(url); if(!Array.isArray(j)) j = [j];
   const rows = spots.map((sp,i)=>{
-    const r = j[i]; if(!r) return null; const H = r.hourly, ref = sp.top/FT;
+    const r = j[i]; if(!r) return null; const H = r.hourly, ref = sp.base/FT;   /* the base, where you start skiing: same height as the rest of the app */
     const nk = new Date(Date.now() + r.utc_offset_seconds*1000).toISOString().slice(0,13)+":00";
     const i0 = Math.max(0, H.time.findIndex(t=>t>=nk));
     const sum = (hrs, e) => { let s=0; for(let k=i0;k<i0+hrs && k<H.time.length;k++){ const v=snowAt(H.precipitation[k], H.temperature_2m[k], H.freezing_level_height?.[k], ref, e); if(v) s+=v.snow; } return s; };
@@ -1645,7 +1645,7 @@ async function loadFinder(force){
       if(h>=8 && h<=16){ if(isNum(H.wind_speed_10m?.[k])) x.wmax=Math.max(x.wmax, H.wind_speed_10m[k]); if(!v && H.precipitation[k]>0.2) x.rain+=H.precipitation[k]; } }
     const dn = dates15.slice(0,7).map(d=>dnMap[d]).filter(Boolean).map(x=>({...x, cc:x.n? x.cc/x.n : 50, hi:x.hi>-90? x.hi : x.lo, lo:x.lo<90? x.lo : x.hi}));
     const now = { T:H.temperature_2m[i0], W:H.wind_speed_10m?.[i0], WD:H.wind_direction_10m?.[i0], CC:H.cloud_cover?.[i0], P:H.precipitation[i0] };
-    return { dn, now, spot:sp, days15, dates15, last24, h24:sum(24,ref), d3:sum(72,ref), d5:sum(120,ref), d10:sum(240,ref), b5:sum(120, sp.base/FT), peak, regions:regionOf(sp.name) };
+    return { dn, now, spot:sp, days15, dates15, last24, h24:sum(24,ref), d3:sum(72,ref), d5:sum(120,ref), d10:sum(240,ref), b5:sum(120, sp.base/FT), t5:sum(120, sp.top/FT), peak, regions:regionOf(sp.name) };
   }).filter(Boolean);
   S.finder = { at:Date.now(), rows };
   return S.finder;
@@ -1663,7 +1663,7 @@ async function renderFinder(force){
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="seg sm" id="sortSeg">${Object.entries(W).map(([k,l])=>`<button data-s="${k}" class="${k===sortK?'on':''}">${l}</button>`).join("")}</div><span class="muted">summit snow</span></div>
     <div class="seg sm scroll" id="regSeg">${regions.map(r=>`<button data-r="${r}" class="${r===reg?'on':''}">${r}</button>`).join("")}</div>
     <div class="list" style="margin-top:6px">${rows.map((r,i)=>`<button class="li" data-n="${encodeURIComponent(r.spot.name)}"><span class="rk">${i+1}</span><span class="nm"><b>${S.favs.some(f=>f.name===r.spot.name)?"★ ":""}${r.spot.name}</b><small>${r.peak.d&&r.peak.v>=0.5? `Peak ${dow(r.peak.d)} ${fmtSnow(r.peak.v)} · `:""}10d ${fmtSnow(r.d10)}</small></span><span class="spark">${miniBars(r.days15.slice(0,10))}</span><span class="num" style="font-size:20px;min-width:52px;text-align:right;color:${r[sortK]>=6?'var(--deep)':r[sortK]>=1?'var(--ice)':'var(--mute)'}">${fmtSnow(r[sortK])}</span></button>`).join("")}</div>
-    <div class="muted" style="margin-top:10px">Ranked using the Open-Meteo best-match model run through Snowline's snow model. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
+    <div class="muted" style="margin-top:10px">Ranked by snow at each spot's base, from the Open-Meteo best-match model run through Snowline's snow model. Open a spot for its full multi-model forecast. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
   el.querySelectorAll("#regSeg button").forEach(b=>b.onclick=()=>{ S.finderRegion=b.dataset.r; renderFinder(); });
   el.querySelectorAll("#sortSeg button").forEach(b=>b.onclick=()=>{ S.finderSort=b.dataset.s; renderFinder(); });
   el.querySelectorAll("[data-n]").forEach(tr=>tr.onclick=()=>{ const sp = finderSpots().find(s=>s.name===decodeURIComponent(tr.dataset.n)); location.hash="forecast"; load(sp); });
@@ -3860,7 +3860,7 @@ async function showPowder(){
   const k = "d"+S.win; const mx = Math.max(1, ...F.rows.map(r=>r[k]||0));
   F.rows.forEach(r=>{ const v=r[k]||0; const sz = 26 + 26*Math.sqrt(v/mx);
     const icon=L.divIcon({className:"", html:`<div class="pw-pin" style="width:${sz}px;height:${sz}px;background:${snowColor(v)==="transparent"? "rgba(148,163,184,.6)" : snowColor(v)}">${fmtSnow(v,0)}</div>`, iconSize:null});
-    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> (summit)<br>Last 24h: ${fmtSnow(r.last24||0)}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
+    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>Last 24h: ${fmtSnow(r.last24||0)}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
   powderLayer.addTo(bigMap);
   const best = [...F.rows].sort((a,b)=>(b[k]||0)-(a[k]||0))[0];
   $("#mapStatus").innerHTML = best? `Most snow in ${S.win} days: <b>${best.spot.name.replace(/,\s*[A-Z]{2}$/,"")}</b> · ${fmtSnow(best[k])}` : "";
@@ -3876,7 +3876,9 @@ async function showCams(){
   let j; try{ j = await api(`/cams?bounds=${box.join(",")}`); }catch(e){ return; }
   if(!document.querySelector('#mapLayers [data-l="lyCams"]')?.classList.contains("on")) return;
   if(camLayer){ camLayer.remove(); camLayer._off?.(); } camFor=key;
-  const seen = new Set(), rc = Object.values(RESORT_CAMS).flat().filter(c=>c && isNum(c.lat) && !seen.has(c.id) && seen.add(c.id) && b.pad(.2).contains([c.lat,c.lon]));
+  // resort cams; one without its own coordinates (e.g. Meissner's sno-park cam) sits at its spot's location
+  const seen = new Set(), rc = Object.entries(RESORT_CAMS).flatMap(([nm, cs]) => { const P = PRESETS.find(p=>p.name===nm); return (cs||[]).filter(Boolean).map(c => isNum(c.lat)? c : P? {...c, lat:P.lat, lon:P.lon} : c); })
+    .filter(c=>c && isNum(c.lat) && !seen.has(c.id) && seen.add(c.id) && b.pad(.2).contains([c.lat,c.lon]));
   const all = [...rc, ...(j.cams||[])]; camLayer = camCallouts(bigMap, all);
   $("#mapStatus").textContent = `${all.length} cameras in view · tap one to see it, or a group to zoom in`;
 }
@@ -4819,6 +4821,7 @@ function renderMapKey(){
   const min = store.get("mapKeyMin", false);
   k.innerHTML = min? `<div class="mk-chip">Key ▸</div>` : rows.join("") + `<div class="mk-x">hide ▾</div>`;
   if(on("lySlope") || on("lyAspect") || on("lyWind")){ if(bigMap && bigMap.getZoom() < 11 && !min) k.insertAdjacentHTML("beforeend", `<div class="mk-w">Zoom in to see terrain</div>`); }
+  if((on("lySlope") || on("lyAspect")) && !min) (k.querySelector(".mk-x") || k).insertAdjacentHTML(k.querySelector(".mk-x")? "beforebegin" : "beforeend", `<div class="mk-n">Terrain only, not an avalanche forecast. Most slides start on 30–45° slopes. Read the forecast before you go.</div>`);
 }
 
 // boot
