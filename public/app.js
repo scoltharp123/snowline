@@ -194,7 +194,7 @@ function bandFor(m){ return store.get("band_"+m, null) || ({skate:"base", classi
 if(!store.get("baseDefault1")){ store.set("baseDefault1", 1); ["band","band_alpine","band_skate","band_classic","alertBand"].forEach(k=>{ try{ localStorage.removeItem("snowline_"+k); }catch(e){} }); S.band = bandFor(S.mode); }
 function applyBand(){ S.band = bandFor(S.mode); store.set("band", S.band); }
 function openBandPicker(){
-  const L = S.loc; if(!L) return; const opts = [["base","Base",L.base],["mid","Mid-mountain",(L.base+L.top)/2],["summit","Summit",L.top]], def = ({skate:"base", classic:"base", alpine:"mid", bc:"summit"})[S.mode];
+  const L = S.loc; if(!L) return; const opts = [["base","Base",L.base],["mid","Mid-mountain",(L.base+L.top)/2],["summit","Summit",L.top]], def = ({skate:"base", classic:"base", alpine:"base", bc:"summit"})[S.mode];
   $("#tipTitle").textContent = "Forecast elevation";
   $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 10px">Snow and temperature change a lot with height. Snowline picks ${({base:"the base",mid:"mid-mountain",summit:"the summit"})[def]} for ${MODE_NAME[S.mode]}; choose another if you like.</p>
     <div class="list">${opts.map(([k,l,ft])=>`<button class="li" data-bp="${k}" style="width:100%;text-align:left"><span class="nm"><b>${l}${k===def? " · default" : ""}</b><small>${fmtEl(ft/FT)}</small></span>${S.band===k? '<span style="color:var(--ice);font-weight:700">✓</span>' : ""}</button>`).join("")}</div>`;
@@ -1023,7 +1023,7 @@ async function renderFavs(force){
     ${list.map(sp=>{ const r0 = byName.get(sp.name), fc = store.get("fc:" + sp.name, null), own = fc?.full && Date.now() - fc.t < 3*3600e3;
       const r = own? { past: fc.full.past || [], last24: fc.full.p24, days15: fc.full.vals, dates15: fc.full.dates, d5: fc.full.vals.slice(0,5).reduce((s,v)=>s+(v||0),0) } : r0; if(!r) return "";
       const call = own && fc.call && fc.call.d >= todayStr()? fc.call : null;
-      const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.top, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Mid") : "Summit";
+      const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.base, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Base") : "Base";
       return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${sp.name===bestFav? `<em>Best pick</em>` : ""}${scoreChip(call.sc)}</div>` : r.d5>=6? `<span class="badge" style="background:#33236b;color:#d9ccff">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
         ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || snowSummaryHTML(r.last24, r.days15, r.dates15, {labels:true, h:56, past: r.past || []})}</div>`; }).join("")}
     <div class="muted" style="text-align:center;margin:10px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
@@ -1661,7 +1661,7 @@ async function renderFinder(force){
   const rows = F.rows.filter(r=>reg==="All"||r.regions.includes(reg)).sort((a,b)=>b[sortK]-a[sortK]);
   el.innerHTML = `<div class="card">
     <div class="card-h"><h2>Powder Finder</h2><button class="link" id="fRefresh" style="padding:0">Refresh</button></div><div class="muted" style="margin:-4px 0 10px">Every resort and Nordic area, ranked by forecast snow</div>
-    <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="seg sm" id="sortSeg">${Object.entries(W).map(([k,l])=>`<button data-s="${k}" class="${k===sortK?'on':''}">${l}</button>`).join("")}</div><span class="muted">summit snow</span></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="seg sm" id="sortSeg">${Object.entries(W).map(([k,l])=>`<button data-s="${k}" class="${k===sortK?'on':''}">${l}</button>`).join("")}</div><span class="muted">snow at the base</span></div>
     <div class="seg sm scroll" id="regSeg">${regions.map(r=>`<button data-r="${r}" class="${r===reg?'on':''}">${r}</button>`).join("")}</div>
     <div class="list" style="margin-top:6px">${rows.map((r,i)=>`<button class="li" data-n="${encodeURIComponent(r.spot.name)}"><span class="rk">${i+1}</span><span class="nm"><b>${S.favs.some(f=>f.name===r.spot.name)?"★ ":""}${r.spot.name}</b><small>${r.peak.d&&r.peak.v>=0.5? `Peak ${dow(r.peak.d)} ${fmtSnow(r.peak.v)} · `:""}10d ${fmtSnow(r.d10)}</small></span><span class="spark">${miniBars(r.days15.slice(0,10))}</span><span class="num" style="font-size:20px;min-width:52px;text-align:right;color:${r[sortK]>=6?'var(--deep)':r[sortK]>=1?'var(--ice)':'var(--mute)'}">${fmtSnow(r[sortK])}</span></button>`).join("")}</div>
     <div class="muted" style="margin-top:10px">Ranked by snow at each spot's base, from the Open-Meteo best-match model run through Snowline's snow model. Open a spot for its full multi-model forecast. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
@@ -1916,6 +1916,8 @@ try{ localStorage.removeItem("snowline_snap"); }catch(e){}   // free the space t
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); }
 /* A new version was saved in the background: offer it without interrupting. */
 if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e=>{ if(e.data?.type!=="app-updated" || document.querySelector(".upd-bar")) return;
+  // just opened and not touched yet: switch to the new version straight away (once), instead of asking
+  if(performance.now() < 6000 && !window.__touched && (window.scrollY||0) < 80 && !sessionStorage.getItem("sl_autoReload")){ try{ sessionStorage.setItem("sl_autoReload","1"); }catch(_){} location.reload(); return; }
   const b = document.createElement("button"); b.className = "upd-bar"; b.innerHTML = `<b>Snowline was updated</b><span>Tap to refresh</span>`; b.onclick = ()=>location.reload();
   document.body.appendChild(b); setTimeout(()=>b.classList.add("on"), 30); });
 const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -5111,3 +5113,5 @@ function renderRate(C, SIM){
     setTimeout(()=>{ el.innerHTML = ""; if(n >= 3) render(); }, 2200);
   });
 }
+
+["pointerdown","keydown"].forEach(t=>addEventListener(t, ()=>{ window.__touched = true; }, {once:true, passive:true}));
