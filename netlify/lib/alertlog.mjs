@@ -11,7 +11,7 @@ export const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864
 // items: [{spot, from:"YYYY-MM-DDTHH", to:"YYYY-MM-DDTHH" (local Pacific hour keys), lo, hi, v}]
 // Alerts are said at the person's chosen elevation (often the summit); the snow plot measures at 6,300 ft. To grade fairly,
 // each alert also records what the same four models forecast for the plot itself over the same hours, and is graded on that.
-const PLOT = { lat: 43.9792, lon: -121.6886, m: 1951 }, MODELS = ["ecmwf_ifs025", "gfs_seamless", "gem_seamless", "icon_seamless"];
+const PLOT = { lat: 43.9792, lon: -121.6886, m: 1920 }, MODELS = ["ecmwf_ifs025", "gfs_seamless", "gem_seamless", "icon_seamless"];
 async function plotRange(from, to) {
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${PLOT.lat}&longitude=${PLOT.lon}&elevation=${PLOT.m}&hourly=snowfall&models=${MODELS.join(",")}&past_days=1&forecast_days=10&timezone=America%2FLos_Angeles`, { signal: AbortSignal.timeout(9000) });

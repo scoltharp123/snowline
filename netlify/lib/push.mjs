@@ -27,7 +27,7 @@ export async function send(sub, payload) {
   }
 }
 
-// Alerts check snow at the elevation the person picked (base / mid / summit; summit by default).
+// Alerts check snow at the elevation the person picked (base / mid / summit; base by default).
 export function bandSpot(sp, prefs) {
   const b = +sp.base || +sp.top || 5000, t = +sp.top || b, k = prefs?.band || "base";
   return { ...sp, top: k === "base" ? b : k === "mid" ? Math.round((b + t) / 2) : t };
