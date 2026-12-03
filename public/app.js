@@ -547,6 +547,7 @@ function render(){
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     <div class="qkey" aria-label="Ski quality colors">${[["Epic",8.6],["Great",7],["Good",5.5],["Fair",4],["Poor",2]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}</div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
+    ${(()=>{ try{ return D.ensPending? "" : plumeHTML(C, e); }catch(err){ return ""; } })()}
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
   </section>
   <div id="chgStrip"></div><div id="stormMini"></div>
@@ -1077,6 +1078,51 @@ const qWord = v => v >= 8? "Epic" : v >= 6.5? "Great" : v >= 5? "Good" : v >= 3.
 // ---- "This week": a few plain sentences, written from the same numbers as the bars, so the words never disagree with
 // the chart. Days are the 6am–6am windows. Amounts come with the models' middle range when they disagree, and any
 // day the models split on says so. No AI: just rules over the forecast.
+/* ---------- Snow plume: every ensemble run's running total over 15 days, with Snowline's line on top ---------- */
+function plumeHTML(C, e){
+  if(!C || !C.ensDays || C.ensDays.length < 10 || !C.consDays) return "";
+  const H = 30, S2 = k => [k>>1, k&1];   // 30 half-days: day (6a–6p), night (6p–6a)
+  const half = (m, k) => { const [d,p] = S2(k); return m.cnt[d] > 0? (p? m.totN[d] : m.totD[d]) : null; };
+  // each run: cumulative total until its forecast runs out
+  const runs = C.ensDays.map(m => { const out = []; let a = 0; for(let k=0;k<H;k++){ const v = half(m,k); if(v==null) break; a += v; out.push(a); } return out; }).filter(r => r.length >= 6);
+  if(runs.length < 10) return "";
+  const cons = []; { let a = 0; for(let k=0;k<H;k++){ const [d,p] = S2(k), cd = C.consDays[d]; if(!cd || !cd.n) break; a += p? cd.night : cd.day; cons.push(a); } }
+  const maxLen = Math.max(...runs.map(r => r.length)), full = runs.filter(r => r.length === maxLen).map(r => r[maxLen-1]).sort((x,y)=>x-y);   // compare runs over the same span
+  const likely = cons.length? cons[cons.length-1] : null;
+  const mx = Math.max(1, ...runs.map(r => r[r.length-1]), likely || 0);
+  if(mx < 1) return "";
+  // nice y-axis in the units shown
+  const top0 = snowNum(mx), steps = imp()? [2,5,10,20,25,50,100] : [5,10,20,25,50,100,250];
+  const step = steps.find(s => top0/s <= 4) || steps[steps.length-1], top = Math.ceil(top0/step)*step;
+  const W = 340, PH = 150, L = 34, R = 8, T = 8, x = k => L + (W-L-R) * k/(H-1), y = v => T + PH * (1 - snowNum(v)/top);
+  const line = r => r.map((v,k)=>`${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  let g = "";
+  for(let v=0; v<=top; v+=step){ const yy = T + PH*(1 - v/top); g += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#1f2a37" stroke-dasharray="${v? "3 3":"0"}"/><text x="${L-5}" y="${yy+3.5}" text-anchor="end" fill="#64748b" font-size="9">${v}${imp()?'"':""}</text>`; }
+  const runsSvg = runs.map(r => `<polyline points="${line(r)}" fill="none" stroke="#60a5fa" stroke-opacity=".22" stroke-width="1"/>`).join("");
+  const consSvg = cons.length > 1? `<polyline points="${line(cons)}" fill="none" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : "";
+  // day labels at each day's start
+  let lab = ""; C.days.forEach((d,i) => { const xx = x(i*2); if(xx > W-R) return; lab += `<text x="${xx}" y="${T+PH+13}" text-anchor="middle" fill="#8fa1bf" font-size="9">${DOW[new Date(d+"T12:00:00Z").getUTCDay()][0]}</text><text x="${xx}" y="${T+PH+24}" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="600">${+d.slice(8,10)}</text>`; });
+  // precip chance per half-day, colored by type
+  const ch = Array.from({length:H}, ()=>({w:0, n:0, fr:0, fw:0, te:0, tn:0}));
+  for(let i = C.nowIdx; i < C.time.length; i++){ const t = C.time[i], [d,p] = periodOf(t), di = C.days.indexOf(d); if(di < 0) continue; const o = ch[di*2 + (p==="night"?1:0)]; const pp = C.pop.get(t); if(pp && pp[1]) { o.w = Math.max(o.w, pp[0]/pp[1]); o.n = 1; }
+    const c = C.cons[i]; if(c){ if(c.P > 0.05){ o.fr += c.frac*c.P; o.fw += c.P; } if(isNum(c.Te)){ o.te += c.Te; o.tn++; } } }
+  const BY = T+PH+32, BH = 30, bw = (W-L-R)/(H-1)*0.7;
+  let bars = "";
+  ch.forEach((o,k) => { if(!o.n || o.w < 0.05) return; const fr = o.fw? o.fr/o.fw : (o.tn && o.te/o.tn <= 0.5? 1 : 0); const col = fr >= 0.75? "#3b82f6" : fr >= 0.3? "#a78bfa" : "#86efac"; const h = Math.max(2, BH*o.w);
+    bars += `<rect x="${(x(k)-bw/2).toFixed(1)}" y="${(BY+BH-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${col}" opacity=".85"/>`; });
+  const svg = `<svg viewBox="0 0 ${W} ${BY+BH+4}" width="100%" role="img" aria-label="Snow plume: running snow totals from ${runs.length} model runs over 15 days">${g}${runsSvg}${consSvg}${lab}<text x="${L-5}" y="${BY+10}" text-anchor="end" fill="#64748b" font-size="8">chance</text>${bars}</svg>`;
+  const row = (dot, k, v, sub) => `<div class="pl-r"><span><i style="background:${dot}"></i>${k}${sub? `<small>${sub}</small>` : ""}</span><b>${isNum(v)? fmtSnow(v,0) : "—"}</b></div>`;
+  return `<details class="plume" id="plume"${store.get("plumeOpen", 1)? " open" : ""}><summary><span><b>Snow plume</b> · ${Math.round(maxLen/2)} days</span><span class="muted">${runs.length} runs · ${fmtEl(e)}</span></summary>
+    <div class="pl-svg">${svg}</div>
+    <div class="pl-key"><span><i style="background:#3b82f6"></i>Snow</span><span><i style="background:#a78bfa"></i>Mix</span><span><i style="background:#86efac"></i>Rain</span></div>
+    ${row("#60a5fa66", "Wettest run", full[full.length-1])}
+    ${row("#e0f2fe", "Snowline", likely, "the forecast")}
+    ${row("#60a5fa66", "Driest run", full[0])}
+    ${isNum(likely) && full.length && (likely < full[0] - 1 || likely > full[full.length-1] + 1)? `<div class="muted pl-n" style="color:#fde68a">Snowline's forecast leans on the main high-resolution models, which are ${likely < full[0]? "drier" : "snowier"} than every ensemble run right now.</div>` : ""}
+    <div class="muted pl-n">Each thin line is one model run's running total. A tight bundle means the models agree; a wide fan means trust the range, not one number.</div>
+  </details>`;
+}
+document.addEventListener("toggle", e => { if(e.target?.id === "plume") store.set("plumeOpen", e.target.open? 1 : 0); }, true);
 function weekHTML(C, SIM){
   const L = S.loc; if(!C?.consDays?.length || !L) return "";
   const N = Math.min(7, C.days.length), ids = C.ids || [], q = (a,p) => { const m = a.filter(isNum).sort((x,y)=>x-y); if(!m.length) return null; const k = p*(m.length-1), i = Math.floor(k); return m[i] + ((m[i+1] ?? m[i]) - m[i])*(k-i); };
