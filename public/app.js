@@ -265,7 +265,8 @@ function ensureSeason(){
 
 /* ================= Compute ================= */
 function bandElev(){ const L=S.loc; const ft = S.band==="base"? L.base : S.band==="mid"? (L.base+L.top)/2 : L.top; return ft/FT; }
-function nowKey(){ const t = new Date(Date.now() + S.data.offset*1000); return t.toISOString().slice(0,13)+":00"; }
+function nowKey(){ const off = S.data? S.data.offset : -new Date().getTimezoneOffset()*60;   /* no forecast loaded yet (e.g. opening on Favorites): use the phone's own clock */
+  const t = new Date(Date.now() + off*1000); return t.toISOString().slice(0,13)+":00"; }
 
 function liveSLR(){ if(!/^Mt\. Bachelor/.test(S.loc?.name||"")) return null; const Q = LIVE_C.bach?.j?.pillow;
   if(!Q || !(Date.now() - Q.at < 8*3600e3) || !(Q.new24 >= 2) || !(Q.water24 >= 0.15) || !isNum(Q.slr)) return null;
@@ -646,12 +647,20 @@ const LIVE_C = {};
 const BACH_FT = {"Northwest":8060, "Pine Marten":7730, "Cloudchaser":7500, "Sunrise":7250, "Snow plot":6400};   // station heights (lift tops; snow plot near West Village)
 S.liveT = {};
 function setLiveT(name, pts){ try{
-  const C = S.ctx?.C; if(!C || S.loc?.name !== name) return; const ix = idxOf(C), acc = {};
-  for(const p of pts){ if(!isNum(p.ft)) continue; const R = cAt(p.ft);
-    for(const [k, t] of p.h || []){ const i = ix.get(k), f = i==null? null : R.cons[i]?.Te; if(isNum(t) && isNum(f)) (acc[k] ||= []).push(t - f); } }
-  const ks = Object.keys(acc).sort(); if(!ks.length) return;
-  const bias = {}; for(const k of ks){ const a = acc[k]; bias[k] = Math.max(-12, Math.min(12, a.reduce((x,y)=>x+y,0)/a.length)); /* the sensors win, up to ~22°F */ }
+  const C = S.ctx?.C; if(!C || S.loc?.name !== name) return; const ix = idxOf(C), acc = {}, eFt = (S.ctx.e ?? bandElev())*FT;
+  // Each station is compared with the forecast at its own height, then weighted by how close that height is to the one
+  // you're looking at: a warm base station barely moves the summit. Readings more than 3 h old don't count.
+  const cutoff = C.time[Math.max(0, C.nowIdx - 3)];
+  for(const p of pts){ if(!isNum(p.ft)) continue; const R = cAt(p.ft), w = Math.exp(-Math.pow((p.ft - eFt)/1500, 2));
+    for(const [k, t] of p.h || []){ const i = ix.get(k), f = i==null? null : R.cons[i]?.Te; if(isNum(t) && isNum(f) && w > 0.05) ((acc[k] ||= {s:0, w:0, raw:[]})).s += (t - f)*w, acc[k].w += w, acc[k].raw.push([t, f]); } }
+  const ks = Object.keys(acc).sort(); if(!ks.length || ks.at(-1) < cutoff) { if(S.liveT[name]){ delete S.liveT[name]; render(); } return; }
+  // Reach: how well the stations cover this height (1 when one sits right at it, toward 0 when they're all far away)
+  const reach = k => Math.min(1, acc[k].w / Math.max(1, acc[k].raw.length) * 1.2);
+  const raw = {}; for(const k of ks) raw[k] = (acc[k].s / acc[k].w) * reach(k);
+  // one odd hour can't swing it: each hour uses the middle of itself and its neighbours, capped at 6°C (~11°F)
+  const bias = {}; ks.forEach((k, j) => { let win = [raw[ks[j-1]], raw[k], raw[ks[j+1]]].filter(isNum); if(win.length < 3) win = [raw[ks[j-2]], raw[ks[j-1]], raw[k]].filter(isNum); win.sort((a,b)=>a-b); bias[k] = Math.max(-6, Math.min(6, win[Math.floor(win.length/2)])); });
   const last = ks.at(-1), li = ix.get(last), bl = bias[last];
+  S.liveRead = { [name]: { k: last, st: acc[last].raw.map(x => x[0]), fc: acc[last].raw.map(x => x[1]) } };
   for(let j=1; j<=6; j++){ const t = C.time[li+j]; if(t) bias[t] = bl*(1 - j/6); }                       // fade forward
   if(ks.length === 1) for(let j=1; j<6; j++){ const t = C.time[li-j]; if(t) bias[t] = bl*(1 - j/6); }   // one reading only: fade back too
   if(Math.max(...Object.values(bias).map(Math.abs)) < 0.6) { if(S.liveT[name]){ delete S.liveT[name]; render(); } return; }   // forecast already close
@@ -781,10 +790,10 @@ function renderRightNow(C, SIM, e){
   const lh = liftHold(c.RW, c.G); const W = !isAlp() ? wax(now, c) : null;
   el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2><span class="muted">${fmtEl(e)}</span></div>
     <div class="rn">
-      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? `<div class="rn-cal" title="Adjusted to the mountain's own weather stations">✓ Live-matched</div>` : ""}</div></div>
+      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return Math.abs(b) >= 1? `<div class="rn-cal" title="The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models right now, so this temperature leans toward the stations">✓ Stations ${b > 0? "warmer" : "colder"} than models (${fmtT(raw)}), adjusted</div>` : `<div class="rn-cal" title="Checked against the mountain's own weather stations">✓ Matches the mountain's stations</div>`; })() : ""}</div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}${S.mode==="alpine" && isBach() && isNum(c.RW)? ` · ridge ${fmtWind(c.RW)}` : ""}</div></div>
     </div>
-    <div class="surf-row"><span class="ic">${now.icon}</span><div style="flex:1;min-width:0"><b>${now.label}</b><div class="muted">${descOf(now)}</div></div><div style="text-align:right"><div class="num" style="font-size:26px;color:${scoreColor(sc)}">${isNum(sc)?sc.toFixed(1):"—"}</div><div class="muted">${MODE_NAME[S.mode]} now</div></div></div>
+    <div class="surf-row"><span class="ic">${now.icon}</span><div style="flex:1;min-width:0"><b>${now.label}</b><div class="muted">${descOf(now, !((c.SW||0) > 20))}</div></div><div style="text-align:right"><div class="num" style="font-size:26px;color:${scoreColor(sc)}">${isNum(sc)?sc.toFixed(1):"—"}</div><div class="muted">${MODE_NAME[S.mode]} now</div></div></div>
     <div class="kv kv-now">
       ${W? `<div><div class="l">Glide</div><div class="v">${W.glide}</div></div>${S.mode==="classic"? `<div><div class="l">Kick</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
       ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lifts${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
@@ -1422,7 +1431,10 @@ function classify(st, c, liquid, slrAvg){
   const r = x => Math.round(clamp(x,0,10)*10)/10;
   return { key, ...S0, a:r(a), s:r(s), c:r(cl), light, newSnow:st.newSnow, age:st.age, slrAvg, Te:c.Te, feels:windChill(c.Te, c.W), G };
 }
-const descOf = sim => sim ? byMode(sim.d, sim.sk || sim.d, sim.cl || sim.sk || sim.d) : "";
+// after dark, surfaces described by what the sun is doing get their night wording
+const NIGHT_DESC = { corn: { d: "Spring snow that softened in today's sun. It firms up as it cools tonight, then softens again once tomorrow's sun gets on it.",
+  sk: "Today's softened crust, firming up as it cools tonight. Fast and firm early tomorrow.", cl: "Today's softened crust, firming up tonight. Icy tracks early tomorrow; klister for kick." } };
+const descOf = (sim, night) => { if(!sim) return ""; const n = night && NIGHT_DESC[sim.key]; const x = n || sim; return byMode(x.d, x.sk || x.d, x.cl || x.sk || x.d); };
 const scoreOf = sim => sim ? personal(sim[MODE_KEY[S.mode]], sim.label) : null;
 /* Tuned to you: after you rate a few days, scores nudge toward what YOU call good (up to ±1.5), per ski style and surface. */
 function personal(v, label){ if(!isNum(v)) return v; const P = S.pers ||= personalTable(); const k = P[S.mode+"|"+label] ?? P[S.mode] ?? 0; return k? Math.max(0, Math.min(10, Math.round((v + k)*10)/10)) : v; }
@@ -3196,10 +3208,10 @@ async function renderAvy(){
   if(!S.loc) return; const L0 = S.loc; const X = extrasFor(L0); const A = X.avy;
   let mini="—", sv="", body;
   if(A && A.zone){
-    const z=A.zone, d=A.detail, end = Date.parse(z.end_date || d?.expires_time || ""), expired = isFinite(end) && end < Date.now();
+    const z=A.zone, d=A.detail, end = Date.parse(z.end_date || d?.expires || ""), expired = isFinite(end) && end < Date.now();
     const lvl = expired? 0 : z.danger, [nm,col] = expired? ["Expired","#3a4a6b"] : AVY_LVL[lvl] || ["No rating","#3a4a6b"];
     mini = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0?lvl:"–"}</span>`;
-    const md2 = t => { const x = Date.parse(t || ""); return isFinite(x)? new Date(x).toLocaleDateString([], {month:"short", day:"numeric"}) : null; }, iss = md2(d?.published_time || z.start_date), exp = md2(d?.expires_time || z.end_date);
+    const md2 = t => { const x = Date.parse(t || ""); return isFinite(x)? new Date(x).toLocaleDateString([], {month:"short", day:"numeric"}) : null; }, iss = md2(d?.published || z.start_date), exp = md2(d?.expires || z.end_date);
     sv = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0? lvl+" · ":""}${expired? `Expired${exp? " "+exp : ""}` : z.off_season? "Off season" : nm}</span>`;
     S.avyDates = iss || exp ? `${iss? "Issued "+iss : ""}${iss && exp? " · " : ""}${exp? (expired? "expired " : "expires ")+exp : ""}` : "";
     const band = (lab, v) => { const [n,c]=AVY_LVL[v]||["—","#333"]; return `<div class="avb"><span>${lab}</span><i style="background:${c}"></i><b>${v>0? v+" · "+n : "—"}</b></div>`; };

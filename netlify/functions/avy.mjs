@@ -15,7 +15,7 @@ export default async (req) => {
     const f = (layer.features || []).find(f => inGeom(lon, lat, f.geometry));
     if (!f) return json({ zone: null }, { cache: 3600 });
     const p = f.properties || {};
-    const zone = { name: p.name, center: p.center, centerId: p.center_id, id: f.id, danger: +p.danger_level, color: p.color, link: p.link, travel_advice: p.travel_advice, off_season: !!p.off_season };
+    const zone = { name: p.name, center: p.center, centerId: p.center_id, id: f.id, danger: +p.danger_level, color: p.color, link: p.link, travel_advice: p.travel_advice, off_season: !!p.off_season, start_date: p.start_date || null, end_date: p.end_date || null };
     let detail = null;
     if (zone.centerId && zone.id != null && !zone.off_season) {
       try {
