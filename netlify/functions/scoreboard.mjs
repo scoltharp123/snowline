@@ -25,7 +25,9 @@ export function buildBoard(fcLog, plot, pill, today) {
   const err = last30.length ? r1(last30.reduce((a, r) => a + Math.abs(r.fc - r.plot), 0) / last30.length) : null;
   const bias = last30.length ? r1(last30.reduce((a, r) => a + (r.fc - r.plot), 0) / last30.length) : null;
   const snowy = last30.filter(r => r.plot >= 1 || r.fc >= 1);
-  return { days: last30.length, hits: last30.filter(r => r.hit).length, snowyDays: snowy.length, snowyHits: snowy.filter(r => r.hit).length, avgErr: err, bias, rows: rows.slice(0, 30) };
+  // Snow history: every finished day the plot covers, measured (whether or not there was a forecast to grade)
+  const history = []; for (let back = 1; back <= 60; back++) { const d = addDays(today, -back), m = plotDay(plot, d); if (m != null) history.push({ d, plot: m, pillow: pill[d] ?? null }); }
+  return { history, days: last30.length, hits: last30.filter(r => r.hit).length, snowyDays: snowy.length, snowyHits: snowy.filter(r => r.hit).length, avgErr: err, bias, rows: rows.slice(0, 30) };
 }
 export default async () => {
   let fc = {}; try { fc = (await store("snowline-score").get("fc-plot:bachelor", { type: "json" })) || {}; } catch (e) {}

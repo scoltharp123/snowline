@@ -21,7 +21,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
 async function modelDaily(st, apis, start, end) {
-  const vars = [...LEADS.map(l => `precipitation_previous_day${l}`), "snowfall_previous_day1"].join(",");
+  const vars = [...LEADS.map(l => `precipitation_previous_day${l}`), "snowfall_previous_day1", "temperature_2m_previous_day1"].join(",");
   for (const api of apis) {
     try {
       const url = `https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&elevation=${Math.round(st.elevFt / FT)}&hourly=${vars}&models=${api}&start_date=${start}&end_date=${end}&timezone=auto`;
@@ -35,6 +35,9 @@ async function modelDaily(st, apis, start, end) {
       }
       const sk = Object.keys(h).find(k => k.startsWith("snowfall_previous_day1"));
       if (sk) h.time.forEach((t, i) => { const v = h[sk][i]; if (v == null) return; const d = t.slice(0, 10); out.snow[d] = (out.snow[d] || 0) + v / 2.54; });
+      // the day-before forecast's daily high and low (°C), local time
+      const tk = Object.keys(h).find(k => k.startsWith("temperature_2m_previous_day1"));
+      if (tk) { out.tmax = {}; out.tmin = {}; h.time.forEach((t, i) => { const v = h[tk][i]; if (v == null) return; const d = t.slice(0, 10); out.tmax[d] = Math.max(out.tmax[d] ?? -99, v); out.tmin[d] = Math.min(out.tmin[d] ?? 99, v); }); }
       if (any && out[1]) return out;
     } catch (e) {}
   }
@@ -85,7 +88,7 @@ export default async (req) => {
     const [st] = await nearestStations(lat, lon, 1, 40);
     if (!st) return json({ status: "no-station" }, { cache: 86400 });
     const today = new Date().toISOString().slice(0, 10);
-    const cacheKey = `verify-v11-${st.id}-${today}`;
+    const cacheKey = `verify-v12-${st.id}-${today}`;
     const s = store("snowline-cache");
     try { const c = await s.get(cacheKey, { type: "json" }); if (c) return json(c, { cache: 21600 }); } catch (e) {}
 
@@ -192,8 +195,21 @@ export default async (req) => {
           record: gp.length ? { storms: gp.length, within: gp.filter(x => Math.abs(x.snowline - x.measured) <= Math.max(2, 0.25 * x.measured)).length, avgErr: r1(gp.reduce((a, x) => a + Math.abs(x.snowline - x.measured), 0) / gp.length) } : null };
       } catch (e) {}
     }
+    // Temperature: the models' day-before highs and lows vs the station's measured ones over the last 30 days. Shrunk toward
+    // zero until there are plenty of days, capped at 4°C, so it only nudges. The app applies it near the station's height.
+    let tFix = null;
+    try {
+      const t30 = daysAgo(31), to = await awdbData([st.id], ["TMAX", "TMIN"], "DAILY", t30, end), O = to[st.id] || {};
+      const ob = k => Object.fromEntries((O[k] || []).filter(v => v.value != null && v.value > -60 && v.value < 120).map(v => [String(v.date).slice(0, 10), (v.value - 32) * 5 / 9]));
+      const oHi = ob("TMAX"), oLo = ob("TMIN"), mods = results.map(([, f]) => f).filter(f => f?.tmax);
+      const diff = (key, obs) => { const ds = Object.keys(obs).filter(d => d >= t30 && mods.filter(f => f[key][d] != null).length >= 3);
+        if (ds.length < 10) return null; const e = ds.map(d => { const v = mods.map(f => f[key][d]).filter(x => x != null); return obs[d] - v.reduce((a, b) => a + b, 0) / v.length; });
+        const mean = e.reduce((a, b) => a + b, 0) / e.length; return { fix: r1(clamp(mean * ds.length / (ds.length + 10), -4, 4)), n: ds.length }; };
+      const hi = diff("tmax", oHi), lo = diff("tmin", oLo);
+      if (hi || lo) tFix = { hi: hi?.fix ?? 0, lo: lo?.fix ?? 0, n: Math.min(hi?.n ?? 0, lo?.n ?? 0), elevFt: st.elevFt };
+    } catch (e) {}
     const out = {
-      status, basis, resort, station: { id: st.id, name: st.name, km: Math.round(st.km), elevFt: st.elevFt }, days: days.length, wetDays: wetUsed,
+      tFix, status, basis, resort, station: { id: st.id, name: st.name, km: Math.round(st.km), elevFt: st.elevFt }, days: days.length, wetDays: wetUsed,
       scores: K.scores[1] || {}, scoresByLead: K.scores, weights: K.wLead[1] || {}, wLead: K.wLead, corr: K.corr, best: K.best[1] || null, bestByLead: K.best,
       storms: all.slice(0, 6), stormCount: all.length, record, slrFix, updated: new Date().toISOString(),
     };

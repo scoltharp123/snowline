@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snowline on your Home Screen</title><meta name="theme-color" content="#0b0b0d">
+<style>
+:root{--bg:#0b0b0d;--card:#141416;--line:#232328;--text:#f2f2f4;--mute:#8e8e96;--ice:#7cc4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,system-ui,Inter,sans-serif;padding:max(18px,env(safe-area-inset-top)) 18px 40px}
+main{max-width:620px;margin:0 auto}a{color:var(--ice)}h1{font-size:26px;margin:6px 0 4px}h2{font-size:17px;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+ol{margin:0;padding-left:20px}li{margin:6px 0}select,button{font:inherit}select{background:#1c1c20;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:#2563eb;color:#fff;font-weight:600;margin-top:10px;cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-word;background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11.5px;color:#c9d4e3;max-height:220px;overflow:auto;margin:10px 0 0}
+.prev{display:flex;gap:12px;align-items:center}.w{width:150px;height:150px;border-radius:22px;background:linear-gradient(160deg,#151a2e,#0b0d16);padding:13px;display:flex;flex-direction:column;justify-content:space-between;flex:0 0 auto}
+.w b{font-size:13px}.w .n{font-size:30px;font-weight:800;line-height:1}.w small{font-size:10.5px;color:#9fb0cc}.muted{color:var(--mute);font-size:13px}
+</style></head><body><main>
+<a href="/">‹ Snowline</a>
+<h1>Snowline on your Home Screen</h1>
+<p class="sub">A small widget with last night's snow and what's coming, at the base. Free, using the free Scriptable app. About two minutes to set up.</p>
+
+<div class="card prev"><div class="w"><b>Mt. Bachelor</b><div><div class="n">4″</div><small>last 24 h · snow plot ✓</small></div><small>Today 1″ · Tmrw 3″<br>Next: 3–6″ Thu</small></div>
+<div class="muted">The numbers come from the same forecast the app shows at the base, and the measured snow from Mt. Bachelor's snow plot. It refreshes on its own every so often (iPhone decides exactly when).</div></div>
+
+<div class="card"><h2>1. Pick your spot</h2>
+<select id="spot"><option>Mt. Bachelor, OR</option><option>Mt. Bachelor Nordic Center, OR</option><option>Meissner Nordic (Bend), OR</option><option>Elk Lake Resort (Nordic), OR</option></select></div>
+
+<div class="card"><h2>2. Set it up</h2><ol>
+<li>Install <a href="https://apps.apple.com/app/scriptable/id1405459188">Scriptable</a> from the App Store (free).</li>
+<li>Tap <b>Copy the script</b> below.</li>
+<li>Open Scriptable, tap <b>+</b>, paste, and name it <b>Snowline</b>.</li>
+<li>On your Home Screen, press and hold, tap <b>+</b>, find <b>Scriptable</b>, add the small widget.</li>
+<li>Press and hold the new widget, tap <b>Edit Widget</b>, and set Script to <b>Snowline</b>.</li></ol>
+<button class="btn" id="copy">Copy the script</button><pre id="code"></pre></div>
+<p class="muted">Snowline doesn't make Scriptable and isn't affiliated with it. The widget only reads Snowline's public forecast feed; nothing about you is sent.</p>
+</main>
+<script>
+const script = spot => `// Snowline widget for Scriptable: ${spot}
+const SPOT = ${JSON.stringify(spot)};
+const r = await new Request("https://snowline-forecast.netlify.app/api/widget?s=" + encodeURIComponent(SPOT)).loadJSON();
+const w = new ListWidget(); w.url = r.url;
+const g = new LinearGradient(); g.colors = [new Color("#151a2e"), new Color("#0b0d16")]; g.locations = [0, 1]; w.backgroundGradient = g;
+const t = w.addText(r.short); t.font = Font.boldSystemFont(13); t.textColor = Color.white();
+w.addSpacer();
+const inch = v => v == null ? "–" : (v > 0 && v < 1 ? v.toFixed(1) : Math.round(v)) + "″";
+const big = r.plot ? inch(r.plot.new24) : r.forecast ? inch(r.forecast.v[0]) : "–";
+const n = w.addText(big); n.font = Font.heavySystemFont(30); n.textColor = Color.white();
+const s = w.addText(r.plot ? "last 24 h · snow plot ✓" : "today at the base"); s.font = Font.systemFont(10.5); s.textColor = new Color("#9fb0cc");
+w.addSpacer(6);
+if (r.forecast) {
+  const f = r.forecast; const a = w.addText((r.plot ? "Today " + inch(f.v[0]) + " · " : "") + "Tmrw " + inch(f.v[1])); a.font = Font.systemFont(11); a.textColor = new Color("#c9d4e3");
+  if (f.storm) { const b = w.addText("Next: " + f.storm); b.font = Font.systemFont(11); b.textColor = new Color("#7dd3fc"); }
+} else { const a = w.addText("Open Snowline to refresh"); a.font = Font.systemFont(10.5); a.textColor = new Color("#9fb0cc"); }
+w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+Script.setWidget(w); Script.complete();`;
+const sel = document.getElementById("spot"), code = document.getElementById("code"), btn = document.getElementById("copy");
+const show = () => { code.textContent = script(sel.value); };
+sel.onchange = show; show();
+btn.onclick = async () => { try { await navigator.clipboard.writeText(code.textContent); btn.textContent = "Copied ✓"; } catch (e) { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: tap Copy"; } setTimeout(() => btn.textContent = "Copy the script", 2500); };
+</script></body></html>

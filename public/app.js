@@ -284,11 +284,15 @@ function computeAt(e){
   // The storm that's falling now: the OSU snow pillow measures how much snow each inch of water is making. The next 24 h
   // of the same storm lean halfway toward that (fading out by tomorrow), because the air mass rarely changes that fast.
   const live = liveSLR();
+  // Learned temperature: how far the models' highs and lows have run from the nearest station lately. Lows apply at night,
+  // highs in the afternoon, blended between; full strength near the station's height, fading with distance from it.
+  const tf = S.learnOn ? S.extras[S.loc?.name]?.verify?.tFix : null, tW = tf && isNum(tf.elevFt)? Math.exp(-Math.pow((e*FT - tf.elevFt)/2500, 2)) : 0;
+  const tAdj = t => { if(!tW) return 0; const h = +t.slice(11,13), day = h >= 11 && h <= 17 ? 1 : h >= 21 || h <= 7 ? 0 : h < 11 ? (h - 7)/4 : (21 - h)/4; return (tf.lo*(1-day) + tf.hi*day) * tW; };
   const per = {}; // id -> hourly {snow, Te, slr, sl}
   for(const id of Object.keys(D.models)){
     const m = D.models[id]; const idx = new Map(m.time.map((t,i)=>[t,i]));
     per[id] = time.map((t,k)=>{ const i = idx.get(t); if(i==null) return null; const cf = cal?.corr?.[leadOf(k)]?.[id] ?? 1;
-      const v = snowAt(isNum(m.P[i])? m.P[i]*cf : m.P[i], m.T[i], m.FL?.[i], ref, e); if(v && fix!==1){ v.snow *= fix; v.slr *= fix; }
+      const dT = tAdj(t), v = snowAt(isNum(m.P[i])? m.P[i]*cf : m.P[i], isNum(m.T[i])? m.T[i] + dT : m.T[i], isNum(m.FL?.[i]) && dT? m.FL[i] + dT/0.0065 : m.FL?.[i], ref, e); if(v && fix!==1){ v.snow *= fix; v.slr *= fix; }
       if(v && live && k >= nowIdx && k < nowIdx + 24 && v.snow > 0 && (v.frac ?? 1) >= 0.85 && v.slr > 0){ const w = 0.5*(1 - (k - nowIdx)/24), ns = v.slr*(1-w) + live*w, f = Math.max(0.6, Math.min(1.6, ns/v.slr)); v.snow *= f; v.slr *= f; }
       return v; });
   }
@@ -573,7 +577,7 @@ function render(){
   ${grp("g-acc", "Models & accuracy", `<section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
     <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card" id="modelsCard"><div class="card-h"><h2>Models & odds${tipI("models")}</h2></div><div id="sb-models"></div></section><section class="card" id="trackCard"></section>`)}
   ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
-  <div class="promise"><b>Free forever · no ads · no account</b><span>Your favorites and settings stay on your phone.</span><a href="/accuracy">How accurate is Snowline? ›</a><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button></div>
+  <div class="promise"><b>Free forever · no ads · no account</b><span>Your favorites and settings stay on your phone.</span><a href="/accuracy">How accurate is Snowline? ›</a><a href="/widget.html">Put Snowline on your Home Screen ›</a><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button></div>
   <div class="muted" style="text-align:center;margin:12px 0 4px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${Object.keys(D.models).length} models${C.ensDays.length? ` · ${C.ensDays.length} ensemble runs` : ""}<br><a href="#" id="aboutLink">How Snowline works</a></div>`;
 
   document.querySelectorAll("#snowCard .ss-r").forEach(r=>{ const s = r.querySelector("svg[data-off]"); if(s && +s.dataset.off) r.scrollLeft = +s.dataset.off; });   // open on today; past is a swipe away
@@ -591,7 +595,7 @@ function render(){
   renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
   { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
-  introAnim(); try{ tintTop(C, SIM); }catch(e){}
+  introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
@@ -1050,6 +1054,13 @@ function powderScore(C,k){
 // the daily scoreboard summary, fetched at most every 6 hours
 function scoreboardFetch(){ const c = store.get("scoreboard", null); if(S.sbP || (c && Date.now() - c.t < 6*3600e3)) return;
   S.sbP = fetch(API + "/scoreboard").then(r => r.ok? r.json() : null).then(j => { if(j) store.set("scoreboard", { t: Date.now(), days: j.days, hits: j.hits }); }).catch(()=>{}).finally(()=>{ S.sbP = null; }); }
+// Home-screen widget feed: the Base forecast this spot shows (today, tomorrow, the day after, and the next storm), at most hourly
+function widgetPush(){ const L = S.loc; if(!L || !S.data || S.usedOld) return; const key = "wg|" + L.name; if(Date.now() - (store.get(key, 0)) < 3600e3) return;
+  const Cb = cAt(L.base), v = [0,1,2].map(k => { const cd = Cb.consDays[k]; return cd?.n? Math.round((cd.day + cd.night)*10)/10 : 0; });
+  let storm = ""; try{ const dv = k => { const cd = Cb.consDays[k]; return cd?.n? cd.day + cd.night : 0; }, s0 = [0,1,2,3,4,5,6].find(k => dv(k) >= 0.5);   // the next run of snowy days, same as "This week"
+    if(s0 != null){ let e0 = s0; while(e0 < 6 && dv(e0+1) >= 0.5) e0++; const R = stormRange(Cb, Array.from({length: e0 - s0 + 1}, (_, j) => s0 + j)); if(R.v >= 1) storm = `${snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "")} ${s0 === 0? "today" : dow(Cb.days[s0])}${e0 > s0? "–" + dow(Cb.days[e0]) : ""}`; } }catch(e){}
+  store.set(key, Date.now());
+  fetch(API + "/widget", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({spot: L.name, d: Cb.days[0], v, storm, band: "base"})}).catch(()=>{}); }
 function stormRange(C, ks){
   const ids = C.ids || [], q = (a,p) => { const m = a.filter(isNum).sort((x,y)=>x-y); if(!m.length) return null; const k = p*(m.length-1), i = Math.floor(k); return m[i] + ((m[i+1] ?? m[i]) - m[i])*(k-i); };
   const dv = k => { const cd = C.consDays[k]; return cd?.n? cd.day + cd.night : 0; }, rd = x => imp()? Math.round(x) : Math.round(x*2.54)/2.54;
@@ -1128,6 +1139,11 @@ function weekHTML(C, SIM){
   const lr = C.consDays.slice(N, 15).reduce((a, d) => a + (d.n? d.day + d.night : 0), 0);
   const tail = lr >= 6 && lrIdx >= 0 ? `Longer range looks more active after ${md(C.days[N + lrIdx])}, but that far out the models often change.`
     : lr < 1 ? `Nothing significant shows up through ${md(C.days[Math.min(14, C.days.length - 1)])}.` : `A few light chances after that; nothing big yet.`;
+  // When snow is in play this week, one line from the National Weather Service's own forecasters (public domain), opening
+  // their full discussion further down: a human read on the storm, free
+  const afdLine = (()=>{ try{ const F = extrasFor(S.loc).nws?.afd, L = F?.sections?.find(x=>x.key==="KEY MESSAGES") || F?.sections?.find(x=>x.key==="SYNOPSIS"); if(!L || !day.some(x => x.snow >= 1)) return "";
+    const one = L.text.replace(/\s+/g," ").replace(/^[-*•\d.\s]+/,"").split(/(?<=[.!?])\s/)[0].slice(0, 170), when = F.issued? new Date(F.issued).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
+    return `<button class="wk-nws" type="button" onclick="openAFD()"><b>NWS forecasters${when? ` · ${when}` : ""}:</b> ${esc(one === one.toUpperCase()? one.charAt(0) + one.slice(1).toLowerCase() : one)}${one.length >= 170? "…" : ""} <span>Read ›</span></button>`; }catch(e){ return ""; } })();
   const SB = /^Mt\. Bachelor/.test(S.loc?.name||"")? store.get("scoreboard", null) : null; scoreboardFetch();
   const sbLine = SB && SB.days >= 7? `<a class="wk-sb" href="/accuracy.html">📊 Last ${SB.days} mornings: within 1″ on <b>${SB.hits}</b> · see every day ›</a>` : "";
   // How much to trust the week: do the separate weather models agree on the next 7 days' snow?
@@ -1137,7 +1153,7 @@ function weekHTML(C, SIM){
     const mn = mt[0], mx = mt.at(-1), tight = (R7.hi - R7.lo) <= Math.max(2, 0.4*R7.v) && (mx - mn) <= Math.max(3, R7.v);
     return tight ? `<div class="wk-ag ok"><b>Models agree</b> on ${snowRangeTxt(R7.v, R7.lo, R7.hi).replace(/^about /, "about ")} this week</div>`
       : `<div class="wk-ag split"><b>Models disagree</b> this week: ${n(mn)}${u} to ${n(mx)}${u}. Trust the range, not one number.</div>`; })();
-  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p>${sbLine}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p>${afdLine}${sbLine}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
@@ -3092,6 +3108,8 @@ function renderNwsAlerts(){
   box.innerHTML = A.map((a,i)=>`<details class="nws-al" style="border-color:${sev(a.severity)}"><summary><b style="color:${sev(a.severity)}">⚠ ${esc(a.event)}</b><span>${a.ends? "until "+when(a.ends) : a.onset? "from "+when(a.onset) : ""} · ${nwsName(N.office)}</span></summary>
     <p>${esc(a.desc)}</p>${a.instr? `<p class="muted">${esc(a.instr)}</p>`:""}<p class="muted" style="font-size:11px">Issued by the National Weather Service.</p></details>`).join("");
 }
+// open the "Storm & elevation" section and bring the forecasters' discussion into view
+function openAFD(){ const c = $("#afdCard"); if(!c) return; const g = c.closest("details"); if(g) g.open = true; setTimeout(()=>{ c.scrollIntoView({behavior:"smooth", block:"start"}); $("#afdMore")?.click(); }, 80); }
 function renderAFD(){
   const card = $("#afdCard"); if(!card || !S.loc) return; const N = extrasFor(S.loc).nws, F = N?.afd;
   if(!F || !(F.sections||[]).length){ card.hidden = true; return; }

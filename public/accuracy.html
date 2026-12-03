@@ -29,6 +29,7 @@ h1{font-size:30px;line-height:1.15}.lead{color:#c9d4e3;margin:10px 0 22px}
 .muted{color:var(--mute);font-size:13px}.loading{color:var(--mute);padding:20px 0;text-align:center}
 .cta{display:block;text-align:center;background:#3b82f6;color:#fff;text-decoration:none;font-weight:600;border-radius:14px;padding:13px;margin:20px 0 10px}
 .how p{margin:0 0 10px;color:#c9d4e3;font-size:14px}
+.grp{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 </style>
 </head>
 <body><main>
@@ -93,6 +94,10 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
     : B.days ? `${B.days} morning${B.days > 1 ? "s" : ""} graded so far. The 30-day score shows after a week.` : "Snowline saves its forecast every morning and grades it here once the day is over. The first grades show after the first full day.";
   document.getElementById("board").innerHTML = `<div class="card"><h2>Every morning, graded</h2><div class="sub">${head}</div>
     ${(B.rows || []).slice(0, 14).map(r => `<div class="row"><span>${day(r.d)}</span><span class="r" style="color:${r.hit ? "#4ade80" : "#fbbf24"}">${r.hit ? "✓" : "✗"}</span><small>Snowline said ${inch(r.fc)} · snow plot ${inch(r.plot)}${r.pillow != null ? ` · snow pillow ${inch(r.pillow)}` : ""}</small></div>`).join("")}
+    ${(B.history || []).length >= 3 ? (() => { const H = B.history.slice(0, 30).reverse(), mx = Math.max(4, ...H.map(h => h.plot)), tot = B.history.reduce((a, h) => a + h.plot, 0);
+      return `<div class="grp" style="margin-top:14px">Snow history at the West Village snow plot</div><div class="sub" style="margin:2px 0 8px">${Math.round(tot)}″ measured over the last ${B.history.length} days</div>
+      <div style="display:flex;align-items:flex-end;gap:2px;height:70px">${H.map(h => `<div title="${day(h.d)}: ${inch(h.plot)}${h.pillow != null ? ` (pillow ${inch(h.pillow)})` : ""}" style="flex:1;min-width:3px;height:${Math.max(2, h.plot / mx * 66)}px;background:${h.plot >= 1 ? "#60a5fa" : "#2a2f3a"};border-radius:2px"></div>`).join("")}</div>
+      <div class="muted" style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px"><span>${day(H[0].d)}</span><span>${day(H.at(-1).d)}</span></div>`; })() : ""}
     <p class="muted" style="font-size:12px;margin:8px 0 0">Each day runs 6am to 6am. The forecast is the one Snowline showed the day before, at the base (6,400 ft, beside the plot). Measured by Mt. Bachelor's West Village snow plot; the OSU snow pillow (data: <a href="https://synopticdata.com">Synoptic</a>) is shown alongside as a second sensor. Within 1″ counts as on target (25% on big days). Dry days count too.</p></div>`;
 })();
 // Alerts: every forecast alert Snowline sends is logged once, then graded against Mt. Bachelor's snow plot

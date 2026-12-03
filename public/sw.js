@@ -1,5 +1,5 @@
 // Snowline service worker: offline app + saved forecasts, and push notifications
-const V = "snowline-v115";
+const V = "snowline-v116";
 const TRAILMAPS = "sl-trailmaps";   // official trail maps the user chose to download; kept across app updates
 const SHELL = ["/", "/index.html", "/app.js?v=__APPV__", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest"];
 const WEATHER = /(^|\.)open-meteo\.com$/;
@@ -49,7 +49,8 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(req.url);
   if (u.origin === location.origin) {
     // Trail maps: the downloaded copy if there is one, otherwise straight from the network (not auto-cached; they're large).
-    if (u.pathname.startsWith("/tm/")) { e.respondWith(caches.open(TRAILMAPS).then(c => c.match(req)).then(hit => hit || fetch(req))); return; }
+    // trail maps: once you've opened one, it's kept on the phone so it opens with no signal on the hill
+    if (u.pathname.startsWith("/tm/")) { e.respondWith(caches.open(TRAILMAPS).then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok && r.status === 200) c.put(req, r.clone()).catch(() => {}); return r; })))); return; }
     if (req.mode === "navigate" && (u.pathname === "/" || u.pathname === "/index.html")) { e.respondWith(appShell(e)); return; }
     if (u.pathname === "/app.js" || u.pathname === "/fx.js") { e.respondWith(cacheFirst(req)); return; }   // fingerprinted: a new version has a new address
     if (req.mode === "navigate") { e.respondWith(networkFirst(req, 2500).catch(() => caches.match("/"))); return; }
