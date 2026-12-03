@@ -772,20 +772,21 @@ async function loadLiveStn(){
   const plot = bf?.j?.lifts?.find(x => x.name==="Snow plot" && x.hist?.length), PJ = bf?.j?.plot;
   try{
     let o = LIVE_C[st.id]; if(!o || Date.now() - o.at > 10*60e3){
-      const j = await (await fetch(`https://api.weather.gov/stations/${st.id}/observations?limit=36`, {headers:{Accept:"application/geo+json"}})).json();
+      const j = await fetch(`https://api.weather.gov/stations/${st.id}/observations?limit=36`, {headers:{Accept:"application/geo+json"}}).then(r=>r.json()).catch(()=>({}));   // NWS down: the Bachelor rows still show
       const ps = (j.features || (j.properties? [{properties: j.properties}] : [])).map(f => f.properties).filter(Boolean);
-      o = LIVE_C[st.id] = {at: Date.now(), p: ps[0] || {}, ps}; }
+      o = LIVE_C[st.id] = {at: Date.now(), p: ps.find(q => isNum(q.temperature?.value)) || ps[0] || {}, ps}; }   // the newest report sometimes has a blank temperature: use the newest good one
     if(S.loc !== L0 || !$("#rnLive")) return; const p = o.p, age = (Date.now() - new Date(p.timestamp)) / 60e3, T = p.temperature?.value;
-    if(!isNum(T) || !(age < 120)) return;
+    const cdOK = isNum(T) && age < 120;
     const kmh = v => !v || !isNum(v.value)? null : /m_s/.test(v.unitCode||"")? v.value*3.6 : v.value;   // NWS sends km/h or m/s
     const w = kmh(p.windSpeed), g = kmh(p.windGust);
     { const hk = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Los_Angeles", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", hourCycle:"h23"}), seen = new Set(), h = [];
       for(const q of o.ps || [p]){ const t = q.temperature?.value; if(!isNum(t) || !q.timestamp) continue; const k = hk.format(new Date(q.timestamp)).replace(" ", "T") + ":00"; if(seen.has(k)) continue; seen.add(k); h.push([k, t]); }
       // the snow plot is Bachelor's West Village station, so it leads; Century Dr fills in wind
-      setLiveT(L0.name, [{ft: st.ft, h}, ...(plot? [{ft: PLOT_FT, h: plot.hist}] : [])]);
-      renderTrend(plot && plot.hist.length >= 6? {label: "West Village snow plot", ft: PLOT_FT, hist: plot.hist} : {label: st.name, ft: st.ft, hist: h}); }
+      setLiveT(L0.name, [...(cdOK? [{ft: st.ft, h}] : []), ...(plot? [{ft: PLOT_FT, h: plot.hist}] : [])]);
+      if(cdOK || plot) renderTrend(plot && plot.hist.length >= 6? {label: "West Village snow plot", ft: PLOT_FT, hist: plot.hist} : {label: st.name, ft: st.ft, hist: h}); }
     const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:#7dd3fc">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>Mt. Bachelor's West Village station · ${PLOT_FT.toLocaleString()} ft · data: <a href="https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" target="_blank" rel="noopener">Mt. Bachelor</a></small></div>` : "";
-    $("#rnLive").innerHTML = plotRow + pillowRow(bf?.j) + `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${st.name} · ${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · data: <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`;
+    if(!cdOK && !plotRow && !PJ) return;
+    $("#rnLive").innerHTML = plotRow + pillowRow(bf?.j) + (!cdOK? "" : `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${st.name} · ${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · data: <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`);
   }catch(e){}
 }
 function renderRightNow(C, SIM, e){
