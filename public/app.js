@@ -4609,7 +4609,8 @@ async function drawPowderCard(fmt="post"){
 async function openShareSheet(){
   if(!S.ctx || !S.loc) return; openSheet("shareSheet"); const box=$("#shareBox");
   const L0=S.loc, preset=PRESETS.some(p=>p.name===L0.name);
-  const link = location.origin + location.pathname + (preset? `?s=${encodeURIComponent(L0.name)}` : `?n=${encodeURIComponent(L0.name)}&lat=${L0.lat.toFixed(4)}&lon=${L0.lon.toFixed(4)}&b=${Math.round(L0.base)}&t=${Math.round(L0.top)}`);
+  const SHORT = {"Mt. Bachelor, OR":"bachelor","Mt. Bachelor Nordic Center, OR":"nordic","Meissner Nordic (Bend), OR":"meissner","Elk Lake Resort (Nordic), OR":"elk-lake"}[L0.name];
+  const link = SHORT? `${location.origin}/${SHORT}` : location.origin + location.pathname + (preset? `?s=${encodeURIComponent(L0.name)}` : `?n=${encodeURIComponent(L0.name)}&lat=${L0.lat.toFixed(4)}&lon=${L0.lon.toFixed(4)}&b=${Math.round(L0.base)}&t=${Math.round(L0.top)}`);
   const T = shareStory(), place = L0.name.replace(/, [A-Z]{2}$/,"");
   const hype = T.lo>=10? `🚨 ${T.amtTxt} coming to ${place} ${T.when}! Who's in? ❄️` : T.tot>=1.5? `❄️ ${T.amtTxt} on the way to ${place} ${T.when}. Let's go?` : `${place} looks good ${T.when}. Who wants to ski?`;
   let fmt = store.get("shareFmt","post"), file = null, url = null;
