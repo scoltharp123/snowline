@@ -1123,6 +1123,22 @@ function plumeHTML(C, e){
   </details>`;
 }
 document.addEventListener("toggle", e => { if(e.target?.id === "plume") store.set("plumeOpen", e.target.open? 1 : 0); }, true);
+/* ---------- Snow on the drive up: when snow starts and stops on the road, next 3 days ---------- */
+function driveHTML(){
+  const L = S.loc; if(!L || !OREGON(L.name) || !S.data) return "";
+  const roadFt = Math.min(5000, L.base), R = cAt(roadFt); if(!R?.cons) return "";
+  const end = Math.min(R.time.length, R.nowIdx + 72), wet = i => (R.cons[i]?.snow || 0) >= 0.04;
+  let a = -1, b = -1;
+  for(let i = R.nowIdx; i < end; i++){ if(!wet(i)) continue; if(a < 0){ a = b = i; continue; } if(i - b <= 4) b = i; else break; }
+  if(a < 0) return "";
+  let tot = 0, slMin = Infinity; for(let i = a; i <= b; i++){ const c = R.cons[i]; tot += c.snow || 0; if((c.snow||0) >= 0.04 && isNum(c.sl)) slMin = Math.min(slMin, c.sl); }
+  if(tot < 0.5) return "";
+  const when = t => { const d = DOW[new Date(t.slice(0,10)+"T12:00:00Z").getUTCDay()], h = +t.slice(11,13); return `${d} ${h===12? "noon" : h===0? "midnight" : (h%12)+(h<12? "a":"p")}`; };
+  const now = a <= R.nowIdx + 1, slFt = isFinite(slMin)? Math.max(0, Math.round(slMin*FT/100)*100) : null;
+  const head = now? `Snowing on the road up now, until about ${when(R.time[b+1] || R.time[b])}` : `Snow on the road up: ${when(R.time[a])} → about ${when(R.time[b+1] || R.time[b])}`;
+  const sub = `${fmtSnow(tot,0)} at ${fmtEl(roadFt/FT)} on the way${slFt == null || slFt >= roadFt? "" : slFt <= 3700? " · snow down to Bend's level too" : ` · snow level down to ${slFt.toLocaleString()} ft`}`;
+  return `<a class="wk-drive" href="https://www.tripcheck.com/" target="_blank" rel="noopener"><span>🚗</span><span><b>${head}</b><small>${sub} · chains & roads on TripCheck ›</small></span></a>`;
+}
 function weekHTML(C, SIM){
   const L = S.loc; if(!C?.consDays?.length || !L) return "";
   const N = Math.min(7, C.days.length), ids = C.ids || [], q = (a,p) => { const m = a.filter(isNum).sort((x,y)=>x-y); if(!m.length) return null; const k = p*(m.length-1), i = Math.floor(k); return m[i] + ((m[i+1] ?? m[i]) - m[i])*(k-i); };
@@ -1193,7 +1209,7 @@ function weekHTML(C, SIM){
     const one = L.text.replace(/\s+/g," ").replace(/^[-*•\d.\s]+/,"").split(/(?<=[.!?])\s/)[0].slice(0, 170), when = F.issued? new Date(F.issued).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
     return `<button class="wk-nws" type="button" onclick="openAFD()"><b>NWS forecasters${when? ` · ${when}` : ""}:</b> ${esc(one === one.toUpperCase()? one.charAt(0) + one.slice(1).toLowerCase() : one)}${one.length >= 170? "…" : ""} <span>Read ›</span></button>`; }catch(e){ return ""; } })();
   const SB = /^Mt\. Bachelor/.test(S.loc?.name||"")? store.get("scoreboard", null) : null; scoreboardFetch();
-  const sbLine = SB && SB.days >= 7? `<a class="wk-sb" href="/accuracy.html">📊 Last ${SB.days} mornings: within 1″ on <b>${SB.hits}</b> · see every day ›</a>` : "";
+  const VS = SB?.vsNws, sbLine = SB && SB.days >= 7? `<a class="wk-sb" href="/accuracy.html">📊 Last ${SB.days} mornings: within 1″ on <b>${SB.hits}</b>${VS && VS.days >= 7? ` · vs NWS <b>${VS.snowline}</b>–${VS.nws}` : ""} · see every day ›</a>` : "";
   // How much to trust the week: do the separate weather models agree on the next 7 days' snow?
   const agreeHTML7 = (()=>{ const ks = Array.from({length: Math.min(7, C.days.length)}, (_, k) => k), R7 = stormRange(C, ks), n = x => imp()? Math.round(x) : Math.round(x*2.54), u = imp()? "″" : " cm";
     const mt = (C.ids||[]).map(id => ks.reduce((a, k) => { const y = C.modelDays[id]?.[k]; return a + (y && y.n? y.day + y.night : 0); }, 0)).filter(isNum).sort((x, y) => x - y);
@@ -1201,7 +1217,7 @@ function weekHTML(C, SIM){
     const mn = mt[0], mx = mt.at(-1), tight = (R7.hi - R7.lo) <= Math.max(2, 0.4*R7.v) && (mx - mn) <= Math.max(3, R7.v);
     return tight ? `<div class="wk-ag ok"><b>Models agree</b> on ${snowRangeTxt(R7.v, R7.lo, R7.hi).replace(/^about /, "about ")} this week</div>`
       : `<div class="wk-ag split"><b>Models disagree</b> this week: ${n(mn)}${u} to ${n(mx)}${u}. Trust the range, not one number.</div>`; })();
-  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p>${afdLine}${sbLine}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul><p class="wk-lr">${tail}</p>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}${afdLine}${sbLine}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
