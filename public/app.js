@@ -279,7 +279,7 @@ function computeAt(e){
   const ids = Object.keys(D.models).filter(id=>S.enabled[id]);
   // Tuning from the nearest snow gauge: which models have been right here at each lead time, how wet or dry each runs, and how fluffy the snow really is
   // Bachelor: tuned to the resort's own reports when there are enough graded storms; elsewhere, to the snow gauge
-  const cal = S.learnOn ? learned() : null, rfix = S.learnOn ? S.extras[S.loc?.name]?.verify?.resort?.fix : null, fix = rfix || cal?.slrFix || 1;
+  const cal = S.learnOn ? learned() : null, rfix = S.learnOn ? (S.extras[S.loc?.name]?.verify?.resort?.plotFix?.fix ?? S.extras[S.loc?.name]?.verify?.resort?.fix) : null, fix = rfix || cal?.slrFix || 1;
   const leadOf = i => { const dd = (i - nowIdx)/24; return dd <= 1.5 ? 1 : dd <= 4 ? 3 : 5; };
   // The storm that's falling now: the OSU snow pillow measures how much snow each inch of water is making. The next 24 h
   // of the same storm lean halfway toward that (fading out by tomorrow), because the air mass rarely changes that fast.
@@ -546,6 +546,7 @@ function render(){
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     <div class="qkey" aria-label="Ski quality colors">${[["Epic",8.6],["Great",7],["Good",5.5],["Fair",4],["Poor",2]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}</div>
+    <div id="lapseHero"></div>${(()=>{ try{ return tuneLine(); }catch(e){ return ""; } })()}
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     ${(()=>{ try{ return D.ensPending? "" : plumeHTML(C, e); }catch(err){ return ""; } })()}
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
@@ -598,7 +599,7 @@ function render(){
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
-  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
+  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
   const ensT = ensWindowTotals(C, N); const lo = ensT.length? pct(ensT,.1) : Math.min(...modelTots), hi = ensT.length? pct(ensT,.9) : Math.max(...modelTots);
   renderDisc(C, e, winTot, lo, hi, modelTots, SIM);
@@ -2333,7 +2334,7 @@ async function enableAlerts(fromWelcome){
     if(fromWelcome){ const add = [...W.picks].filter(n=>!S.favs.some(f=>f.name===n)).map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean); if(add.length){ S.favs = S.favs.concat(add.map(p=>({...p}))); store.set("favs", S.favs); } }
     const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("No problem. You can turn alerts on later from the bell."); return false; }
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})});
+    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true), groom: store.get("groomOn", false)}})});
     store.set("pushOn", true); toast("Alerts on 🔔"); return true;
   }catch(e){ toast("Couldn't turn on alerts. Try again from the bell."); return false; }
 }
@@ -2940,6 +2941,18 @@ function crowdFor(d, holds){
   return {lv:lv[0], tip:lv[1], c:lv[2], why: why.length? why.join(" · ") : "Weekday"};
 }
 
+// the next 3 open days for the most wind-exposed lifts, plus how much Snowline has learned from Bachelor's own reports
+function holdOutlook(d0){
+  const days = []; for(let k=0, d=d0; days.length < 3 && k < 6; k++, d = dateAdd(d,1)) if(!closedOn(d) && idxOf(cAt(9000)).get(`${d}T12:00`) != null) days.push(d);
+  if(days.length < 2) return "";
+  const KEY = ["Summit","Northwest","Outback","Pine Marten"], per = days.map(d => liftHolds(d));
+  const cell = h => { const p = h.p, [c, t] = p >= 0.65? ["hi","Likely hold"] : p >= 0.35? ["md","Possible hold"] : ["ok","No hold"]; return `<span class="ho ho-${c}" title="${t} · gusts to ${fmtWind(h.gust)} ${windU()}"></span>`; };
+  const learnedN = S.liftwx?.days || 0, learnedL = Object.values(S.liftwx?.lifts||{}).filter(x=>x.mid).length;
+  return `<div class="mt-row"><div class="mt-k">Next days</div><div class="mt-v"><table class="hold3"><tr><th></th>${days.map(d=>`<th>${d===todayStr()? "Today" : dayLabel(d).split(" ")[0]}</th>`).join("")}</tr>
+    ${KEY.map(n => `<tr><td>${n}</td>${per.map(L => cell(L.find(x=>x.n===n))).map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>
+    <div class="ho-k"><span><span class="ho ho-ok"></span>No hold</span><span><span class="ho ho-md"></span>Possible hold</span><span><span class="ho ho-hi"></span>Likely hold</span></div>
+    <div class="muted" style="font-size:11px;margin-top:4px">${learnedL? `Tipping points learned from ${learnedN} days of Bachelor's lift reports (${learnedL} lift${learnedL>1?"s":""} so far).` : learnedN? `Learning from Bachelor's lift reports: ${learnedN} day${learnedN>1?"s":""} logged, a few windy days needed per lift.` : `Starts learning each lift's tipping point from Bachelor's own lift reports once the mountain opens. Until then, based on how exposed each lift is.`}</div></div></div>`;
+}
 function renderMtn(){
   const el = $("#mtnCard"); if(!el || !isBach() || !S.ctx) return;
   const d = tgtDay(14), holds = liftHolds(d).sort((a,b)=>b.p-a.p), cr = crowdFor(d, holds);
@@ -2952,6 +2965,7 @@ function renderMtn(){
       ${risky.length? risky.slice(0,4).map(h=>{ const [t,c] = tag(h.p); return `<div class="wh"><b>${esc(h.n)}</b><span class="wh-t w-${c}">${t}</span><span class="muted">${h.when}</span></div>`; }).join("") + (risky.length>4? `<div class="muted" style="font-size:12px">+${risky.length-4} more lifts at risk</div>` : "")
         : `<div class="wh ok"><b>No wind holds expected</b><span class="muted">Summit gusts to ${fmtWind(top.gust)} ${windU()}</span></div>`}
     </div></div>
+    ${(()=>{ try{ return holdOutlook(d); }catch(e){ return ""; } })()}
     <div class="mt-row"><div class="mt-k">Crowds</div><div class="mt-v"><div class="wh"><b style="color:${cr.c}">${cr.lv}</b><span class="muted">${esc(cr.why)}</span></div><div class="mt-tip">${cr.tip}</div></div></div>
     <div class="muted mt-foot">Snowline's estimates <button class="tipbtn" data-tip="mtnest" aria-label="How these are estimated">ⓘ</button> · <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Lift report ↗</a></div>`;
 }
@@ -3143,6 +3157,71 @@ function avyObsHTML(){
       ${txt? `<p class="clamp3">${esc(txt)}</p>` : ""}</div></a>`; }).join("");
   return (items || `<p class="muted">No field observations posted near here in the last 14 days. That does not mean the snowpack is stable.</p>`)
     + `<p class="muted" style="font-size:11px;margin:6px 0 0">As reported to the avalanche center by observers${O.total>list.length? ` · <a href="https://coavalanche.org/pages/observations" target="_blank" rel="noopener">see all ${O.total}</a>` : ""}. Snowline doesn't check or rate them.</p>`;
+}
+// "Tuned to Bachelor": shown whenever Snowline is scaling its snow by what the West Village plot (or Bachelor's report) measured
+function tuneLine(){
+  if(!S.learnOn) return ""; const R = S.extras[S.loc?.name]?.verify?.resort; if(!R) return "";
+  const P = R.plotFix, f = P?.fix ?? R.fix; if(!isNum(f) || Math.abs(f - 1) < 0.05) return "";
+  const pct = Math.round(Math.abs(f - 1) * 100), more = f > 1, src = P? `the last ${P.storms} storms at the West Village snow plot` : "Bachelor's own snow reports";
+  return `<a class="tune" href="/accuracy.html">🎯 <span><b>Tuned to Bachelor:</b> ${src} measured ${more? "more" : "less"} snow than forecast, so Snowline ${more? "raises" : "lowers"} its snow here by ${pct}%. See the record ›</span></a>`;
+}
+/* ---------- Overnight snow time-lapse: last night's stake pictures with the measured depth ticking up ---------- */
+const hasStake = () => !!(S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14"));
+async function stakeData(){ if(S.stakeJ && Date.now() - S.stakeJ.at < 10*60e3) return S.stakeJ.j; const j = await api("/stake"); S.stakeJ = {at: Date.now(), j}; return j; }
+function nightFrames(j){ const F = (j?.frames || []).filter(f => f.t >= (j.night?.from || 0) - 30*60e3); return F.length >= 6? F : null; }
+// measured new snow at time t since the start of the night, from the plot's hourly depths (smoothed, never negative)
+function newBy(j, t){ const ts = Object.keys(j.depth || {}).map(Number).sort((a,b)=>a-b).filter(x => x >= (j.night?.from||0) - 3600e3 && x <= t + 1800e3); if(ts.length < 2) return 0;
+  const v = ts.map(x => j.depth[x]), s = v.map((_, i) => { const w = v.slice(Math.max(0,i-1), i+2).sort((a,b)=>a-b); return w[Math.floor(w.length/2)]; });
+  let lo = s[0], best = 0; for(const x of s){ lo = Math.min(lo, x); best = Math.max(best, x - lo); } return best; }
+async function renderLapseHero(){
+  let el = $("#lapseHero"); if(!el) return; if(!hasStake()){ el.innerHTML = ""; return; }
+  const L0 = S.loc; let j; try{ j = await stakeData(); }catch(e){ return; } if(S.loc !== L0) return; el = $("#lapseHero"); if(!el) return;   // the card may have redrawn while waiting
+  const F = nightFrames(j), n = j.night?.new || 0, hr = new Date().getHours();
+  if(!F || n < 2 || hr < 5 || hr > 15){ el.innerHTML = ""; return; }   // after a real snowy night, in the morning and midday
+  el.innerHTML = `<button class="lapse-hero" id="lapseGo" type="button"><span class="lh-play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span>
+    <span><b>Watch last night's ${fmtSnow(n,0)} pile up</b><small>Snow stake, ${F.length} pictures since ${new Date(j.night.from).toLocaleTimeString([], {hour:"numeric"})} · measured at West Village</small></span><img src="${F.at(-1).src}" alt=""></button>`;
+  el.querySelector("#lapseGo").onclick = () => openLapse(j, F);
+}
+function openLapse(j, F){
+  let sh = $("#lapseSheet");
+  if(!sh){ sh = document.createElement("div"); sh.className = "sheet"; sh.id = "lapseSheet"; sh.innerHTML = `<div class="sheet-b"><div class="grab"></div><div class="sheet-h"><h2>Last night at the snow stake</h2><button class="link" data-close>Done</button></div><div id="lapseBox"></div></div>`; document.body.appendChild(sh);
+    sh.addEventListener("click", e => { if(e.target === sh || e.target.closest("[data-close]")){ clearInterval(sh._t); closeSheet("lapseSheet"); } }); }
+  const box = $("#lapseBox"), total = j.night.new;
+  box.innerHTML = `<div class="lp-stage"><img id="lpImg" alt="Snow stake"><div class="lp-ov"><b id="lpNew">0″</b><span id="lpT"></span></div><div class="lp-bar"><i id="lpFill"></i></div></div>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><button class="btn" id="lpPlay" style="flex:1">Replay</button><button class="btn primary" id="lpShare" style="flex:1">Share clip</button></div>
+    <p class="muted" style="font-size:11px;margin:8px 0 0">Pictures from <a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor's snow stake camera</a>, saved every 30 minutes by Snowline. New snow measured by Bachelor's West Village snow plot (6,300 ft).</p>`;
+  F.forEach(f => { const im = new Image(); im.src = f.src; });
+  let i = 0; const img = $("#lpImg");
+  const show = k => { i = k; img.src = F[k].src; const v = Math.min(total, newBy(j, F[k].t)); $("#lpNew").textContent = `${fmtSnow(v, v < 1 && v > 0? 1 : 0)} new`; $("#lpT").textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); $("#lpFill").style.width = (100*(k+1)/F.length) + "%"; };
+  const play = () => { clearInterval(sh._t); show(0); sh._t = setInterval(() => { if(i >= F.length-1){ clearInterval(sh._t); return; } show(i+1); }, 280); };
+  $("#lpPlay").onclick = play;
+  $("#lpShare").onclick = () => shareLapse(j, F);
+  openSheet("lapseSheet"); play();
+}
+// a short video of the time-lapse with the running total burned in, shared through the phone's share sheet
+async function shareLapse(j, F){
+  const btn = $("#lpShare"), lab = btn.textContent; btn.disabled = true; btn.textContent = "Making the clip…";
+  try{
+    const imgs = await Promise.all(F.map(f => new Promise(res => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = f.src; })));
+    const W = 720, H0 = imgs.find(Boolean); if(!H0) throw new Error("no pictures"); const H = Math.round(W * H0.naturalHeight / H0.naturalWidth / 2) * 2;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    const draw = k => { const im = imgs[k] || imgs[k-1] || H0; g.drawImage(im, 0, 0, W, H); const v = Math.min(j.night.new, newBy(j, F[k].t));
+      g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, H-92, W, 92); g.fillStyle = "#fff"; g.font = "700 44px system-ui,-apple-system,sans-serif"; g.fillText(`${fmtSnow(v, v<1&&v>0?1:0)} new`, 24, H-40);
+      g.font = "500 22px system-ui,-apple-system,sans-serif"; g.fillStyle = "#cbd5e1"; g.fillText(new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) + " · Mt. Bachelor snow stake", 24, H-12);
+      g.textAlign = "right"; g.fillStyle = "#93c5fd"; g.fillText("Snowline", W-24, H-12); g.textAlign = "left"; };
+    const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], type = window.MediaRecorder && types.find(t => MediaRecorder.isTypeSupported(t));
+    let file;
+    if(type && cv.captureStream){
+      const rec = new MediaRecorder(cv.captureStream(30), {mimeType: type, videoBitsPerSecond: 3e6}), parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
+      const done = new Promise(r => rec.onstop = r); draw(0); rec.start();
+      for(let k = 0; k < F.length; k++){ draw(k); await new Promise(r => setTimeout(r, 220)); } await new Promise(r => setTimeout(r, 900)); rec.stop(); await done;
+      const ext = type.includes("mp4")? "mp4" : "webm"; file = new File([new Blob(parts, {type: type.split(";")[0]})], `snowline-overnight.${ext}`, {type: type.split(";")[0]});
+    } else { draw(F.length-1); const b = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)); file = new File([b], "snowline-overnight.jpg", {type: "image/jpeg"}); }
+    const link = `${location.origin}/${S.loc?.name?.includes("Nordic")? "nordic" : "bachelor"}`, text = `❄️ ${fmtSnow(j.night.new,0)} overnight at Mt. Bachelor. Watched it pile up on Snowline:`;
+    if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file], text: `${text} ${link}`});
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast("Clip saved"); }
+  }catch(e){ if(e?.name !== "AbortError") toast("Couldn't make the clip right now"); }
+  btn.disabled = false; btn.textContent = lab;
 }
 async function renderStakeCard(){
   const card = $("#stakeCard"); if(!card) return;
@@ -3770,7 +3849,7 @@ async function pushFc(){ try{
   try{ await send(); }catch(e){ if(e.status !== 404) throw e; await pushSync(); await send(); }
   store.set("fcSyncAt", Date.now());
 }catch(e){} }
-async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}})}); }catch(e){} }
+async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true), groom: store.get("groomOn", false)}})}); }catch(e){} }
 function renderAlerts(){
   const el = $("#view-alerts"); const spots = finderSpots(); const on = store.get("pushOn", false);
   if(!alertRules().length && !store.get("alertsSeeded")){ store.set("alerts", [{spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); store.set("alertsSeeded", 1); }
@@ -3784,6 +3863,7 @@ function renderAlerts(){
     <div class="card al-card">${master}
       ${sw("ncTog", "Snow starting", "A heads-up about an hour before snow starts at a favorite", store.get("ncOn", true))}
       ${(S.favs.length? S.favs : []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||"")? sw("powTog", "Powder mornings", "Around 5:30am, when Bachelor's snow plot measured a real refresh overnight", store.get("powOn", true)) : ""}
+      ${(S.favs.length? S.favs : []).some(f => f.name === "Mt. Bachelor Nordic Center, OR") || S.loc?.name === "Mt. Bachelor Nordic Center, OR"? sw("groomTog", "Freshly groomed", "Around 6:40am, when Bachelor Nordic's grooming report shows a fresh groom on cold, firm snow or new snow", store.get("groomOn", false)) : ""}
       ${sw("eveTog", "Night-before call", `Around 8pm, only when ${fmtSnow(4,0)}+ will fall by morning at a favorite: set your alarm`, store.get("eveOn", true))}
       ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", true))}
       ${sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", true))}
@@ -3813,13 +3893,14 @@ function renderAlerts(){
     if(on){ try{ const sub = await pushSub(); if(sub){ await post({action:"unsubscribe", endpoint:sub.endpoint}).catch(()=>{}); await sub.unsubscribe(); } }catch(e){} store.set("pushOn", false); toast("Lock-screen alerts off"); renderAlerts(); return; }
     try{ const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("Notifications are blocked in Settings"); return; }
       const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
+      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true), groom: store.get("groomOn", false)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
     }catch(e){ toast("Couldn't turn on notifications"); } };
   document.querySelectorAll("#briefSeg button").forEach(b=>b.onclick=()=>{ store.set("brief", b.dataset.b); document.querySelectorAll("#briefSeg button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(b.dataset.b==="off"? "Morning brief off" : b.dataset.b==="daily"? "Morning brief every day" : "Morning brief on snow days"); });
   const flip = (id, get, set, msg) => { const b = $("#"+id); if(b) b.onclick = () => { const v = !get(); set(v); b.classList.toggle("on", v); b.setAttribute("aria-checked", v); pushSync(); toast(msg(v)); }; };
   flip("ncTog", ()=>store.get("ncOn", true), v=>store.set("ncOn", v), v=>v? "Snow-starting alerts on" : "Snow-starting alerts off");
   flip("eveTog", ()=>store.get("eveOn", true), v=>store.set("eveOn", v), v=>v? "Night-before call on" : "Night-before call off");
   flip("powTog", ()=>store.get("powOn", true), v=>store.set("powOn", v), v=>v? "Powder mornings on" : "Powder mornings off");
+  flip("groomTog", ()=>store.get("groomOn", false), v=>store.set("groomOn", v), v=>v? "Groomed alerts on" : "Groomed alerts off");
   flip("watchTog", ()=>store.get("watch", true), v=>store.set("watch", v), v=>v? "Storm watch on" : "Storm watch off");
   flip("powderTog", ()=>store.get("powderOn", true), v=>{ store.set("powderOn", v); if(v && !alertRules().some(r=>r.spot==="*favs")) store.set("alerts", [...alertRules(), {spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); checkAlerts(); }, v=>v? "Powder alert on" : "Powder alert off");
   document.querySelectorAll("#bandAl button").forEach(b=>b.onclick=()=>{ store.set("alertBand", b.dataset.k); document.querySelectorAll("#bandAl button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(`Alerts now check snow at ${b.textContent.toLowerCase()} elevation`); });

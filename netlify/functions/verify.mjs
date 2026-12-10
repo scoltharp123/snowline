@@ -88,7 +88,7 @@ export default async (req) => {
     const [st] = await nearestStations(lat, lon, 1, 40);
     if (!st) return json({ status: "no-station" }, { cache: 86400 });
     const today = new Date().toISOString().slice(0, 10);
-    const cacheKey = `verify-v12-${st.id}-${today}`;
+    const cacheKey = `verify-v13-${st.id}-${today}`;
     const s = store("snowline-cache");
     try { const c = await s.get(cacheKey, { type: "json" }); if (c) return json(c, { cache: 21600 }); } catch (e) {}
 
@@ -191,6 +191,12 @@ export default async (req) => {
             return { start: x.days[0], end: x.days.at(-1), measured: r1(got), snowline: ok ? r1(s) : null, ongoing: !!x.ongoing }; })
           .filter(x => x.measured >= 2).reverse();
         const gp = stormsP.filter(x => x.snowline != null && !x.ongoing);
+        // Learn from the plot itself (hourly, at the base where forecasts start): the same rule as the report fix, 3+ graded
+        // storms, full weight at 6, never more than ±25%. When it exists it wins over the report fix.
+        let plotFix = null; const gps = gp.filter(x => x.snowline > 0.5);
+        if (gps.length >= 3) { const ratio = gps.reduce((a, x) => a + x.measured, 0) / gps.reduce((a, x) => a + x.snowline, 0);
+          plotFix = { fix: r2(clamp(1 + (ratio - 1) * Math.min(1, gps.length / 6), 0.75, 1.25)), storms: gps.length, ratio: r2(ratio) }; }
+        if (plotFix) (resort ||= { name: "Mt. Bachelor" }).plotFix = plotFix;
         if (pk.length) (resort ||= { name: "Mt. Bachelor" }).plot = { days: pk.length, since: pk[0], storms: stormsP.slice(0, 6), daily: Object.fromEntries(pk.slice(-7).map(d => [d, pd[d]])),
           record: gp.length ? { storms: gp.length, within: gp.filter(x => Math.abs(x.snowline - x.measured) <= Math.max(2, 0.25 * x.measured)).length, avgErr: r1(gp.reduce((a, x) => a + Math.abs(x.snowline - x.measured), 0) / gp.length) } : null };
       } catch (e) {}
