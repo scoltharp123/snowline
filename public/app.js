@@ -205,8 +205,8 @@ function applyBand(){ S.band = bandFor(S.mode); store.set("band", S.band); }
 function openBandPicker(){
   const L = S.loc; if(!L) return; const opts = [["base","Base",L.base],["mid","Mid-mountain",(L.base+L.top)/2],["summit","Summit",L.top]], def = ({skate:"base", classic:"base", alpine:"base", bc:"summit"})[S.mode];
   $("#tipTitle").textContent = "Forecast elevation";
-  $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 10px">Snow and temperature change a lot with height. Snowline picks ${({base:"the base",mid:"mid-mountain",summit:"the summit"})[def]} for ${MODE_NAME[S.mode]}; choose another if you like.</p>
-    <div class="list">${opts.map(([k,l,ft])=>`<button class="li" data-bp="${k}" style="width:100%;text-align:left"><span class="nm"><b>${l}${k===def? " · default" : ""}</b><small>${fmtEl(ft/FT)}</small></span>${S.band===k? '<span style="color:var(--ice);font-weight:700">✓</span>' : ""}</button>`).join("")}</div>`;
+  $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 12px">Snow and temperature change a lot with height. Snowline picks ${({base:"the base",mid:"mid-mountain",summit:"the summit"})[def]} for ${MODE_NAME[S.mode]}; choose another if you like.</p>
+    <div class="list">${opts.map(([k,l,ft])=>`<button class="li" data-bp="${k}" style="width:100%;text-align:left"><span class="nm"><b>${l}${k===def? " · default" : ""}</b><small>${fmtEl(ft/FT)}</small></span>${S.band===k? '<span style="color:var(--ice);font-weight:600">✓</span>' : ""}</button>`).join("")}</div>`;
   $("#tipBox").querySelectorAll("[data-bp]").forEach(b=>b.onclick=()=>{ const k = b.dataset.bp; if(k===def) store.del? store.del("band_"+S.mode) : store.set("band_"+S.mode, null); else store.set("band_"+S.mode, k); applyBand(); closeSheet("tipSheet"); render(); });
   openSheet("tipSheet");
 }
@@ -251,7 +251,7 @@ async function load(loc){
     const limited = S.omLimited && Date.now()-S.omLimited < 120e3, sn = await getSnap(loc.name);
     const why = limited ? "Open-Meteo, the free weather service Snowline uses, limits how many forecasts one network can ask for in an hour, and this network hit that limit. It resets within the hour, and Snowline will try again on its own." : navigator.onLine === false ? "This phone has no signal right now. Snowline will try again on its own as soon as it does." : slow ? "Open-Meteo, the weather service, is answering slowly right now. This updates by itself the moment the forecast arrives." : `The forecast couldn't load: ${({timeout: "Open-Meteo, the weather service, didn't answer within a minute", network: "this phone couldn't reach Open-Meteo, the weather service (often a weak or blocked connection)", offline: "this phone is offline"})[S.omWhy] || (/^http 5/.test(S.omWhy||"")? `Open-Meteo, the weather service, is having trouble (error ${S.omWhy.slice(5)})` : S.omWhy? `Open-Meteo answered with error ${S.omWhy.slice(5)}` : "the weather service or the connection isn't answering")}. Snowline will try again on its own in a minute, or pull down to try now.`;
     if(sn && Date.now()-sn.t < 36*3600e3){ $("#app").innerHTML = `<div class="callout rain">⏳ <b>Showing the forecast from ${new Date(sn.t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}.</b> ${why}</div>` + sn.html; $("#app").classList.add("stale"); }
-    else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : slow? "Loading slowly…" : "Forecast didn't load"}</h2><div class="muted" style="margin-top:6px">${why}</div></div>`;
+    else $("#app").innerHTML = `<div class="card"><h2>${limited? "Weather service busy" : navigator.onLine === false? "No signal" : slow? "Loading slowly…" : "Forecast didn't load"}</h2><div class="muted" style="margin-top:8px">${why}</div></div>`;
     clearTimeout(S.reloadT); S.reloadT = setTimeout(()=>{ if(S.loc===loc && !S.data) load(loc); }, limited? 10*60e3 : slow? 15e3 : 60e3);   /* slow: look again soon; the retry joins the requests already running */
     return; }
   S.data = { ref, models, ens: [], ensNames: [], time:first.time, offset:first.offset, tz:first.tz, fetched:new Date(), ensPending:true };
@@ -653,13 +653,13 @@ function renderSection(id){
     el.innerHTML = `<div class="seg" id="waxTabs" style="margin-bottom:12px">${[["plan","Plan"],["box","My wax box"],["log","Log"]].map(([k,l])=>`<button data-t="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</div><div id="waxPane"></div>`;
     el.querySelectorAll("#waxTabs button").forEach(b=>b.onclick=()=>{ store.set("waxTab", b.dataset.t); renderSection("wax"); });
     const pane = $("#waxPane");
-    if(tab==="plan"){ const k = fromKit(C.cons[C.nowIdx], SIM[C.nowIdx]); pane.innerHTML = (k && (k.glide||k.kick)? `<div class="callout" style="margin:0 0 12px">🧰 <b>From your box right now:</b> ${[k.glide? k.glide.name+" (glide)" : "", k.kick? k.kick.name+" ("+k.kick.type+")" : ""].filter(Boolean).join(" + ")}</div>` : waxKit().length? "" : `<div class="muted" style="margin-bottom:10px">Tip: add your waxes under <b>My wax box</b> and the plan picks from what you own.</div>`) + `<div id="waxList"></div>`; renderWax(C, SIM); }
+    if(tab==="plan"){ const k = fromKit(C.cons[C.nowIdx], SIM[C.nowIdx]); pane.innerHTML = (k && (k.glide||k.kick)? `<div class="callout" style="margin:0 0 12px">🧰 <b>From your box right now:</b> ${[k.glide? k.glide.name+" (glide)" : "", k.kick? k.kick.name+" ("+k.kick.type+")" : ""].filter(Boolean).join(" + ")}</div>` : waxKit().length? "" : `<div class="muted" style="margin-bottom:12px">Tip: add your waxes under <b>My wax box</b> and the plan picks from what you own.</div>`) + `<div id="waxList"></div>`; renderWax(C, SIM); }
     else if(tab==="box") renderWaxBox(pane); else renderWaxLog(pane); }
   if(id==="models"){
     ["daily","accum","prob"].forEach(k=>{ if(S.charts[k]){ S.charts[k].destroy(); delete S.charts[k]; } });
     el.innerHTML = `<h3 style="margin-top:0">Model by model${tipI("models")}</h3><div class="muted" style="margin-bottom:8px">Each weather model's daily snow at ${fmtEl(e)}. Untick one to leave it out of Snowline's forecast.</div><div class="tablewrap"><table id="mTable"></table></div><div class="modelstatus" id="mStatus"></div>
       <h3>Running total${tipI("accum")}</h3><div class="muted" style="margin-bottom:8px" id="accumSay">Snow adding up day by day.</div><div class="chartbox"><canvas id="cAccum"></canvas></div>
-      <div class="card-h" style="margin-top:14px"><h3 style="margin:0">Chance of snow${tipI("chance")}</h3>${winSegHTML()}</div><div class="probgrid" id="probs"></div><div class="chartbox" style="height:170px;margin-top:10px"><canvas id="cProb"></canvas></div>`;
+      <div class="card-h" style="margin-top:16px"><h3 style="margin:0">Chance of snow${tipI("chance")}</h3>${winSegHTML()}</div><div class="probgrid" id="probs"></div><div class="chartbox" style="height:170px;margin-top:12px"><canvas id="cProb"></canvas></div>`;
     el.insertAdjacentHTML("beforeend", learnedHTML());
     renderModelTable(C); renderAccum(C); renderProbs(C); wireWinSeg(el, ()=>renderSection("models"));
     const lt=$("#learnTog"); if(lt) lt.onchange=()=>{ S.learnOn=lt.checked; store.set("learnOn",S.learnOn); render(); }; }
@@ -834,7 +834,7 @@ function renderRightNow(C, SIM, e){
       <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return Math.abs(b) >= 1? `<div class="rn-cal" title="The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models right now, so this temperature leans toward the stations">✓ Stations ${b > 0? "warmer" : "colder"} than models (${fmtT(raw)}), adjusted</div>` : `<div class="rn-cal" title="Checked against the mountain's own weather stations">✓ Matches the mountain's stations</div>`; })() : ""}</div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}${S.mode==="alpine" && isBach() && isNum(c.RW)? ` · ridge ${fmtWind(c.RW)}` : ""}</div></div>
     </div>
-    <div class="surf-row"><span class="ic">${now.icon}</span><div style="flex:1;min-width:0"><b>${now.label}</b><div class="muted">${descOf(now, !((c.SW||0) > 20))}</div></div><div style="text-align:right"><div class="num" style="font-size:24px;color:${scoreColor(sc)}">${isNum(sc)?sc.toFixed(1):"—"}</div><div class="muted">${MODE_NAME[S.mode]} now</div></div></div>
+    <div class="surf-row"><span class="ic">${now.icon}</span><div style="flex:1;min-width:0"><b>${now.label}</b><div class="muted">${descOf(now, !((c.SW||0) > 20))}</div></div><div style="text-align:right"><div class="num" style="font-size:20px;color:${scoreColor(sc)}">${isNum(sc)?sc.toFixed(1):"—"}</div><div class="muted">${MODE_NAME[S.mode]} now</div></div></div>
     <div class="kv kv-now">
       ${W? `<div><div class="l">Glide</div><div class="v">${W.glide}</div></div>${S.mode==="classic"? `<div><div class="l">Kick</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
       ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lifts${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
@@ -1010,11 +1010,11 @@ function favCompareHTML(list, byName){
   const say = rank[0].cum.at(-1) - rank.at(-1).cum.at(-1) < 1? `About the same everywhere: around ${u(rank[0].cum.at(-1))} this week.`
     : rank[0].cum.at(-1) - rank[1].cum.at(-1) < 1? `About even this week: ${sn(rank[0].sp)} ${u(rank[0].cum.at(-1))}, ${sn(rank[1].sp)} ${u(rank[1].cum.at(-1))}.`
     : `Most snow this week: <b>${sn(rank[0].sp)}</b> with ${u(rank[0].cum.at(-1))}, then ${sn(rank[1].sp)} ${u(rank[1].cum.at(-1))}.`;
-  return `<div class="card fcmp"><div class="card-h"><h2>Where's the snow?</h2><span class="muted">next 7 days</span></div><p class="sl-say" style="margin:2px 0 6px">${say}</p>
+  return `<div class="card fcmp"><div class="card-h"><h2>Where's the snow?</h2><span class="muted">next 7 days</span></div><p class="sl-say" style="margin:2px 0 8px">${say}</p>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Running snow total for each favorite over the next 7 days">
       ${days.map((d,i) => `<text x="${X(i).toFixed(1)}" y="${H-5}" text-anchor="${i? "middle" : "start"}" class="tr-ax">${i? dow(d).slice(0,2) : "Today"}</text>`).join("")}
       ${rows.map(r => `<path d="${r.cum.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${r.c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
-      ${ends.map(e => `<text x="${W-R+5}" y="${(e.y+3.5).toFixed(1)}" class="tr-ax" style="fill:${e.r.c};font-weight:700">${u(e.r.cum.at(-1))}</text>`).join("")}
+      ${ends.map(e => `<text x="${W-R+5}" y="${(e.y+3.5).toFixed(1)}" class="tr-ax" style="fill:${e.r.c};font-weight:600">${u(e.r.cum.at(-1))}</text>`).join("")}
     </svg>
     <div class="tr-leg">${rows.map(r => `<span><i class="tr-l" style="border-color:${r.c}"></i>${sn(r.sp)}</span>`).join("")}</div></div>`;
 }
@@ -1047,7 +1047,7 @@ async function renderFavs(force){
   const byName = new Map(F.rows.map(r=>[r.spot.name, r]));
   const stale = list.filter(sp => { const f = store.get("fc:" + sp.name, null); return !(f?.full && Date.now() - f.t < 3*3600e3); });
   if(stale.length && !S.favWarming){ S.favWarming = true; S.preT = 0; preloadFavs(true); setTimeout(()=>{ S.favWarming = false; }, 60e3); }   // the cards below update as each spot finishes
-  el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:14px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
+  el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:16px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
     ${a2hsHTML()}
     ${S.favs.length? "" : `<div class="callout">Tap ☆ on any forecast to add it here. Until then, here are some spots near Bend.</div>`}
     ${favGlanceHTML(list, byName)}
@@ -1062,7 +1062,7 @@ async function renderFavs(force){
       const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.base, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Base") : "Base";
       return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${sp.name===bestFav? `<em>Best pick</em>` : ""}${scoreChip(call.sc)}</div>` : r.d5>=6? `<span class="badge" style="background:${tk("surface-200")};color:${tk("text")}">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
         ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || snowSummaryHTML(r.last24, r.days15, r.dates15, {labels:true, h:56, past: r.past || []})}</div>`; }).join("")}
-    <div class="muted" style="text-align:center;margin:10px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
+    <div class="muted" style="text-align:center;margin:12px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
   el.querySelectorAll("#wkSeg button").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); S.wkDay = b.dataset.d; renderFavs(); });
   el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(S.favEdit) return; const n=decodeURIComponent(b.dataset.n); const sp=[...S.favs,...PRESETS].find(x=>x.name===n); location.hash="forecast"; load(sp); });
   const fe=$("#favEdit"); if(fe) fe.onclick = () => { S.favEdit=!S.favEdit; renderFavs(); };
@@ -1676,7 +1676,7 @@ function renderSeason(C){
   const next10 = windowTotal(consDaily, 10);
   const proj = Z.toDate + next10;
   const label = y => `${y}–${String(y+1).slice(2)}`;
-  el.innerHTML = `<div class="muted" style="margin-bottom:10px">${label(Z.sy)} season · Since Oct 1, modeled at ${fmtEl(e)} with the same snow model as the forecast. Past winters come from ERA5 reanalysis, which tends to run low in the mountains, so % of normal and rank compare ERA5 against ERA5.</div>
+  el.innerHTML = `<div class="muted" style="margin-bottom:12px">${label(Z.sy)} season · Since Oct 1, modeled at ${fmtEl(e)} with the same snow model as the forecast. Past winters come from ERA5 reanalysis, which tends to run low in the mountains, so % of normal and rank compare ERA5 against ERA5.</div>
     <div class="statgrid">
       <div class="stat big"><div class="k">Season to date</div><div class="v">${fmtSnow(Z.toDate,0)}</div><div class="r">+${fmtSnow(next10,0)} forecast next 10 days → ${fmtSnow(proj,0)}</div></div>
       <div class="stat"><div class="k">% of normal</div><div class="v" style="color:${!isNum(Z.pctNormal)?'var(--text)':Z.pctNormal>=100?tk("quality-good"):Z.pctNormal>=70?tk("quality-fair"):tk("quality-poor")}">${isNum(Z.pctNormal)? Z.pctNormal+"%":"—"}</div><div class="r">vs. the 10-season median to date</div></div>
@@ -1684,7 +1684,7 @@ function renderSeason(C){
       <div class="stat"><div class="k">Biggest day</div><div class="v">${Z.big.d? fmtSnow(Z.big.v,0):"—"}</div><div class="r">${Z.big.d? dow(Z.big.d)+" "+md(Z.big.d):""} · ${Z.days6} day${Z.days6===1?"":"s"} ≥ 6"${isNum(Z.rank)?` · ranks #${Z.rank} of ${Z.fullTotals.length+1} to date`:""}</div></div>
     </div>
     <div class="chartbox tall" style="margin-top:12px"><canvas id="cSeason"></canvas></div>
-    <div class="tablewrap" style="margin-top:10px"><table id="sTable"></table></div>`;
+    <div class="tablewrap" style="margin-top:12px"><table id="sTable"></table></div>`;
   const labels = Array.from({length:SEASON_DAYS},(_,k)=>{ const d=dateAdd(`${Z.sy}-10-01`,k); return d.slice(8,10)==="01"? ["Oct","Nov","Dec","Jan","Feb","Mar","Apr","May"][(+d.slice(5,7)+2)%12] : ""; });
   const fc = new Array(SEASON_DAYS).fill(null);
   if(Z.lastCur>=0){ let cum=Z.toDate; fc[Z.lastCur]=snowNum(cum); for(let k=0;k<10;k++){ const j=Z.lastCur+1+k; if(j>=SEASON_DAYS) break; cum += consDaily[k]||0; fc[j]=snowNum(cum); } }
@@ -1769,11 +1769,11 @@ async function renderFinder(force){
   const W = {h24:"24h", d3:"3d", d5:"5d", d10:"10d"};
   const rows = F.rows.filter(r=>reg==="All"||r.regions.includes(reg)).sort((a,b)=>b[sortK]-a[sortK]);
   el.innerHTML = `<div class="card">
-    <div class="card-h"><h2>Powder Finder</h2><button class="link" id="fRefresh" style="padding:0">Refresh</button></div><div class="muted" style="margin:-4px 0 10px">Every resort and Nordic area, ranked by forecast snow</div>
+    <div class="card-h"><h2>Powder Finder</h2><button class="link" id="fRefresh" style="padding:0">Refresh</button></div><div class="muted" style="margin:-4px 0 12px">Every resort and Nordic area, ranked by forecast snow</div>
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="seg sm" id="sortSeg">${Object.entries(W).map(([k,l])=>`<button data-s="${k}" class="${k===sortK?'on':''}">${l}</button>`).join("")}</div><span class="muted">snow at the base</span></div>
     <div class="seg sm scroll" id="regSeg">${regions.map(r=>`<button data-r="${r}" class="${r===reg?'on':''}">${r}</button>`).join("")}</div>
-    <div class="list" style="margin-top:6px">${rows.map((r,i)=>`<button class="li" data-n="${encodeURIComponent(r.spot.name)}"><span class="rk">${i+1}</span><span class="nm"><b>${S.favs.some(f=>f.name===r.spot.name)?"★ ":""}${r.spot.name}</b><small>${r.peak.d&&r.peak.v>=0.5? `Peak ${dow(r.peak.d)} ${fmtSnow(r.peak.v)} · `:""}10d ${fmtSnow(r.d10)}</small></span><span class="spark">${miniBars(r.days15.slice(0,10))}</span><span class="num" style="font-size:20px;min-width:52px;text-align:right;color:${r[sortK]>=6?'var(--deep)':r[sortK]>=1?'var(--ice)':'var(--mute)'}">${fmtSnow(r[sortK])}</span></button>`).join("")}</div>
-    <div class="muted" style="margin-top:10px">Ranked by snow at each spot's base, from the Open-Meteo best-match model run through Snowline's snow model. Open a spot for its full multi-model forecast. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
+    <div class="list" style="margin-top:8px">${rows.map((r,i)=>`<button class="li" data-n="${encodeURIComponent(r.spot.name)}"><span class="rk">${i+1}</span><span class="nm"><b>${S.favs.some(f=>f.name===r.spot.name)?"★ ":""}${r.spot.name}</b><small>${r.peak.d&&r.peak.v>=0.5? `Peak ${dow(r.peak.d)} ${fmtSnow(r.peak.v)} · `:""}10d ${fmtSnow(r.d10)}</small></span><span class="spark">${miniBars(r.days15.slice(0,10))}</span><span class="num" style="font-size:20px;min-width:52px;text-align:right;color:${r[sortK]>=6?'var(--deep)':r[sortK]>=1?'var(--ice)':'var(--mute)'}">${fmtSnow(r[sortK])}</span></button>`).join("")}</div>
+    <div class="muted" style="margin-top:12px">Ranked by snow at each spot's base, from the Open-Meteo best-match model run through Snowline's snow model. Open a spot for its full multi-model forecast. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
   el.querySelectorAll("#regSeg button").forEach(b=>b.onclick=()=>{ S.finderRegion=b.dataset.r; renderFinder(); });
   el.querySelectorAll("#sortSeg button").forEach(b=>b.onclick=()=>{ S.finderSort=b.dataset.s; renderFinder(); });
   el.querySelectorAll("[data-n]").forEach(tr=>tr.onclick=()=>{ const sp = finderSpots().find(s=>s.name===decodeURIComponent(tr.dataset.n)); location.hash="forecast"; load(sp); });
@@ -1949,7 +1949,7 @@ async function loadOutlook(loc){
 function membersOf(H, name){ return Object.keys(H).filter(k=>k===name || k.startsWith(name+"_")).map(k=>H[k]).filter(a=>Array.isArray(a) && a.some(isNum)); }
 async function renderOutlook(){
   let el = $("#lrWeeks") || $("#view-outlook"); if(!S.loc) return;
-  if(!S.data){ el.innerHTML = `<div class="card"><h2>Extended outlook</h2><div class="skel" style="height:22px;margin:10px 0 8px;border-radius:8px"></div><div class="skel" style="height:150px;border-radius:12px"></div></div>`; return; }
+  if(!S.data){ el.innerHTML = `<div class="card"><h2>Extended outlook</h2><div class="skel" style="height:22px;margin:12px 0 8px;border-radius:10px"></div><div class="skel" style="height:150px;border-radius:10px"></div></div>`; return; }
   if(!S.outlook || S.outlook.loc !== S.loc){
     el.innerHTML = `<div class="panel"><h2>Extended outlook</h2><div class="loading"><div class="spin"></div>Loading the 35-day ensemble and seasonal models…</div></div>`;
     const L0 = S.loc; const o = await loadOutlook(L0); if(S.loc !== L0) return; S.outlook = o; if(S.data) S.data.outlookCache = o; el = $("#lrWeeks") || $("#view-outlook"); if(!el) return;
@@ -2130,16 +2130,16 @@ function renderStorm(C, SIM, e){
       : `<b>Most of it falls overnight.</b> ${dow(after)} morning should bring fresh snow on the trails; it skis best once it's groomed${S.mode==="classic"? " and the tracks are set" : ""}.`);
   const rainNote = st.rainMm > 3 ? ` · <span style="color:${PT.rain}">some rain at this elevation</span>` : "";
   el.innerHTML = `<div class="card-h"><h2>Storm Timeline${tipI("storm")}</h2><span class="muted">${fmtEl(e)}</span></div>
-    <div class="storm-h"><div><div class="muted">Next storm</div><b>${tLabel(C,st.a)} → ${tLabel(C,st.b)}</b></div><div style="text-align:right"><div class="num" style="font-size:30px;color:var(--ice)">${fmtSnow(st.tot)}</div><div class="muted">storm total</div></div></div>
-    <div class="kv" style="margin:10px 0">
+    <div class="storm-h"><div><div class="muted">Next storm</div><b>${tLabel(C,st.a)} → ${tLabel(C,st.b)}</b></div><div style="text-align:right"><div class="num" style="font-size:26px;color:var(--ice)">${fmtSnow(st.tot)}</div><div class="muted">storm total</div></div></div>
+    <div class="kv" style="margin:12px 0">
       <div><div class="l">Peak rate</div><div class="v">${fmtSnow(st.peak.v,1)}/hr · ${tLabel(C,st.peak.i)}</div></div>
       <div><div class="l">Quality</div><div class="v">${ratio>=15?"Light & fluffy":ratio>=11?"Average":"Heavy & dense"} <small class="muted">${Math.round(ratio)}:1</small>${tipI("ratio")}</div></div>
       <div><div class="l">Wind</div><div class="v">gusts to ${fmtWind(maxG)} ${windU()}</div></div>
     </div>
     <div class="callout" style="margin:0 0 12px">${verdict}${rainNote}</div>
     <div class="mtn-wrap"><svg id="mtnSvg" viewBox="0 0 340 170" width="100%"></svg></div>
-    <div class="row" style="flex-wrap:nowrap;gap:10px;margin-top:6px"><button class="ibtn" id="stormPlay" aria-label="Play">▶</button><input type="range" id="stormRange" min="${a0}" max="${b0}" value="${st.a}" style="flex:1"></div>
-    <div class="muted" style="font-size:12px;margin:10px 0 2px">How hard it snows, hour by hour · tap a bar to see that moment</div>
+    <div class="row" style="flex-wrap:nowrap;gap:12px;margin-top:8px"><button class="ibtn" id="stormPlay" aria-label="Play">▶</button><input type="range" id="stormRange" min="${a0}" max="${b0}" value="${st.a}" style="flex:1"></div>
+    <div class="muted" style="font-size:12px;margin:12px 0 2px">How hard it snows, hour by hour · tap a bar to see that moment</div>
     <div class="chartbox" style="height:150px"><canvas id="cStorm"></canvas></div>`;
   const L0=S.loc, lo=Math.min(L0.base-1500, isFinite(slMin)? slMin*FT-500 : L0.base-1500), hi=Math.max(L0.top+800, isFinite(slMax)? slMax*FT+500 : L0.top+800);
   const yOf = ft => 150 - (ft-lo)/(hi-lo)*130;
@@ -2225,7 +2225,7 @@ function renderReport(){
         <div><div class="l">New-snow density</div><div class="v">${dens}</div></div>
         <div><div class="l">Air temp</div><div class="v">${isNum(s.tempF)? (imp()? Math.round(s.tempF)+"°" : Math.round((s.tempF-32)*5/9)+"°") : "—"}</div></div>
       </div>${spark? `<div class="row" style="margin-top:8px;gap:8px"><span class="muted">Depth, last week</span>${spark}</div>`:""}
-      ${stationChartSVG(s)}${nearbyStationsHTML(st)}<div class="muted" style="margin-top:6px">Station is ${s.elevFt < S.loc.top - 800 ? "below the summit, so expect more up high" : "near this elevation"} · updated ${s.updated? String(s.updated).slice(5,16).replace("-","/") : "—"}</div></div>`);
+      ${stationChartSVG(s)}${nearbyStationsHTML(st)}<div class="muted" style="margin-top:8px">Station is ${s.elevFt < S.loc.top - 800 ? "below the summit, so expect more up high" : "near this elevation"} · updated ${s.updated? String(s.updated).slice(5,16).replace("-","/") : "—"}</div></div>`);
   }
   // When the grooming card already shows the mountain's own report, don't repeat a second (third-party) one here.
   const R = extrasFor(S.loc).groom?.report ? null : rep.resort;
@@ -2254,10 +2254,10 @@ function learnedHTML(){
   if(!v){ const st = X.verify?.status; return `<h3>How models score here</h3><div class="muted">${st==="no-station"? "No SNOTEL station nearby, so Snowline uses its default model weights." : st==="too-dry" || st==="insufficient-obs"? "Not enough recent storms to score the models yet. Learning starts with the next storm." : "Scoring models against nearby measurements…"}</div>`; }
   const rows = Object.entries(v.scores).sort((a,b)=>a[1].mae-b[1].mae);
   const nm = id => MODELS.find(m=>m.id===id)?.name || id;
-  return `<div class="card-h" style="margin-top:14px"><h3 style="margin:0">How models score here</h3><label class="chip"><input type="checkbox" id="learnTog" ${S.learnOn?"checked":""}> Use learned blend</label></div>
+  return `<div class="card-h" style="margin-top:16px"><h3 style="margin:0">How models score here</h3><label class="chip"><input type="checkbox" id="learnTog" ${S.learnOn?"checked":""}> Use learned blend</label></div>
     <div class="muted" style="margin-bottom:8px">Each model's next-day forecast vs. what ${v.station.name} SNOTEL measured, over the last ${v.days} days (${v.wetDays} wet). Better scores get more weight in the blend.</div>
     <div class="tablewrap"><table><tr><th class="m">Model</th><th>Avg miss</th><th>vs. others</th><th>Weight</th></tr>
-    ${(()=>{ const mb = pct(rows.map(r=>r[1].bias),.5)||1; return rows.map(([id,s],k)=>{ const rb = s.bias/mb; return `<tr><td class="m">${k===0?"🏆 ":""}${nm(id)}</td><td>${(imp()? (s.mae/25.4).toFixed(2)+'"' : s.mae.toFixed(1)+" mm")}</td><td>${rb>1.15? `<span style="color:${tk("signal-warn")}">${Math.round((rb-1)*100)}% wetter</span>` : rb<0.87? `<span style="color:${tk("glacier")}">${Math.round((1-rb)*100)}% drier</span>` : "typical"}</td><td><b>×${(v.weights[id]||1).toFixed(2)}</b></td></tr>`; }).join(""); })()}</table></div><div class="muted" style="margin-top:6px">Bias is relative to the other models. Snow gauges under-catch, so every model looks wet in absolute terms.</div>`;
+    ${(()=>{ const mb = pct(rows.map(r=>r[1].bias),.5)||1; return rows.map(([id,s],k)=>{ const rb = s.bias/mb; return `<tr><td class="m">${k===0?"🏆 ":""}${nm(id)}</td><td>${(imp()? (s.mae/25.4).toFixed(2)+'"' : s.mae.toFixed(1)+" mm")}</td><td>${rb>1.15? `<span style="color:${tk("signal-warn")}">${Math.round((rb-1)*100)}% wetter</span>` : rb<0.87? `<span style="color:${tk("glacier")}">${Math.round((1-rb)*100)}% drier</span>` : "typical"}</td><td><b>×${(v.weights[id]||1).toFixed(2)}</b></td></tr>`; }).join(""); })()}</table></div><div class="muted" style="margin-top:8px">Bias is relative to the other models. Snow gauges under-catch, so every model looks wet in absolute terms.</div>`;
 }
 
 /* ---------- forecast facts (used by the Tour card and share text) ---------- */
@@ -2315,7 +2315,7 @@ const stepHTML = steps => `<ol class="ig">${steps.map(([ic, html], i)=>`<li><spa
 
 function installGuideHTML(){
   if(APP.standalone) return `<div class="ig-done">✅ Snowline is already on your Home Screen. You're opening it like an app right now.</div>`;
-  const why = `<p class="muted" style="margin:0 0 14px">It opens full screen like a regular app, starts faster, works with weak signal, and${APP.ios? " is needed on iPhone for" : " can send"} snow alerts on your lock screen. Free, nothing to download from the App Store.</p>`;
+  const why = `<p class="muted" style="margin:0 0 16px">It opens full screen like a regular app, starts faster, works with weak signal, and${APP.ios? " is needed on iPhone for" : " can send"} snow alerts on your lock screen. Free, nothing to download from the App Store.</p>`;
   if(APP.inApp) return why + `<div class="callout rain" style="margin-bottom:12px">You're in another app's built-in browser, which can't add to the Home Screen. Open Snowline in ${APP.ios? "Safari" : "Chrome"} first:</div>`
     + stepHTML([[IC.dots, `Tap the <b>•••</b> menu (usually top right).`], [ico('<path d="M7 17 17 7M9 7h8v8"/>',20), `Choose <b>Open in ${APP.ios? "Safari" : "browser"}</b>.`], [IC.home, `Then tap <b>Settings ⚙︎ › Add to Home Screen</b> in Snowline for the last steps.`]])
     + `<button class="btn wide" style="margin-top:12px" onclick="copyAppLink()">Copy the link instead</button>`;
@@ -2359,11 +2359,11 @@ function renderWelcome(){
       ${dots}<div class="row" style="gap:8px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlNext" style="flex:1">${W.picks.size? `Next · ${W.picks.size} starred` : "Skip for now"}</button></div>`;
   if(W.step===2) box.innerHTML = `<div class="wl-hero sm"><h2>Want a heads-up?</h2><p>Snowline only pings you when it matters. No daily noise.</p></div>
       <div class="wl-al">${[[ico(ICONS.snow,18), "Powder mornings", "Measured overnight snow at Bachelor, around 5:30am"], [ico(ICONS.moon,18), "Night-before call", `When ${fmtSnow(4,0)}+ will fall by morning at your spots`], [ico(ICONS.trend,18), "Storm watch", "When a big storm shows up in the forecast"]].map(([e,t,d])=>`<div><span>${e}</span><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>
-      ${dots}<div class="row" style="gap:8px;margin-top:6px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlAlerts" style="flex:1">Turn on alerts</button></div>
-      <button class="link" id="wlSkip" style="display:block;margin:10px auto 0">Not now</button>`;
+      ${dots}<div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlAlerts" style="flex:1">Turn on alerts</button></div>
+      <button class="link" id="wlSkip" style="display:block;margin:12px auto 0">Not now</button>`;
   if(W.step===3) box.innerHTML = `<div class="wl-hero sm"><h2>Put it on your Home Screen</h2></div>${installGuideHTML()}
-      ${dots}<div class="row" style="gap:8px;margin-top:6px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlNext" style="flex:1">I'm all set</button></div>
-      <button class="link" id="wlLater" style="display:block;margin:10px auto 0">Maybe later</button>`;
+      ${dots}<div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="wlBack" style="flex:0 0 auto">Back</button><button class="btn primary" id="wlNext" style="flex:1">I'm all set</button></div>
+      <button class="link" id="wlLater" style="display:block;margin:12px auto 0">Maybe later</button>`;
   // picking Skate or Classic pre-stars the Nordic spots (and Alpine the resort), until someone stars things themselves
   box.querySelectorAll("[data-wm]").forEach(b=>b.onclick=()=>{ W.mode=b.dataset.wm; if(!W.touched) W.picks = new Set(WL_PICKS[W.mode] || []); renderWelcome(); });
   box.querySelectorAll("[data-wp]").forEach(b=>b.onclick=()=>{ W.touched = true; const n=decodeURIComponent(b.dataset.wp); W.picks.has(n)? W.picks.delete(n) : W.picks.add(n); renderWelcome(); });
@@ -2481,15 +2481,15 @@ function renderSeasonCard(){
     <svg viewBox="0 -4 ${W} ${H+4}" width="100%" height="120" preserveAspectRatio="none" class="se-ch"><defs><linearGradient id="seG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tk("quality-great")}" stop-opacity=".45"/><stop offset="1" stop-color="${tk("quality-great")}" stop-opacity="0"/></linearGradient></defs>
       ${area? `<path d="${area}" fill="url(#seG)"/>` : ""}<polyline points="${line(3)}" fill="none" stroke="${tk("text-2")}" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="${line(1)}" fill="none" stroke="${tk("precip-snow")}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg><div class="se-m">${months}</div>
     <div class="qleg" style="margin-top:4px"><span><i style="background:${tk("precip-snow")}"></i>This season</span><span><i style="background:${tk("text-2")}"></i>Normal</span></div>
-    <div class="muted" style="font-size:12px;margin-top:6px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}. Normal is the 1991–2020 median.</div>`;
+    <div class="muted" style="font-size:12px;margin-top:8px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}. Normal is the 1991–2020 median.</div>`;
 }
 
 /* ---------- Data source status (from the daily health check) ---------- */
 async function openStatus(){
   $("#tipTitle").textContent = "Data source status"; $("#tipBox").innerHTML = `<div class="loading"><div class="spin"></div>Checking every source…</div>`; openSheet("tipSheet");
   try{ const r = await api("/health");
-    $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 10px">Checked ${new Date(r.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}</p>
-      <div class="list">${r.results.map(x=>`<div class="li" style="min-height:44px"><span class="nm"><b>${esc(x.name)}</b>${x.ok? "" : `<small style="color:${tk("quality-poor")}">${esc(x.error||"failing")}</small>`}</span><span style="color:${x.ok? tk("quality-good") : tk("quality-poor")};font-weight:700">${x.ok? "OK" : "Down"}</span></div>`).join("")}</div>`;
+    $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 12px">Checked ${new Date(r.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}</p>
+      <div class="list">${r.results.map(x=>`<div class="li" style="min-height:44px"><span class="nm"><b>${esc(x.name)}</b>${x.ok? "" : `<small style="color:${tk("quality-poor")}">${esc(x.error||"failing")}</small>`}</span><span style="color:${x.ok? tk("quality-good") : tk("quality-poor")};font-weight:600">${x.ok? "OK" : "Down"}</span></div>`).join("")}</div>`;
     try{ const f = await api("/feedback"); if(f.items?.length) $("#tipBox").insertAdjacentHTML("beforeend", `<div class="grp">Forecast reports from users</div><div class="list">${f.items.slice(0,25).map(x=>`<div class="li" style="min-height:44px"><span class="nm"><b>${esc(x.spot)} · ${esc(x.kind)}</b><small>${new Date(x.at).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}${x.fc?.next24!=null? ` · showed ${x.fc.next24}″ next 24h` : ""}${x.note? ` · “${esc(x.note)}”` : ""}</small></span></div>`).join("")}</div>`); }catch(e){}
   }catch(e){ $("#tipBox").innerHTML = `<p>Couldn't run the check right now.</p>`; }
 }
@@ -2515,7 +2515,7 @@ function weekendHTML(list, rows){
   if(!R.length) return "";
   return `<div class="card wk"><div class="card-h"><h2>This weekend</h2>${days.length>1? `<div class="seg sm" id="wkSeg">${days.map(d=>`<button data-d="${d}" class="${d===pick?"on":""}">${d===todayStr()? "Today" : dow(d)}</button>`).join("")}</div>` : `<span class="muted">${dayLabel(pick)}</span>`}</div>
     ${R.slice(0,5).map((x,i)=>`<button class="wk-r" data-n="${encodeURIComponent(x.r.spot.name)}"><span class="wk-n ${i===0?"wk-top":""}">${i+1}</span><span class="wk-t"><b>${esc(x.r.spot.name.replace(/, [A-Z]{2}$/,""))}</b><small>${x.why}${x.drive!=null? ` · ${fmtDrive(x.drive)} from ${HOME.name}` : ""}</small></span>${scoreChip(x.s)}</button>`).join("")}
-    <div class="muted" style="font-size:12px;margin-top:6px">Ranked for ${MODE_NAME[S.mode].toLowerCase()} by fresh snow, temperature, wind and rain. Drive times are estimates.</div></div>`;
+    <div class="muted" style="font-size:12px;margin-top:8px">Ranked for ${MODE_NAME[S.mode].toLowerCase()} by fresh snow, temperature, wind and rain. Drive times are estimates.</div></div>`;
 }
 
 /* ---------- "Forecast look wrong?" reports: quick taps, saved with what Snowline showed ---------- */
@@ -2523,10 +2523,10 @@ function openFeedback(){
   if(!S.ctx || !S.loc) return; const {C, e} = S.ctx, daily = C.consDays.map(d=>d.day+d.night); let sel = null;
   const K = [["more","More snow than shown"],["less","Less snow than shown"],["rain","It was rain"],["windier","Windier"],["colder","Colder"],["warmer","Warmer"],["other","Something else"]];
   $("#tipTitle").textContent = "Forecast look wrong?";
-  $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 10px">Tell us what you're seeing at ${esc(S.loc.name)}. Reports show where the forecast misses so it can get better. Nothing personal is saved.</p>
+  $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 12px">Tell us what you're seeing at ${esc(S.loc.name)}. Reports show where the forecast misses so it can get better. Nothing personal is saved.</p>
     <div class="fb-k">${K.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("")}</div>
     <textarea id="fbNote" rows="2" class="sh-msg" placeholder="Anything to add? (optional) e.g. 6 inches at the lodge, rain below 6,000 ft"></textarea>
-    <button class="btn primary wide" id="fbSend" style="margin-top:10px" disabled>Send report</button>`;
+    <button class="btn primary wide" id="fbSend" style="margin-top:12px" disabled>Send report</button>`;
   $("#tipBox").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ sel = b.dataset.k; $("#tipBox").querySelectorAll("[data-k]").forEach(x=>x.classList.toggle("on", x===b)); $("#fbSend").disabled = false; });
   $("#fbSend").onclick = async () => { if(!sel) return; $("#fbSend").disabled = true;
     const c = C.cons[C.nowIdx], next24 = C.cons.slice(C.nowIdx, C.nowIdx+24).reduce((a,x)=>a+(x?.snow||0),0);
@@ -3157,7 +3157,7 @@ function renderGroom(){
   if(G.links && NP_PAGES[S.loc.name] && S.mode!=="bc"){ card.hidden = false; card.innerHTML = `<div class="card-h"><h2>Grooming</h2>${RESORT_SITE[S.loc.name]? `<a class="muted" href="${RESORT_SITE[S.loc.name]}" target="_blank" rel="noopener">Area site ↗</a>` : ""}</div>${npEmbed(S.loc.name)}`; wireNP(card); return; }
   if(G.links){ if(!G.links.length){ card.hidden = true; return; }
     card.hidden = false; card.innerHTML = `<div class="card-h"><h2>Grooming</h2></div><div class="row" style="gap:8px;flex-wrap:wrap">${G.links.map(([t,u])=>`<a class="btn" style="text-decoration:none" href="${u}" target="_blank" rel="noopener">${t} ↗</a>`).join("")}</div>
-      <div class="muted" style="font-size:11px;margin-top:6px">Live grooming for this area is published on its own report; Snowline links to it rather than copying it.</div>`; return; }
+      <div class="muted" style="font-size:11px;margin-top:8px">Live grooming for this area is published on its own report; Snowline links to it rather than copying it.</div>`; return; }
   if(G.error){ card.hidden = false; card.innerHTML = `<div class="card-h"><h2>Grooming</h2></div><a href="${G.link}" target="_blank" rel="noopener">Mt. Bachelor's grooming report ↗</a>`; return; }
   const nordic = !isAlp() || S.loc.name==="Mt. Bachelor Nordic Center, OR", D = nordic ? G.nordic : G.alpine, R = G.report; card.hidden = false;
   const fresh = renderNews(R);   // today's mountain update gets its own card near the top; don't repeat its words down here
@@ -3172,12 +3172,12 @@ function renderGroom(){
   const shut = opens && !(G.lifts||[]).some(l=>l.status==="open");
   const head2 = shut? `<p class="gr-pre"><b>🗓️ Opens ${esc(opens)}</b><span>${nordic? "Trail grooming shows here once the Nordic Center is running." : "Lifts and grooming show here once it's running."}</span></p>` : head;
   card.innerHTML = `<div class="card-h"><h2>${nordic? "Grooming · Nordic" : "Grooming & resort report"}</h2><a class="muted" href="${G.link}" target="_blank" rel="noopener">Mt. Bachelor ↗</a></div>
-    ${npHere? npEmbed(S.loc.name) + (D.preseason && !shut? "" : `<div class="grp">From Mt. Bachelor</div>`) : ""}${npHere && D.preseason && !shut? "" : head2}${kinds? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${kinds}</div>` : ""}
+    ${npHere? npEmbed(S.loc.name) + (D.preseason && !shut? "" : `<div class="grp">From Mt. Bachelor</div>`) : ""}${npHere && D.preseason && !shut? "" : head2}${kinds? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${kinds}</div>` : ""}
     ${!nordic && !shut? liftsHTML(G.lifts) : ""}
     ${D.trails?.length? `<details class="nb" style="margin-top:8px"><summary>See groomed ${nordic? "trails" : "runs"}</summary><div class="list">${D.trails.map(x=>`<div class="li" style="min-height:38px"><span class="nm"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}${x.updated? " · "+ago(x.updated) : ""}</small></span></div>`).join("")}</div></details>` : ""}
     ${R && !nordic? `<div class="grp">Resort snow report</div><div class="fr"><div><b class="num">${R.overnight ?? "—"}″</b><small>Overnight</small></div><div><b class="num">${R.h24 ?? "—"}″</b><small>24 hours</small></div><div><b class="num">${R.base ?? "—"}″</b><small>Base</small></div></div>
       ${R.text && !fresh? `<p class="muted clamp3" style="margin:8px 0 0;font-size:13px">${esc(R.text)}</p>` : ""}` : ""}
-    ${npHere && D.preseason && !shut? "" : `<div class="muted" style="font-size:11px;margin-top:6px">From Mt. Bachelor's own mountain report.</div>`}`;
+    ${npHere && D.preseason && !shut? "" : `<div class="muted" style="font-size:11px;margin-top:8px">From Mt. Bachelor's own mountain report.</div>`}`;
   wireNP(card);
 }
 function liftsHTML(L){
@@ -3186,7 +3186,7 @@ function liftsHTML(L){
   const waits = open.filter(l=>l.wait && /\d/.test(l.wait));
   return `<div class="grp">Lifts</div>
     <div class="lf-top"><b class="num">${open.length}</b><span>of ${L.length} lifts open${waits.length? ` · longest wait ${esc(waits.map(l=>l.wait).sort((a,b)=>parseInt(b)-parseInt(a))[0])}` : ""}</span></div>
-    <details class="nb" style="margin-top:6px"><summary>All lifts</summary><div class="list">${L.map(l=>`<div class="li lf"><i style="background:${dot(l.status)}"></i><span class="nm"><b>${esc(l.name)}</b><small>${esc(l.area||"")}${l.hours? " · "+esc(l.hours.replace(/:00/g,"").replace(/\s*([ap])\.m\./gi,"$1").replace(/\s*-\s*/g,"–")) : ""}</small></span><span class="lf-s">${l.status==="open"? (l.wait? esc(l.wait) : "Open") : esc(l.status.charAt(0).toUpperCase()+l.status.slice(1))}</span></div>`).join("")}</div></details>`;
+    <details class="nb" style="margin-top:8px"><summary>All lifts</summary><div class="list">${L.map(l=>`<div class="li lf"><i style="background:${dot(l.status)}"></i><span class="nm"><b>${esc(l.name)}</b><small>${esc(l.area||"")}${l.hours? " · "+esc(l.hours.replace(/:00/g,"").replace(/\s*([ap])\.m\./gi,"$1").replace(/\s*-\s*/g,"–")) : ""}</small></span><span class="lf-s">${l.status==="open"? (l.wait? esc(l.wait) : "Open") : esc(l.status.charAt(0).toUpperCase()+l.status.slice(1))}</span></div>`).join("")}</div></details>`;
 }
 async function loadAvyObs(loc){
   const X = extrasFor(loc); if(X.avyobs && Date.now()-X.avyobsAt < 15*60e3) return;
@@ -3204,7 +3204,7 @@ function avyObsHTML(){
       <div class="ob-chips">${chip(f.caught, "Someone caught")}${chip(f.triggered, "Avalanche triggered")}${chip(f.avalanchesSeen, "Avalanches seen")}${chip(f.cracking, "Cracking")}${chip(f.collapsing, "Collapsing")}</div>
       ${txt? `<p class="clamp3">${esc(txt)}</p>` : ""}</div></a>`; }).join("");
   return (items || `<p class="muted">No field observations posted near here in the last 14 days. That does not mean the snowpack is stable.</p>`)
-    + `<p class="muted" style="font-size:11px;margin:6px 0 0">As reported to the avalanche center by observers${O.total>list.length? ` · <a href="https://coavalanche.org/pages/observations" target="_blank" rel="noopener">see all ${O.total}</a>` : ""}. Snowline doesn't check or rate them.</p>`;
+    + `<p class="muted" style="font-size:11px;margin:8px 0 0">As reported to the avalanche center by observers${O.total>list.length? ` · <a href="https://coavalanche.org/pages/observations" target="_blank" rel="noopener">see all ${O.total}</a>` : ""}. Snowline doesn't check or rate them.</p>`;
 }
 // "Tuned to Bachelor": shown whenever Snowline is scaling its snow by what the West Village plot (or Bachelor's report) measured
 function tuneLine(){
@@ -3236,7 +3236,7 @@ function openLapse(j, F){
     sh.addEventListener("click", e => { if(e.target === sh || e.target.closest("[data-close]")){ clearInterval(sh._t); closeSheet("lapseSheet"); } }); }
   const box = $("#lapseBox"), total = j.night.new;
   box.innerHTML = `<div class="lp-stage"><img id="lpImg" alt="Snow stake"><div class="lp-ov"><b id="lpNew">0″</b><span id="lpT"></span></div><div class="lp-bar"><i id="lpFill"></i></div></div>
-    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><button class="btn" id="lpPlay" style="flex:1">Replay</button><button class="btn primary" id="lpShare" style="flex:1">Share clip</button></div>
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><button class="btn" id="lpPlay" style="flex:1">Replay</button><button class="btn primary" id="lpShare" style="flex:1">Share clip</button></div>
     <p class="muted" style="font-size:11px;margin:8px 0 0">Pictures from <a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor's snow stake camera</a>, saved every 30 minutes by Snowline. New snow measured by Bachelor's West Village snow plot (6,300 ft).</p>`;
   F.forEach(f => { const im = new Image(); im.src = f.src; });
   let i = 0; const img = $("#lpImg");
@@ -3313,8 +3313,8 @@ function renderAFD(){
   card.innerHTML = `<div class="card-h"><h2>Meteorologists' discussion</h2><span class="muted">${nwsName(F.office)} · ${F.issued? new Date(F.issued).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) : ""}</span></div>
     <div class="afd"><div class="grp" style="margin-top:4px">${esc(lead.title)}${lead.when? ` <span style="text-transform:none;letter-spacing:0">· ${esc(lead.when)}</span>`:""}</div><div class="clamp4" id="afdLead">${para(lead)}</div>
     <div id="afdRest" hidden>${rest.map(s=>`<div class="grp">${esc(s.title)}${s.when? ` <span style="text-transform:none;letter-spacing:0">· ${esc(s.when)}</span>`:""}</div>${para(s)}`).join("")}</div></div>
-    <div class="row" style="justify-content:space-between;margin-top:6px"><button class="link" id="afdMore">Read the full discussion</button><a class="muted" href="${F.url}" target="_blank" rel="noopener" style="font-size:12px">Original ↗</a></div>
-    <div class="muted" style="font-size:11px;margin-top:6px">Written by the National Weather Service forecasters for the whole region, not just this spot. Technical terms are theirs.</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:8px"><button class="link" id="afdMore">Read the full discussion</button><a class="muted" href="${F.url}" target="_blank" rel="noopener" style="font-size:12px">Original ↗</a></div>
+    <div class="muted" style="font-size:11px;margin-top:8px">Written by the National Weather Service forecasters for the whole region, not just this spot. Technical terms are theirs.</div>`;
   $("#afdMore").onclick = () => { const r=$("#afdRest"), l=$("#afdLead"); const open = r.hidden; r.hidden = !open; l.classList.toggle("clamp4", !open); $("#afdMore").textContent = open? "Show less" : "Read the full discussion"; };
 }
 // Dew point (Magnus) and the height where rising air reaches it (about 125 m per °C of spread).
@@ -3343,7 +3343,7 @@ function renderElevTable(){
     <div class="et-wrap"><table class="et">${head}${body}
       <tr><td class="et-l">Summit<br><small>~1pm</small></td>${cb.map(v=>`<td>${v!=null && v <= L0.top/FT ? `<span title="In cloud">☁️</span><br><small>in cloud</small>` : `<span title="Above the clouds or clear">☀️</span><br><small>clear</small>`}</td>`).join("")}</tr>
     </table></div>
-    <div class="muted" style="font-size:11px;margin-top:6px">Snow and high/low for each height. Summit shows whether the top is likely in cloud around midday.</div>`;
+    <div class="muted" style="font-size:11px;margin-top:8px">Snow and high/low for each height. Summit shows whether the top is likely in cloud around midday.</div>`;
 }
 
 /* ---------- Wax log (learns what works for you) ---------- */
@@ -3387,8 +3387,8 @@ async function renderBirkie(){
   const el = $("#birkiePanel"); if(!el) return;
   const days = Math.ceil((BIRKIE.start - Date.now())/864e5); if(days < -1){ el.remove(); return; }
   const goal = store.get("birkieGoal","3:00"), wave = store.get("birkieWave","8:30");
-  el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><h2>Birkie race mode</h2><div class="muted">50k skate · Cable → Hayward · Sat Feb 27, 2027</div></div><div style="text-align:right"><div class="num" style="font-size:32px;color:var(--ice)">${days}</div><div class="muted">days</div></div></div>
-    <div class="form2" style="margin-top:10px"><div class="field">Goal finish (h:mm)<input id="bkGoal" value="${goal}" inputmode="numeric"></div><div class="field">Wave start<input id="bkWave" value="${wave}" inputmode="numeric"></div></div>
+  el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><h2>Birkie race mode</h2><div class="muted">50k skate · Cable → Hayward · Sat Feb 27, 2027</div></div><div style="text-align:right"><div class="num" style="font-size:26px;color:var(--ice)">${days}</div><div class="muted">days</div></div></div>
+    <div class="form2" style="margin-top:12px"><div class="field">Goal finish (h:mm)<input id="bkGoal" value="${goal}" inputmode="numeric"></div><div class="field">Wave start<input id="bkWave" value="${wave}" inputmode="numeric"></div></div>
     <div id="bkPlan"></div>`;
   const savePlan = () => { store.set("birkieGoal",$("#bkGoal").value); store.set("birkieWave",$("#bkWave").value); drawPlan(); };
   $("#bkGoal").onchange = savePlan; $("#bkWave").onchange = savePlan;
@@ -3400,7 +3400,7 @@ async function renderBirkie(){
     $("#bkPlan").innerHTML = `<div class="tablewrap"><table><tr><th class="m">Point</th><th>Time</th><th>Temp</th><th>Wind</th><th>Snow</th></tr>${rows.map((r,i)=>{ let T="—",Wd="—",Sn="—";
       if(fc){ const P=fc.pts[i]?.hourly; const hi=P? P.time.findIndex(t=>+t.slice(11,13)===r.hh) : -1; if(hi>=0){ T=fmtT(P.temperature_2m[hi]); Wd=fmtWind(P.wind_speed_10m[hi]); let s=0; for(let k=Math.max(0,hi-12);k<=hi;k++) s+=(P.snowfall[k]||0)/2.54; Sn=fmtSnow(s,1); r.T=P.temperature_2m[hi]; } }
       return `<tr><td class="m"><b>${r.k}</b><div class="muted" style="font-size:11px">km ${r.km}</div></td><td>${hl(r.hh).replace(/([ap])$/,"")}:${String(r.mm).padStart(2,"0")}${r.hh<12?"a":"p"}</td><td>${T}</td><td>${Wd}</td><td>${Sn}</td></tr>`; }).join("")}</table></div>
-      <div class="muted" style="margin-top:6px">Goal pace ${paceTxt}. ${fc? `Glide for the start: <b>${glideByTemp(rows[0].T ?? -6)}</b>${isNum(rows[2].T) && Math.abs((rows[2].T)-(rows[0].T??rows[2].T))>=3? `; it warms to ${fmtT(rows[2].T)} by the finish, so pick a wax that covers both or go one step warmer.`:"."}` : `The race-day forecast for the course appears around Feb 12. Midway point is approximate.`}</div>`;
+      <div class="muted" style="margin-top:8px">Goal pace ${paceTxt}. ${fc? `Glide for the start: <b>${glideByTemp(rows[0].T ?? -6)}</b>${isNum(rows[2].T) && Math.abs((rows[2].T)-(rows[0].T??rows[2].T))>=3? `; it warms to ${fmtT(rows[2].T)} by the finish, so pick a wax that covers both or go one step warmer.`:"."}` : `The race-day forecast for the course appears around Feb 12. Midway point is approximate.`}</div>`;
   };
   drawPlan();
 }
@@ -3426,9 +3426,9 @@ async function renderAvy(){
     sv = `<span class="pill"><i class="sw" style="background:${col}"></i>${lvl>0? lvl+" · ":""}${expired? `Expired${exp? " "+exp : ""}` : z.off_season? "Off season" : nm}</span>`;
     S.avyDates = iss || exp ? `${iss? "Issued "+iss : ""}${iss && exp? " · " : ""}${exp? (expired? "expired " : "expires ")+exp : ""}` : "";
     const band = (lab, v) => { const [n,c]=AVY_LVL[v]||["—",tk("line")]; return `<div class="avb"><span>${lab}</span><i style="background:${c}"></i><b>${v>0? v+" · "+n : "—"}</b></div>`; };
-    body = `${S.avyDates? `<div class="muted" style="margin:0 0 8px;font-size:13px">${esc(z.center || "Avalanche center")} forecast · ${S.avyDates}${expired? ". A new one comes out when the season's forecasts resume or the next is issued." : ""}</div>` : ""}<p class="bc-alert" style="margin:0 0 10px"><b>⚠️ Avalanches are deadly.</b> This is the avalanche center's forecast, shown as published. Snowline adds no rating or recommendation of its own; read the full forecast and make your own decisions.</p><div class="muted" style="margin-bottom:8px">${z.center||""} · ${z.name||""}${d?.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}):""}</div>
-      ${d?.danger? `<div class="avbands">${band("Above treeline",d.danger.upper)}${band("Near treeline",d.danger.middle)}${band("Below treeline",d.danger.lower)}</div>` : `<div class="now"><span style="width:44px;height:44px;border-radius:12px;background:${col};display:grid;place-items:center;color:${tk("ink-000")};font-weight:800;font-size:20px">${lvl>0?lvl:"–"}</span><div class="lab">${nm}</div></div>`}
-      ${d?.tomorrow? `<div class="muted" style="margin-top:6px">Tomorrow: ${["upper","middle","lower"].map(k=>(AVY_LVL[d.tomorrow[k]]||["—"])[0]).join(" / ")}</div>`:""}
+    body = `${S.avyDates? `<div class="muted" style="margin:0 0 8px;font-size:13px">${esc(z.center || "Avalanche center")} forecast · ${S.avyDates}${expired? ". A new one comes out when the season's forecasts resume or the next is issued." : ""}</div>` : ""}<p class="bc-alert" style="margin:0 0 12px"><b>⚠️ Avalanches are deadly.</b> This is the avalanche center's forecast, shown as published. Snowline adds no rating or recommendation of its own; read the full forecast and make your own decisions.</p><div class="muted" style="margin-bottom:8px">${z.center||""} · ${z.name||""}${d?.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}):""}</div>
+      ${d?.danger? `<div class="avbands">${band("Above treeline",d.danger.upper)}${band("Near treeline",d.danger.middle)}${band("Below treeline",d.danger.lower)}</div>` : `<div class="now"><span style="width:44px;height:44px;border-radius:10px;background:${col};display:grid;place-items:center;color:${tk("ink-000")};font-weight:600;font-size:20px">${lvl>0?lvl:"–"}</span><div class="lab">${nm}</div></div>`}
+      ${d?.tomorrow? `<div class="muted" style="margin-top:8px">Tomorrow: ${["upper","middle","lower"].map(k=>(AVY_LVL[d.tomorrow[k]]||["—"])[0]).join(" / ")}</div>`:""}
       ${d?.bottomLine? `<p class="desc">${d.bottomLine}</p>` : z.travel_advice? `<p class="desc">${z.travel_advice}</p>` : ""}
       ${(d?.problems||[]).length? `<div class="grp">Avalanche problems</div>${d.problems.map(p=>`<div class="avp">${roseSVG(p.location)}<div><b>${p.name}</b><div class="muted">Likelihood: ${p.likelihood||"—"} · Size: ${(p.size||[]).join("–")||"—"}</div>${p.note? `<div class="clamp3" style="font-size:13px;margin-top:4px;color:${tk("text-2")}">${p.note}</div>`:""}</div></div>`).join("")}`:""}
       ${z.link? `<a href="${z.link}" target="_blank" rel="noopener">Read the full forecast →</a>`:""}`;
@@ -3536,15 +3536,15 @@ function bcAcknowledge(force){
   if(!force && store.get("bcAck", 0) > Date.now() - 180*864e5) return;   // asked again every 6 months
   let sh = $("#bcAck"); if(!sh){ sh = document.createElement("div"); sh.id = "bcAck"; sh.className = "sheet"; document.body.appendChild(sh); }
   sh.innerHTML = `<div class="sheet-b"><div class="grab"></div>
-    <h2 style="margin:4px 0 10px">⚠️ Before you use Tour mode</h2>
-    <p style="line-height:1.5;margin:0 0 10px"><b>${BC_WARN}</b></p>
+    <h2 style="margin:4px 0 12px">⚠️ Before you use Tour mode</h2>
+    <p style="line-height:1.5;margin:0 0 12px"><b>${BC_WARN}</b></p>
     <ul class="bc-list">
       <li>Read the <a href="https://www.coavalanche.org/" target="_blank" rel="noopener">Central Oregon Avalanche Center</a> forecast every day you go, and follow it.</li>
       <li>Every person carries a beacon, shovel and probe, and knows how to use them.</li>
       <li>Take an avalanche course (AIARE or similar) before going into avalanche terrain, and never travel alone.</li>
       <li>Tell someone your plan and when you'll be back. Cell service is poor or absent on most tours.</li>
     </ul>
-    <p class="muted" style="margin:10px 0 12px">By continuing you accept that Snowline and its maker take no responsibility for how you use this information.</p>
+    <p class="muted" style="margin:12px 0 12px">By continuing you accept that Snowline and its maker take no responsibility for how you use this information.</p>
     <button class="btn primary wide" id="bcAckOk">I understand</button>
     <button class="btn wide" id="bcAckNo" style="margin-top:8px">Go back to Alpine mode</button></div>`;
   sh.classList.add("on"); document.body.style.overflow = "hidden";
@@ -3583,10 +3583,10 @@ function renderBC(){
   const A = extrasFor(L0).avy, z = A?.zone, d = A?.detail;
   const band = (lab, v) => { const [nm, col] = AVY_LVL[v] || ["Not rated", tk("line-strong")]; return `<div class="avb"><span>${lab}</span><i style="background:${col}"></i><b>${v>0? v+" · "+nm : nm}</b></div>`; };
   let avy;
-  if(z && !z.off_season && d?.danger) avy = `<div class="muted" style="margin:0 0 6px">${esc(z.center||"Avalanche center")} · ${esc(z.name||"")}${d.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) : ""}</div>
+  if(z && !z.off_season && d?.danger) avy = `<div class="muted" style="margin:0 0 8px">${esc(z.center||"Avalanche center")} · ${esc(z.name||"")}${d.published? " · issued "+new Date(d.published).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) : ""}</div>
       <div class="avbands">${band("Above treeline", d.danger.upper)}${band("Near treeline", d.danger.middle)}${band("Below treeline", d.danger.lower)}</div>
       ${(d.problems||[]).length? `<div class="muted" style="margin-top:8px"><b style="color:var(--text)">Avalanche problems:</b> ${d.problems.map(p=>esc(p.name)).join(" · ")}</div>`:""}
-      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${z.link? `<a class="btn primary" style="text-decoration:none" href="${z.link}" target="_blank" rel="noopener">Read the full avalanche forecast ↗</a>`:""}<button class="btn" id="bcAvyMore">Problems and bottom line</button></div>`;
+      <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${z.link? `<a class="btn primary" style="text-decoration:none" href="${z.link}" target="_blank" rel="noopener">Read the full avalanche forecast ↗</a>`:""}<button class="btn" id="bcAvyMore">Problems and bottom line</button></div>`;
   else if(z && z.off_season) avy = `<p class="bc-alert">The avalanche center is <b>not issuing forecasts right now</b>. No forecast does not mean no danger. Assess the snowpack yourself and check <a href="${z.link||"https://www.coavalanche.org/"}" target="_blank" rel="noopener">${esc(z.center||"the avalanche center")}</a> for observations.</p>`;
   else if(A && z===null) avy = `<p class="bc-alert">No avalanche center covers this spot. No forecast does not mean no danger. See <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>.</p>`;
   else if(extrasFor(L0).avyFailed) avy = `<p class="bc-alert">Couldn't load the avalanche forecast. <b>Read it before you go:</b> <a href="https://www.coavalanche.org/" target="_blank" rel="noopener">Central Oregon Avalanche Center ↗</a></p>`;
@@ -3615,9 +3615,9 @@ function renderBC(){
     <div class="grp">Recent field observations · last 14 days</div>${avyObsHTML()}
     <div class="grp">Weather that affects the snowpack</div>
     ${facts.length? `<ul class="bc-list">${facts.map(f=>`<li>${f}</li>`).join("")}</ul>` : `<p class="muted">Waiting for the forecast…</p>`}
-    <p class="muted" style="font-size:12px;margin:6px 0 0">Model estimates for the summit (${fmtEl(L0.top/FT)}), not observations. Wind-loading notes describe where wind moves snow, not where avalanches will or won't happen.</p>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Model estimates for the summit (${fmtEl(L0.top/FT)}), not observations. Wind-loading notes describe where wind moves snow, not where avalanches will or won't happen.</p>
     <div class="grp">Your day · ${dayLabel(F.day)}</div>
-    <p style="margin:4px 0 10px;line-height:1.5">${tour.join(" · ")}.</p>
+    <p style="margin:4px 0 12px;line-height:1.5">${tour.join(" · ")}.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="bcMap">🗺️ Slope angle & wind-loading map</button></div>`;
   $("#bcWhy").onclick = () => bcAcknowledge(true);
   $("#bcMap").onclick = () => { ["lySlope","lyWind","lyAvy"].forEach(id=>document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.add("on")); location.hash = "maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([L0.lat, L0.lon], 13); applyLayers(); } }, 400); };
@@ -3732,8 +3732,8 @@ function renderOpening(){
   const headline = o.hit===0 ? `Deep enough to groom` : o.hit? `~${dow(o.date)} ${md(o.date)}` : `Not in the next 2 weeks`;
   const sub = o.hit===0 ? `${fmtSnow(o.now,0)} on the ground, above the ~${fmtSnow(o.cfg.thr,0)} groomers usually need.` : o.hit? `Projected depth reaches ~${fmtSnow(o.cfg.thr,0)}, enough for grooming, in about ${o.hit} day${o.hit>1?"s":""}.` : `Needs about ${fmtSnow(o.need,0)} more settled snow; the forecast doesn't get there yet.`;
   el.innerHTML = `<div class="card-h"><h2>Trail opening outlook</h2><span class="muted">${o.cfg.label}</span></div>
-    <div class="num" style="font-size:30px;color:${o.hit===0?tk("quality-good"):o.hit?"var(--ice)":"var(--mute)"}">${headline}</div><div class="muted" style="margin:2px 0 8px">${sub}</div>${svg}
-    <div class="muted" style="margin-top:6px">${(R=>R?.opening && closedOn(todayStr())? `<b>Official opening: ${esc(R.opening.replace(/ 0(\d)/," $1"))}.</b> ` : "")(extrasFor(S.loc).report?.resort)}Rule of thumb for when there's enough snow to groom. Uses ${o.ob.name}${/snow plot/.test(o.ob.name)? "" : " SNOTEL"} (${Math.round(o.ob.elevFt).toLocaleString()} ft) plus the forecast at the trailhead, with settling and melt.</div>`;
+    <div class="num" style="font-size:26px;color:${o.hit===0?tk("quality-good"):o.hit?"var(--ice)":"var(--mute)"}">${headline}</div><div class="muted" style="margin:2px 0 8px">${sub}</div>${svg}
+    <div class="muted" style="margin-top:8px">${(R=>R?.opening && closedOn(todayStr())? `<b>Official opening: ${esc(R.opening.replace(/ 0(\d)/," $1"))}.</b> ` : "")(extrasFor(S.loc).report?.resort)}Rule of thumb for when there's enough snow to groom. Uses ${o.ob.name}${/snow plot/.test(o.ob.name)? "" : " SNOTEL"} (${Math.round(o.ob.elevFt).toLocaleString()} ft) plus the forecast at the trailhead, with settling and melt.</div>`;
 }
 
 /* ---------- After-work planner + cold exposure ---------- */
@@ -3781,7 +3781,7 @@ const ago = t => { const m=Math.round((Date.now()-t)/60e3); return m<60? `${Math
 async function renderReports(){
   const el = $("#repCard"); if(!el || !S.loc) return; const L0 = S.loc;
   const title = byMode("Skier reports","Trail reports");
-  el.innerHTML = `<div class="card-h"><h2>${title}</h2><button class="btn primary" id="repNew" style="min-height:36px;padding:7px 14px">+ Check in</button></div><div id="repList"><div class="muted">Loading…</div></div>`;
+  el.innerHTML = `<div class="card-h"><h2>${title}</h2><button class="btn primary" id="repNew" style="min-height:36px;padding:8px 16px">+ Check in</button></div><div id="repList"><div class="muted">Loading…</div></div>`;
   $("#repNew").onclick = () => openReportSheet();
   const R = await loadReports(L0); if(S.loc!==L0) return;
   const list = (R.list||[]).filter(r=>Date.now()-r.t < 72*3600e3); const mine = myReports();
@@ -3799,13 +3799,13 @@ async function shrinkPhoto(file){ const img = await new Promise((res,rej)=>{ con
   let q=.72, d=cv.toDataURL("image/jpeg",q); while(d.length>780000 && q>.35){ q-=.1; d=cv.toDataURL("image/jpeg",q); } return d; }
 function openReportSheet(){
   const L0=S.loc; let rating=0, surface=null, groomed="unsure", photo=null;
-  $("#repBox").innerHTML = `<div class="muted" style="margin-bottom:10px">${L0.name} · ${MODE_NAME[S.mode]} · shared publicly with other Snowline skiers</div>
+  $("#repBox").innerHTML = `<div class="muted" style="margin-bottom:12px">${L0.name} · ${MODE_NAME[S.mode]} · shared publicly with other Snowline skiers</div>
     <div class="field">How did it ski?<div class="seg" id="rpRate">${[1,2,3,4,5].map(n=>`<button data-r="${n}">${"★".repeat(n)}</button>`).join("")}</div></div>
     <div class="field">Surface<div class="chips" id="rpSurf">${Object.entries(REP_SURF).map(([k,v])=>`<button data-s="${k}">${v}</button>`).join("")}</div></div>
     <div class="field">Groomed?<div class="seg" id="rpGroom"><button data-g="yes">Yes</button><button data-g="no">No</button><button data-g="unsure" class="on">Not sure</button></div></div>
     <div class="field">Note (optional)<input id="rpNote" maxlength="280" placeholder="${byMode("e.g. wind buff up top, soft groomers by 1pm","e.g. fast skate lanes, classic tracks iced up")}"></div>
     <div class="field">Name (optional)<input id="rpName" maxlength="30" value="${(store.get("repName","")||"").replace(/"/g,"")}" placeholder="First name"></div>
-    <label class="btn wide" style="display:block;text-align:center;margin-bottom:10px">📷 <span id="rpPhotoLbl">Add a photo</span><input type="file" accept="image/*" id="rpPhoto" style="display:none"></label>
+    <label class="btn wide" style="display:block;text-align:center;margin-bottom:12px">📷 <span id="rpPhotoLbl">Add a photo</span><input type="file" accept="image/*" id="rpPhoto" style="display:none"></label>
     <button class="btn primary wide" id="rpSend">Post report</button>`;
   openSheet("repSheet");
   const sel=(id,attr,cb)=>$(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{ $(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); cb(b.dataset[attr]); });
@@ -3829,13 +3829,13 @@ async function renderRoads(){
   const tF = c => isNum(c)? fmtT(c) : "—";
   el.innerHTML = `<div class="card-h"><h2>Getting there</h2><span class="muted">${r?.route || "ODOT TripCheck"}</span></div>
     ${sts.length? `<div class="list">${sts.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><b style="text-transform:capitalize">${x.name.toLowerCase()}</b><span class="muted">${x.mi} mi</span></div>
-        <div class="muted" style="font-size:14px">${tF(x.tempC)} at the road${isNum(x.snowIn)? ` · ${fmtSnow(x.snowIn,0)} snow beside it` : ""}${x.rate>0? " · snowing" : ""}</div>
-        ${x.restriction? `<div style="color:var(--warn);font-size:14px">⛓️ ${x.restriction}</div>`:""}${x.comments? `<div style="font-size:14px">${x.comments}</div>`:""}</div>`).join("")}</div>` : ""}
-    ${inc.length? `<div class="list">${inc.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div style="font-size:14px">🚧 ${x.headline}</div><div class="muted" style="font-size:12px">${x.where} · ${x.mi} mi</div></div>`).join("")}</div>`
-      : r?.configured? `<div class="muted" style="margin:6px 0">No incidents reported nearby.</div>` : ""}
+        <div class="muted" style="font-size:15px">${tF(x.tempC)} at the road${isNum(x.snowIn)? ` · ${fmtSnow(x.snowIn,0)} snow beside it` : ""}${x.rate>0? " · snowing" : ""}</div>
+        ${x.restriction? `<div style="color:var(--warn);font-size:15px">⛓️ ${x.restriction}</div>`:""}${x.comments? `<div style="font-size:15px">${x.comments}</div>`:""}</div>`).join("")}</div>` : ""}
+    ${inc.length? `<div class="list">${inc.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div style="font-size:15px">🚧 ${x.headline}</div><div class="muted" style="font-size:12px">${x.where} · ${x.mi} mi</div></div>`).join("")}</div>`
+      : r?.configured? `<div class="muted" style="margin:8px 0">No incidents reported nearby.</div>` : ""}
     ${cams.length? `<div class="cams">${cams.map(c=>`<figure><a href="${c.page||c.img}" target="_blank" rel="noopener"><img loading="lazy" src="${c.img}" alt="${c.name}" onerror="this.closest('figure').remove()"></a><figcaption>${c.name} · ${c.mi} mi</figcaption></figure>`).join("")}</div><div class="muted" style="font-size:11px">Road data and cameras courtesy of ODOT TripCheck</div>`:""}
-    ${sno && season? `<div class="callout" style="margin:10px 0 0">🅿️ <b>Sno-Park permit required</b> Nov 1–Apr 30 ($4 day · $9 3-day · $25 season). <a href="${r?.links?.snopark || "https://www.oregon.gov/odot/DMV/Pages/Vehicle/sno_park_permits.aspx"}" target="_blank" rel="noopener">Buy online ↗</a></div>`:""}
-    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/" target="_blank" rel="noopener">TripCheck map ↗</a><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/Pages/Chain-Law" target="_blank" rel="noopener">Chain rules ↗</a></div>`;
+    ${sno && season? `<div class="callout" style="margin:12px 0 0">🅿️ <b>Sno-Park permit required</b> Nov 1–Apr 30 ($4 day · $9 3-day · $25 season). <a href="${r?.links?.snopark || "https://www.oregon.gov/odot/DMV/Pages/Vehicle/sno_park_permits.aspx"}" target="_blank" rel="noopener">Buy online ↗</a></div>`:""}
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/" target="_blank" rel="noopener">TripCheck map ↗</a><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/Pages/Chain-Law" target="_blank" rel="noopener">Chain rules ↗</a></div>`;
 }
 
 /* ---------- Wax box ---------- */
@@ -3858,7 +3858,7 @@ function renderWaxBox(el){
     <div class="grp">Quick add</div><div class="chips" id="wkPre">${WAX_PRESETS.filter(p=>S.mode==="classic" || p.type==="glide").filter(p=>!kit.some(k=>k.name===p.name)).map((p,i)=>`<button data-p="${WAX_PRESETS.indexOf(p)}">+ ${p.name}</button>`).join("")}</div>
     <div class="grp">Add your own</div>
     <div class="field">Name (from the label)<input id="wkName" placeholder="e.g. Swix VR40"></div>
-    <div class="form2"><div class="field">Type<select id="wkType"><option value="glide">Glide</option>${S.mode==="classic"? `<option value="kick">Kick</option><option value="klister">Klister</option>`:""}</select></div><div class="field">Range (${imp()?"°F":"°C"}, from label)<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="wkLo" type="number" inputmode="numeric" placeholder="from" style="min-width:0"><input id="wkHi" type="number" inputmode="numeric" placeholder="to" style="min-width:0"></div></div></div>
+    <div class="form2"><div class="field">Type<select id="wkType"><option value="glide">Glide</option>${S.mode==="classic"? `<option value="kick">Kick</option><option value="klister">Klister</option>`:""}</select></div><div class="field">Range (${imp()?"°F":"°C"}, from label)<div class="row" style="gap:8px;flex-wrap:nowrap"><input id="wkLo" type="number" inputmode="numeric" placeholder="from" style="min-width:0"><input id="wkHi" type="number" inputmode="numeric" placeholder="to" style="min-width:0"></div></div></div>
     <button class="btn wide" id="wkAdd">Add to wax box</button>`;
   const save = k => { store.set("waxkit", k); renderWaxBox(el); };
   el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ const k=waxKit(); k.splice(+b.dataset.rm,1); save(k); });
@@ -3916,10 +3916,10 @@ function renderAlerts(){
       ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", true))}
       ${sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", true))}
       ${sw("briefTog", "Morning brief", "Around 6am: overnight snow, more today, grooming and the temperature up top", briefOn)}
-      ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 6px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div>` : ""}
+      ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 8px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div>` : ""}
       <div class="al-row al-band"><div><b>Check snow at</b><div class="muted">The elevation alerts and the brief use at each favorite</div></div></div>
-      <div class="seg sm" id="bandAl" style="margin:0 0 6px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","base")===k?"on":""}">${l}</button>`).join("")}</div>
-      ${on? `<button class="link" id="pTest" style="padding-left:0;margin-top:6px">Send a test notification</button>` : ""}
+      <div class="seg sm" id="bandAl" style="margin:0 0 8px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","base")===k?"on":""}">${l}</button>`).join("")}</div>
+      ${on? `<button class="link" id="pTest" style="padding-left:0;margin-top:8px">Send a test notification</button>` : ""}
       <div id="aHits"></div></div>
     <details class="sec" id="customAl"><summary><span class="ttl">Custom alerts</span><span class="sv">${alertRules().filter(r=>r.spot!=="*favs").length || "Add your own"}</span></summary><div class="sec-b">
       <div class="list" id="aList"></div>
@@ -3966,7 +3966,7 @@ function renderTrack(){
   // 1. Snowline's own record (against the resort's own report first, where we have it)
   const RR = v.resort, rr = RR?.record, rl = (RR?.storms||[]).find(x=>x.snowline!=null && !x.ongoing);
   const resortHero = rr? `<div class="ac-hero"><div class="ac-big num">${rr.within}<small>/${rr.storms}</small></div><div><b>storms within 2″ of ${RR.name}'s report</b><br><span class="muted">Average miss ${fmtSnow(rr.avgErr)}${rl? ` · last storm: reported ${fmtSnow(rl.reported,0)}, Snowline said ${fmtSnow(rl.snowline,0)}` : ""}</span></div></div>`
-    : RR? `<div class="muted" style="margin:0 0 10px;font-size:13px">Snowline is also logging ${RR.name}'s daily snow report; grades against it start with the next storm.</div>` : "";
+    : RR? `<div class="muted" style="margin:0 0 12px;font-size:13px">Snowline is also logging ${RR.name}'s daily snow report; grades against it start with the next storm.</div>` : "";
   const rec = R && R.storms? `<div class="ac-hero"><div class="ac-big num">${R.within}<small>/${R.storms}</small></div><div><b>storms within 2″</b> (or 25% on big ones)<br><span class="muted">Average miss ${fmtSnow(R.avgErr)}${R.bias? ` · ran ${R.bias>1.08? Math.round((R.bias-1)*100)+"% high" : R.bias<0.92? Math.round((1-R.bias)*100)+"% low" : "about even"}` : ""}</span></div></div>`
     : `<div class="ac-hero"><div class="ac-big">🎯</div><div><b>Snowline keeps score here</b><br><span class="muted">Every morning it saves its forecast for ${esc(sn)}, then grades it against what the gauge measures. The first grades come after the next storm.</span></div></div>`;
   // 2. who has been right, by how far ahead
@@ -3981,12 +3981,12 @@ function renderTrack(){
       ${isNum(s1)? bar(s1, tk("quality-great"), "Snowline") : ""}${bar(L0.fcstSnow, tk("text-3"), "Models avg")}${bar(L0.obsSnow, tk("text"), "Measured")}
       ${(L0.obsSnow >= 2 || rl) && recapShareable(recapData())? `<button class="btn wide" style="margin:8px 0 4px" onclick="openRecapSheet()">📣 Share the storm recap</button>` : ""}
       <div class="muted" style="margin:2px 0 4px;font-size:13px">Models ranged ${fmtSnow(L0.fcstLo,0)}–${fmtSnow(L0.fcstHi,0)}${L0.closest? ` · closest: <b style="color:var(--text)">${MNAME(L0.closest.id)}</b> (${fmtSnow(L0.closest.s,0)})` : ""}</div>
-      ${st.length>1? `<div class="list" style="margin-top:6px">${st.slice(1,5).map(x=>{ const f = isNum(x.snowline?.s)? x.snowline.s : x.fcstSnow, w=verdict(f,x.obsSnow); return `<div class="li" style="min-height:40px"><span class="nm">${range(x.start,x.end)}</span><span class="muted" style="white-space:nowrap">${fmtSnow(f,0)} ${isNum(x.snowline?.s)? "Snowline" : "fcst"} · ${fmtSnow(x.obsSnow,0)} fell</span><b style="color:${w.c};margin-left:10px;font-size:12px;white-space:nowrap">${w.t}</b></div>`; }).join("")}</div>` : ""}`; }
+      ${st.length>1? `<div class="list" style="margin-top:8px">${st.slice(1,5).map(x=>{ const f = isNum(x.snowline?.s)? x.snowline.s : x.fcstSnow, w=verdict(f,x.obsSnow); return `<div class="li" style="min-height:40px"><span class="nm">${range(x.start,x.end)}</span><span class="muted" style="white-space:nowrap">${fmtSnow(f,0)} ${isNum(x.snowline?.s)? "Snowline" : "fcst"} · ${fmtSnow(x.obsSnow,0)} fell</span><b style="color:${w.c};margin-left:12px;font-size:12px;white-space:nowrap">${w.t}</b></div>`; }).join("")}</div>` : ""}`; }
   el.dataset.sv = rr? `${rr.within} of ${rr.storms} storms within 2″` : R && R.storms? `${R.within} of ${R.storms} storms within 2″` : v.status==="ok"? "Model scorecard" : "Last storms";
-  el.innerHTML = `<div class="card-h"><h2>Forecast accuracy${tipI("accuracy")}</h2></div><div class="muted" style="margin:-4px 0 10px;font-size:13px">Graded at the ${esc(sn)} snow gauge, ${fmtEl(v.station.elevFt/FT)}</div>
+  el.innerHTML = `<div class="card-h"><h2>Forecast accuracy${tipI("accuracy")}</h2></div><div class="muted" style="margin:-4px 0 12px;font-size:13px">Graded at the ${esc(sn)} snow gauge, ${fmtEl(v.station.elevFt/FT)}</div>
     ${resortHero}${rr? "" : rec}${leads}${last}
-    <a class="link" href="/accuracy" style="display:inline-block;margin:10px 0 0;font-weight:600">See every Central Oregon spot ›</a>
-    <div class="muted" style="margin-top:10px;font-size:12px">Snowline uses this: models that have been right here get more say, separately for tomorrow and the days after, and models that run wet or dry here are corrected${v.slrFix && v.slrFix!==1? `. Snow-to-water ratio tuned to this gauge (${v.slrFix>1? "+" : ""}${Math.round((v.slrFix-1)*100)}%)` : ""}.</div>`;
+    <a class="link" href="/accuracy" style="display:inline-block;margin:12px 0 0;font-weight:600">See every Central Oregon spot ›</a>
+    <div class="muted" style="margin-top:12px;font-size:12px">Snowline uses this: models that have been right here get more say, separately for tomorrow and the days after, and models that run wet or dry here are corrected${v.slrFix && v.slrFix!==1? `. Snow-to-water ratio tuned to this gauge (${v.slrFix>1? "+" : ""}${Math.round((v.slrFix-1)*100)}%)` : ""}.</div>`;
 }
 
 /* ---------- Measured snow map layer ---------- */
@@ -4026,7 +4026,7 @@ const CAM_LINKS = {
 };
 function camLinksHTML(){ const L0=S.loc; const links = CAM_LINKS[L0?.name]||[]; const road = OREGON(L0?.name||"");
   if(!links.length && !road) return "";
-  return `<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${links.map(([t,u])=>`<a class="btn" style="text-decoration:none" href="${u}" target="_blank" rel="noopener">📷 ${t} ↗</a>`).join("")}${road? `<button class="btn" id="camMapBtn">🗺️ Cameras on map</button>`:""}</div>`; }
+  return `<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${links.map(([t,u])=>`<a class="btn" style="text-decoration:none" href="${u}" target="_blank" rel="noopener">📷 ${t} ↗</a>`).join("")}${road? `<button class="btn" id="camMapBtn">🗺️ Cameras on map</button>`:""}</div>`; }
 function wireCamLinks(){ const b=$("#camMapBtn"); if(b) b.onclick=()=>{ const ch=document.querySelector('#mapLayers [data-l="lyCams"]'); if(ch && !ch.classList.contains("on")) ch.classList.add("on"); location.hash="maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([S.loc.lat,S.loc.lon],10); applyLayers(); } },350); }; }
 
 /* ---------- Slope aspect ---------- */
@@ -4117,7 +4117,7 @@ function checkSharedList(){
   let L0; try{ L0 = JSON.parse(b64d(q)).filter(x=>Array.isArray(x) && x.length===5).map(([name,lat,lon,base,top])=>({name:String(name).slice(0,80), lat:+lat, lon:+lon, base:+base, top:+top})).filter(x=>isFinite(x.lat)&&isFinite(x.lon)); }catch(e){ return; }
   history.replaceState(null,"",location.pathname+location.hash); if(!L0.length) return;
   const fresh = L0.filter(x=>!S.favs.some(f=>f.name===x.name));
-  $("#miniBox").innerHTML = `<div class="muted" style="margin-bottom:10px">Someone shared ${L0.length} spot${L0.length>1?"s":""} with you.</div><div class="list">${L0.map(x=>`<div class="li" style="min-height:40px"><span class="nm"><b>${x.name}</b></span>${S.favs.some(f=>f.name===x.name)? `<span class="muted">already saved</span>`:""}</div>`).join("")}</div>
+  $("#miniBox").innerHTML = `<div class="muted" style="margin-bottom:12px">Someone shared ${L0.length} spot${L0.length>1?"s":""} with you.</div><div class="list">${L0.map(x=>`<div class="li" style="min-height:40px"><span class="nm"><b>${x.name}</b></span>${S.favs.some(f=>f.name===x.name)? `<span class="muted">already saved</span>`:""}</div>`).join("")}</div>
     <button class="btn primary wide" id="slAdd" style="margin-top:12px" ${fresh.length?"":"disabled"}>${fresh.length? `Add ${fresh.length} to my Favorites` : "You already have all of these"}</button>`;
   $("#miniTitle").textContent = "Shared spots"; openSheet("miniSheet");
   $("#slAdd").onclick = () => { S.favs = [...S.favs, ...fresh]; store.set("favs", S.favs); updateTop(); pushSync(); closeSheet("miniSheet"); toast(`Added ${fresh.length} spot${fresh.length>1?"s":""}`); if((location.hash||"")==="#favs") renderFavs(true); };
@@ -4139,11 +4139,11 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 function renderSyncBox(){
   const el=$("#syncBox"); if(!el) return; const code=syncCode();
   el.innerHTML = code? `<div class="muted">This device syncs favorites, wax box, wax log, alerts and settings with code:</div>
-      <div class="num" style="font-size:30px;letter-spacing:3px;margin:6px 0;color:var(--ice)">${code}</div>
-      <div class="muted" style="margin-bottom:10px">Enter it on your other phone or computer under Settings → Sync. Anyone with the code can see and change these, so keep it to yourself.</div>
+      <div class="num" style="font-size:26px;letter-spacing:3px;margin:8px 0;color:var(--ice)">${code}</div>
+      <div class="muted" style="margin-bottom:12px">Enter it on your other phone or computer under Settings → Sync. Anyone with the code can see and change these, so keep it to yourself.</div>
       <div class="row" style="gap:8px;flex-wrap:nowrap"><button class="btn" id="syCopy" style="flex:1">Copy code</button><button class="btn" id="syNow" style="flex:1">Sync now</button></div>
       <button class="link" id="syOff" style="color:${tk("signal-danger")};margin-top:8px">Stop syncing on this device</button>`
-    : `<div class="muted" style="margin-bottom:10px">Keep your favorites, wax box, wax log and alerts the same on every device. No account needed.</div>
+    : `<div class="muted" style="margin-bottom:12px">Keep your favorites, wax box, wax log and alerts the same on every device. No account needed.</div>
       <button class="btn primary wide" id="syNew">Create a sync code</button>
       <div class="field" style="margin-top:12px">Already have a code?<div class="row" style="gap:8px;flex-wrap:nowrap"><input id="syIn" placeholder="ABCD-1234" autocapitalize="characters" style="min-width:0;flex:1"><button class="btn" id="syJoin">Join</button></div></div>`;
   const on=(id,f)=>{ const b=$("#"+id); if(b) b.onclick=f; };
@@ -4183,10 +4183,10 @@ function openBell(){
   const presets = [{type:"overnight", inches:4, lab:`${imp()?'4"':'10 cm'}+ overnight`}, {type:"forecast", win:"d3", inches:6, lab:`${imp()?'6"':'15 cm'}+ in the next 3 days`}, {type:"forecast", win:"d5", inches:12, lab:`${imp()?'12"':'30 cm'}+ in the next 5 days`}];
   const draw = () => { const rs = spotRules(L0.name);
     $("#miniTitle").textContent = "Snow alerts";
-    $("#miniBox").innerHTML = `<div class="muted" style="margin-bottom:10px">${L0.name} · checked every time you open Snowline${store.get("pushOn")? " and around 6am on your lock screen" : ""}.</div>
+    $("#miniBox").innerHTML = `<div class="muted" style="margin-bottom:12px">${L0.name} · checked every time you open Snowline${store.get("pushOn")? " and around 6am on your lock screen" : ""}.</div>
       <div class="chips">${presets.map((p,i)=>{ const on = rs.some(r=>r.type===p.type && (r.win||"d3")===(p.win||"d3") && Math.abs(r.inches-p.inches)<0.1); return `<button data-p="${i}" class="${on?"on":""}">${on?"✓ ":"+ "}${p.lab}</button>`; }).join("")}</div>
       ${rs.length? `<div class="grp">Alerts for this spot</div><div class="list">${rs.map(r=>`<div class="li"><span class="nm"><b>${ruleLabel(r).replace(/^[^:]+:\s*/,"")}</b></span><button class="link" data-rm="${encodeURIComponent(JSON.stringify(r))}" style="color:${tk("signal-danger")}">Remove</button></div>`).join("")}</div>`:""}
-      ${known? "" : `<div class="muted" style="margin-top:10px">Adding an alert also saves this spot to your Favorites, so Snowline can check it.</div>`}
+      ${known? "" : `<div class="muted" style="margin-top:12px">Adding an alert also saves this spot to your Favorites, so Snowline can check it.</div>`}
       <button class="btn wide" id="bellAll" style="margin-top:12px">All alerts and lock-screen settings</button>`;
     $("#miniBox").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ const p=presets[+b.dataset.p]; let r=alertRules(); const same = x=>x.spot===L0.name && x.type===p.type && (x.win||"d3")===(p.win||"d3") && Math.abs(x.inches-p.inches)<0.1;
       if(r.some(same)) r=r.filter(x=>!same(x)); else { r.push({spot:L0.name, type:p.type, inches:p.inches, win:p.win||"d3"}); if(!S.favs.some(f=>f.name===L0.name) && !PRESETS.some(x=>x.name===L0.name)){ S.favs.unshift({...L0}); store.set("favs",S.favs); updateTop(); } toast("Alert added"); }
@@ -4296,7 +4296,7 @@ function stationChartSVG(s){
 function nearbyStationsHTML(st){
   if(!st || st.length<2) return "";
   return `<details class="nb"><summary>View ${st.length} nearby stations</summary><div class="list">${st.map(s=>`<div class="li" style="min-height:48px"><span class="nm"><b>${s.name}</b><small>${Math.round(s.km*0.621)} mi · ${Math.round(s.elevFt).toLocaleString()} ft${s.elevFt && S.loc? ` (${s.elevFt>=S.loc.top? "at or above summit" : Math.round((S.loc.top-s.elevFt)/100)*100+" ft below summit"})`:""}</small></span>
-    <span class="nb-v"><b>${isNum(s.depth)? fmtSnow(s.depth,0):"—"}</b><small>${isNum(s.new24)? "+"+fmtSnow(s.new24,0)+" 24h" : ""}${isNum(s.new72)&&s.new72>=1? " · +"+fmtSnow(s.new72,0)+" 72h":""}</small></span></div>`).join("")}</div><div class="muted" style="font-size:11px;margin-top:6px">USDA NRCS SNOTEL · measured snow depth</div></details>`;
+    <span class="nb-v"><b>${isNum(s.depth)? fmtSnow(s.depth,0):"—"}</b><small>${isNum(s.new24)? "+"+fmtSnow(s.new24,0)+" 24h" : ""}${isNum(s.new72)&&s.new72>=1? " · +"+fmtSnow(s.new72,0)+" 72h":""}</small></span></div>`).join("")}</div><div class="muted" style="font-size:11px;margin-top:8px">USDA NRCS SNOTEL · measured snow depth</div></details>`;
 }
 
 /* ---------- cams card (spot page) + favorite cams ---------- */
@@ -4334,7 +4334,7 @@ async function renderCamCard(){
     card.innerHTML = `<div class="card-h"><h2>Cams</h2>${cams.length? `<div class="seg sm" id="camSeg">${[["list","List"],["grid","Grid"]].concat(cams.some(c=>isNum(c.lat))? [["map","Map"]] : []).map(([k,l])=>`<button data-cv="${k}" class="${v===k?"on":""}">${l}</button>`).join("")}</div>`:""}</div>
       ${resort}
       ${cams.length? (v==="map"? `<div class="cmap-wrap" id="camWrap"><div id="camMini"></div><button class="cmap-fs" id="camFs" aria-label="Full screen map">⤢</button></div>` : `<div class="cams-${v}">${(S.camAll? cams : cams.slice(0,4)).map(c=>camTile(c, v==="list")).join("")}</div>${!S.camAll && cams.length > 4? `<button class="btn cam-more" id="camMore">Show all ${cams.length} cams</button>` : ""}`) : ""}
-      ${cams.length && rc.length? `<div class="muted" style="font-size:11px;margin-top:6px"><a href="${rc[0].page.split("webcam-modal")[0]}" target="_blank" rel="noopener">More ${rc[0].src} cams ↗</a></div>` : ""}`;
+      ${cams.length && rc.length? `<div class="muted" style="font-size:11px;margin-top:8px"><a href="${rc[0].page.split("webcam-modal")[0]}" target="_blank" rel="noopener">More ${rc[0].src} cams ↗</a></div>` : ""}`;
     const more = card.querySelector("#camMore"); if(more) more.onclick = ()=>{ S.camAll = true; draw(); };
     card.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{ store.set("camView", b.dataset.cv); draw(); });
     wireCamStars(card, draw);
@@ -4408,10 +4408,10 @@ async function openMtnSnow(){
     <div class="ms-row ms-op"><span class="muted">Opacity</span><input type="range" id="msOp" min="20" max="100" value="${S.msOp||80}"><span class="muted" id="msHi"></span></div></div>`;
   const close = ()=>{ d.remove(); document.body.style.overflow = ""; };
   d.querySelector(".np-bar button").onclick = close; document.body.appendChild(d); document.body.style.overflow = "hidden";
-  try{ await needMap(); }catch(e){ d.querySelector("#msMap").innerHTML = `<div class="muted" style="padding:30px">Couldn't load the map.</div>`; return; }
+  try{ await needMap(); }catch(e){ d.querySelector("#msMap").innerHTML = `<div class="muted" style="padding:32px">Couldn't load the map.</div>`; return; }
   let j; try{ j = await api(`/mtnsnow?lat=${L0.lat.toFixed(3)}&lon=${L0.lon.toFixed(3)}`); }catch(e){}
   const box = d.querySelector("#msMap"); if(!document.body.contains(d)) return;
-  if(!j?.grids){ box.innerHTML = `<div class="muted" style="padding:30px">Couldn't get the mountain forecast right now. Try again in a minute.</div>`; return; }
+  if(!j?.grids){ box.innerHTML = `<div class="muted" style="padding:32px">Couldn't get the mountain forecast right now. Try again in a minute.</div>`; return; }
   box.innerHTML = ""; const m = L.map(box, {zoomControl:false, attributionControl:true, zoomSnap:0.25}).fitBounds(j.bounds, {padding:[0,0]});
   m.setZoom(m.getZoom() + 0.25, {animate:false});
   L.tileLayer(SAT_TILES, {maxZoom:17, attribution:"Esri imagery"}).addTo(m);
@@ -4564,7 +4564,7 @@ async function renderTrailMaps(){
       return `<div class="tm-tile"><button class="tm-open" data-i="${i}">${th? `<img src="${th}" alt="">` : `<span class="tm-ph">🗺️<small>Tap to open</small></span>`}</button>
         <div class="tm-cap"><b>${esc(t.name)}</b><button class="tm-dl ${saved[i]?"on":""}" data-s="${i}">${saved[i]? "✓ Saved offline" : "⤓ Download offline"}</button></div></div>`; }).join("")}</div>`
     : `<a class="cam-resort" href="${site}" target="_blank" rel="noopener"><span class="cam-ic">🗺️</span><span><b>Trail map on ${siteHost(site)}</b><small>The resort's current lift and trail map</small></span><span style="color:var(--ice)">↗</span></a>`}
-    ${maps.length? `<div class="muted" style="font-size:11px;margin-top:6px">From ${[...new Set(maps.map(t=>t.by))].join(", ")}. Downloaded maps open with no signal.</div>` : ""}`;
+    ${maps.length? `<div class="muted" style="font-size:11px;margin-top:8px">From ${[...new Set(maps.map(t=>t.by))].join(", ")}. Downloaded maps open with no signal.</div>` : ""}`;
   card.querySelectorAll(".tm-open").forEach(b=>b.onclick=()=>tmViewer(maps[+b.dataset.i]));
   card.querySelectorAll(".tm-dl").forEach(b=>b.onclick=async()=>{ const t = maps[+b.dataset.s];
     if(b.classList.contains("on")){ if(confirm(`Remove the offline copy of ${t.name}?`)){ await tmUnsave(t); renderTrailMaps(); } return; }
@@ -4703,7 +4703,7 @@ async function openRecapSheet(){
   const msg = R.st.obsSnow > R.said + 2? `${fmtSnow(R.st.obsSnow,0)} fell at ${place}! Even more than the ${fmtSnow(R.said,0)} forecast ❄️` : `${R.who} ${fmtSnow(R.said,0)} for ${place}, and ${fmtSnow(R.st.obsSnow,0)} fell. ${R.close? "Called it 🎯" : ""}`.trim();
   const draw = async () => { box.innerHTML = `<div class="loading"><div class="spin"></div>Making your recap…</div>`;
     const cv = await drawRecapCard(fmt); const blob = await new Promise(r=>cv.toBlob(r,"image/png")); if(url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); file = new File([blob], "snowline-storm-recap.png", {type:"image/png"});
-    box.innerHTML = `<div class="seg sm" id="shFmt" style="margin-bottom:10px"><button data-f="post" class="${fmt==="post"?"on":""}">Post</button><button data-f="story" class="${fmt==="story"?"on":""}">Story</button></div>
+    box.innerHTML = `<div class="seg sm" id="shFmt" style="margin-bottom:12px"><button data-f="post" class="${fmt==="post"?"on":""}">Post</button><button data-f="story" class="${fmt==="story"?"on":""}">Story</button></div>
       <img src="${url}" alt="Storm recap" style="width:100%;${fmt==="story"? "max-height:58vh;object-fit:contain;" : ""}border-radius:16px;display:block;background:${tk("ink-000")}">
       <textarea id="shMsg" rows="2" class="sh-msg">${esc(msg)}</textarea>
       <div class="row" style="gap:8px;flex-wrap:nowrap;margin-top:8px"><button class="btn primary" id="shImg" style="flex:1">Send to friends</button><button class="btn" id="shLink" style="flex:0 0 auto">Copy link</button></div>`;
@@ -4788,7 +4788,7 @@ async function openShareSheet(){
     box.innerHTML = `<div class="loading"><div class="spin"></div>Making your card…</div>`;
     const cv = await drawPowderCard(fmt); const blob = await new Promise(r=>cv.toBlob(r,"image/png")); if(url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
     file = new File([blob], `snowline-${place.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.png`, {type:"image/png"});
-    box.innerHTML = `<div class="seg sm" id="shFmt" style="margin-bottom:10px"><button data-f="post" class="${fmt==="post"?"on":""}">Post</button><button data-f="story" class="${fmt==="story"?"on":""}">Story</button></div>
+    box.innerHTML = `<div class="seg sm" id="shFmt" style="margin-bottom:12px"><button data-f="post" class="${fmt==="post"?"on":""}">Post</button><button data-f="story" class="${fmt==="story"?"on":""}">Story</button></div>
       <img src="${url}" alt="Snow card" style="width:100%;${fmt==="story"? "max-height:58vh;object-fit:contain;" : ""}border-radius:16px;display:block;background:${tk("ink-000")}">
       <textarea id="shMsg" rows="2" class="sh-msg">${esc(hype)}</textarea>
       <div class="row" style="gap:8px;flex-wrap:nowrap;margin-top:8px"><button class="btn primary" id="shImg" style="flex:1">Send to friends</button><button class="btn" id="shLink" style="flex:0 0 auto">Copy link</button></div>
@@ -4962,8 +4962,8 @@ $("#q").oninput = e => { clearTimeout(qT); const q = e.target.value.trim(), seq 
     if(areas.length) h += `<div class="grp">Ski areas</div><div class="list">${areas.map((a,i)=>areaRow(a,i)).join("")}</div>`;
     if(nearby.length) h += `<div class="grp">${P.kind==="n"? "Nordic areas" : P.kind==="a"? "Ski resorts" : "Ski areas"} near ${esc(nearName)}</div><div class="list">${nearby.map((x,i)=>areaRow(x.a, areas.length+i, x.d)).join("")}</div>`;
     if(places.length) h += `<div class="grp">Towns and peaks</div><div class="list">${places.map((x,i)=>`<button class="li" data-i="${i}"><span class="nm"><b>${esc(x.name)}</b><small>${[x.admin1,x.country_code].filter(Boolean).join(", ")} · ${Math.round((x.elevation||0)*FT).toLocaleString()} ft · pick a point</small></span></button>`).join("")}</div>`;
-    if(!h) h = `<div class="muted" style="padding:10px 2px">${AREAS.rows? "No matches yet. Try a town name, like “Bozeman xc” or “ski near Salt Lake City”." : "Searching…"}</div>`;
-    if(A.length && AREAS.src) h += `<div class="muted" style="font-size:11px;margin:10px 2px 0">Ski areas from OpenSkiMap.org · © OpenStreetMap contributors</div>`;
+    if(!h) h = `<div class="muted" style="padding:12px 2px">${AREAS.rows? "No matches yet. Try a town name, like “Bozeman xc” or “ski near Salt Lake City”." : "Searching…"}</div>`;
+    if(A.length && AREAS.src) h += `<div class="muted" style="font-size:11px;margin:12px 2px 0">Ski areas from OpenSkiMap.org · © OpenStreetMap contributors</div>`;
     $("#res").innerHTML = h; bindSpotRows($("#res"));
     $("#res").querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>pickArea(A[+b.dataset.area]));
     $("#res").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ const x=places[+b.dataset.i]; closeSheet("locSheet"); openPicker(x.latitude, x.longitude, `${x.name}${x.admin1?", "+x.admin1:""}`, Math.round((x.elevation||0)*FT)); });
@@ -5138,7 +5138,7 @@ async function openUsage(){
       <div class="grp">What they open</div>${bars(top(r.opens, OPEN_NAMES, 6), OPEN_NAMES)}
       <div class="grp">When</div>${bars(when.filter(w => w[1]))}
       <div class="grp">How long</div>${bars(["<30s","30s-2m","2-5m","5m+"].map(k => [k, r.dur?.[k] || 0]).filter(w => w[1]), {"<30s":"Under 30 seconds","30s-2m":"30 sec – 2 min","2-5m":"2–5 min","5m+":"Over 5 min"})}
-      <p class="muted" style="font-size:12px;margin-top:14px">Anonymous counts only: no names, IDs or locations. Each visit counts a card once if it was on screen for a moment. Your own devices with owner tools on aren't counted.</p>`;
+      <p class="muted" style="font-size:12px;margin-top:16px">Anonymous counts only: no names, IDs or locations. Each visit counts a card once if it was on screen for a moment. Your own devices with owner tools on aren't counted.</p>`;
   }catch(e){ $("#tipBox").innerHTML = `<p>Couldn't load usage right now.</p>`; }
 }
 $("#setUsage") && ($("#setUsage").onclick = () => { closeSheet("setSheet"); openUsage(); });

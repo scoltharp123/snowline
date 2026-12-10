@@ -12,7 +12,7 @@ function fxOpenReal(tab0 = "tot"){
     <div class="chartbox fx-sub"><canvas id="cFXp"></canvas></div>
     <div class="legend sl-leg" id="fxLeg"></div>
     <div class="fx-read" id="fxRead"></div>
-    <p class="muted" id="fxNote" style="font-size:12px;margin:6px 0 12px"></p>
+    <p class="muted" id="fxNote" style="font-size:12px;margin:8px 0 12px"></p>
     <button class="btn wide" id="fxClose">Done</button></div>`;
   sh.classList.add("on"); document.body.style.overflow = "hidden";
   const kc = {snow:tk("glacier"), mix:tk("quality-epic"), rain:tk("quality-good"), none:"transparent"};
