@@ -467,16 +467,37 @@ const SECTIONS = [   // the rest live in groups or sheets: hourly (sheet), model
 S.open = new Set(store.get("open", []));
 
 const grp = (id, title, inner) => `<details class="sec gsec" data-sec="${id}" ${S.open.has(id)?"open":""}><summary><span class="ttl">${title}</span><span class="sv" id="sv-${id}"></span></summary><div class="grp-b">${inner}</div></details>`;
+// a folded section's closed row says the one thing worth knowing inside it, not its own name again
+function foldPreview(g){
+  const t = (g.querySelector(".grp-b")?.textContent || "").replace(/\s+/g," "), m = re => (t.match(re) || [])[0] || "";
+  switch(g.dataset.sec){
+    case "f-groom": { const x = t.match(/(\d+)\s*of (\d+) trails groomed/); return x? `${x[1]} of ${x[2]} groomed` : ""; }
+    case "f-glide": return m(/(Fastest|Fast|Medium glide|Slow|Sticky)[^·]*?\d{1,2}[ap](–\d{1,2}[ap])?/).trim();
+    case "f-mtn": { try{ const L = liftHolds(localToday()).filter(x=>x.p >= 0.35).sort((a,b)=>b.p-a.p); return !L.length? "No wind holds expected" : `${L[0].n}${L.length>1? ` +${L.length-1}` : ""}: ${L[0].p >= 0.65? "likely" : "possible"} hold`; }catch(e){ return ""; } }
+    case "f-cams": { const n = g.querySelectorAll("#camCard img, #camCard [data-cam]").length; return n? `${n} live` : ""; }
+    case "f-hour": { const C = S.ctx?.C; if(!C) return ""; const c = C.cons[C.nowIdx]; return isNum(c?.Te)? `${fmtT(c.Te)} now` : ""; }
+    case "f-daily": return "15 days";
+  }
+  return "";
+}
 /* Keep each group honest: hide it when nothing inside has content, and list what's inside on the closed row */
 function tidyGroups(){
   document.querySelectorAll("details.gsec").forEach(g=>{
     const cards = [...g.querySelectorAll(".grp-b > section.card")].filter(c=> !c.hidden && (c.firstElementChild || c.textContent.trim()));
     g.hidden = !cards.length;
     const names = [...new Set(cards.map(c=> (c.dataset.sv || c.querySelector("h2")?.textContent || "").replace(/ⓘ/g,"").replace(/\s*·.*$/,"").trim()).filter(Boolean))];
-    const sv = g.querySelector(".sv"); if(sv) sv.textContent = names.slice(0,3).join(" · ") + (names.length>3? ` +${names.length-3}` : "");
+    const sv = g.querySelector(".sv"); if(sv) sv.textContent = /^f-/.test(g.dataset.sec)? foldPreview(g) : names.slice(0,3).join(" · ") + (names.length>3? ` +${names.length-3}` : "");
   });
 }
 let tidyQ = 0; new MutationObserver(()=>{ if(!tidyQ) tidyQ = requestAnimationFrame(()=>{ tidyQ = 0; tidyGroups(); }); }).observe(document.getElementById("app"), {childList:true, subtree:true, attributes:true, attributeFilter:["hidden"]});
+// The answer's facts: what fell (measured when the snow plot or a nearby sensor has it) and what's coming in 5 days
+function answerFacts(C, e){
+  const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
+  const meas = !!(ob && isNum(ob.new24)), n24 = meas? ob.new24 : C.past24;
+  const v5 = C.consDays.slice(0,5).map(d=>d.n? d.day+d.night : null), n5 = v5.filter(v=>v!=null).length >= 3? v5.reduce((a,v)=>a+(v||0),0) : null;
+  const cell = (v, l) => `<div><b>${isNum(v)? fmtSnow(v, 0) : "—"}</b><small>${l}</small></div>`;
+  return `<div class="ans-f">${cell(n24, meas? "Last 24 hours, measured" : "Last 24 hours")}${cell(n5, "Next 5 days")}</div>`;
+}
 function render(){
   if(!S.data) return;
   if(!render.warmed){ render.warmed = true; warmLibs(); }
@@ -540,6 +561,7 @@ function render(){
   ${goodMorningHTML(C, SIM)}
   <div id="nwsAlerts"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
+  ${verdict? `<div class="answer">${verdict}</div>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
@@ -555,16 +577,18 @@ function render(){
   ${verdict? "" : `<div id="ncStrip"></div>`}
 <div id="rateStrip"></div><div id="rcptStrip"></div>
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
-     return verdict || callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
+     return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
   ${a2hsHTML()}
   ${isBach() && isAlp()? `<section class="card news" id="newsCard" hidden></section>` : ""}
-  ${!isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
-  ${S.loc?.name==="Mt. Bachelor, OR" && isAlp()? `<section class="card" id="mtnCard"></section>` : ""}
-  ${!isAlp() && S.mode!=="bc"? `<section class="card" id="glideCard"></section>` : ""}
-  <section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>
-  <section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>
-  <section class="card" id="camCard"></section>
+  <div class="folds">
+  ${!isAlp()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
+  ${S.loc?.name==="Mt. Bachelor, OR" && isAlp()? grp("f-mtn", "Lifts & wind", `<section class="card" id="mtnCard"></section>`) : ""}
+  ${!isAlp() && S.mode!=="bc"? grp("f-glide", "Glide", `<section class="card" id="glideCard"></section>`) : ""}
+  ${grp("f-hour", "Hourly", `<section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>`)}
+  ${grp("f-daily", "Daily", `<section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>`)}
+  ${grp("f-cams", "Cams", `<section class="card" id="camCard"></section>`)}
+  </div>
   <div class="more-h" id="moreH">More for this spot</div>
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
     <section class="card" id="reportCard"></section>

@@ -37,6 +37,7 @@ for (const spot of ['Mt. Bachelor, OR','Mt. Bachelor Nordic Center, OR','Meissne
     C.days.slice(0, 10).forEach((d, k) => { const h = dayPeekHTML(d); const cell = h.match(/<span>Snow<\/span><b class="num">([^<]*)</)?.[1]; const bar = day(k) < 0.5? 0 : n(day(k));
       if(bar >= 1) ok(inRange(cell, bar), `panel ${d}: "${cell}" vs bar ${bar}`); else ok(!/\d/.test(cell||"") || /up to 1/.test(cell), `panel ${d}: "${cell}" on a 0 day`); });
     // 3. Daily list snow agrees with the bar
+    document.querySelectorAll('details.gsec').forEach(d => d.open = true);   // detail sections are folded by default: open them to read what a user would see
     document.querySelectorAll('#dailyList .dl-day[data-d]').forEach(row => { const k = C.days.indexOf(row.dataset.d); if(k < 0) return; const bar = day(k) < 0.5? 0 : n(day(k));
       const txt = row.innerText.split('\n').filter(x => /″|"/.test(x)).pop() || ''; ok(inRange(txt, bar) || (bar === 0 && /^0/.test(txt.trim())), `daily ${row.dataset.d}: "${txt.trim()}" vs bar ${bar}`); });
     // 4. what the alerts server is sent (fc store) = the bars
