@@ -3502,28 +3502,46 @@ const SLOPE_COLORS = [[27,30,[248,231,28]],[30,32,[247,165,35]],[32,35,[239,108,
 const SLOPE_GENTLE = [[5,15,[134,239,172]],[15,22,[74,222,128]],[22,27,[190,242,100]]];   // "All slopes": gentle terrain too
 const slopeAll = () => !!store.get("slopeAll", 0), slopeBands = () => slopeAll()? [...SLOPE_GENTLE, ...SLOPE_COLORS] : SLOPE_COLORS;
 const AWS_DEM = (z,x,y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const USGS_DEM = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage";
+function paintDem(tile, H, z, ty, paint){
+  const n = 2**z, latRad = Math.atan(Math.sinh(Math.PI*(1-2*(ty+.5)/n))), px = 40075016.686*Math.cos(latRad)/(256*n);
+  const ctx = tile.getContext("2d"), out = ctx.createImageData(256,256), o = out.data;
+  for(let y=1;y<255;y++) for(let x=1;x<255;x++){
+    const i=y*256+x; const dzdx=(H[i+1]-H[i-1])/(2*px), dzdn=-(H[i+256]-H[i-256])/(2*px);
+    const slope = Math.atan(Math.hypot(dzdx,dzdn))*180/Math.PI, aspect = (Math.atan2(-dzdx,-dzdn)*180/Math.PI+360)%360;
+    const c = paint(slope, aspect); if(c){ o[i*4]=c[0]; o[i*4+1]=c[1]; o[i*4+2]=c[2]; o[i*4+3]=c[3]; }
+  }
+  ctx.putImageData(out,0,0);
+}
+// USGS 3DEP heights for one tile (lidar, up to 1 m, where flown). Slow (~10 s) the first time, so tiles show the standard
+// 10 m shading at once and sharpen when this arrives; saved on the phone afterwards. null if anything looks wrong.
+async function usgsHeights(z, x, y){
+  const R = 20037508.342789244, span = 2*R/2**z, x0 = -R + x*span, y1 = R - y*span;
+  const url = `${USGS_DEM}?bbox=${[x0, y1-span, x0+span, y1].map(v=>v.toFixed(2)).join(",")}&bboxSR=3857&imageSR=3857&size=256,256&format=bsq&pixelType=F32&noData=-99999&interpolation=RSP_BilinearInterpolation&f=image`;
+  let buf = null, cache = null;
+  try{ cache = await caches.open("sl-dem"); const hit = await cache.match(url); if(hit) buf = await hit.arrayBuffer(); }catch(e){}
+  if(!buf){ try{ const r = await fetch(url, {signal: AbortSignal.timeout(25000)}); if(!r.ok) return null; buf = await r.arrayBuffer(); }catch(e){ return null; } }
+  if(buf.byteLength < 65536*4) return null;
+  const H = new Float32Array(65536), dv = new DataView(buf); let good = 0;
+  for(let i=0;i<65536;i++){ const v = dv.getFloat32(i*4, true); H[i] = v; if(i % 97 === 0 && v > -500 && v < 9000 && (v === 0 || Math.abs(v) > 1e-3)) good++; }
+  if(good / Math.ceil(65536/97) < 0.95) return null;   // no lidar here / no data: keep the standard tile
+  try{ cache?.put(url, new Response(buf, {headers:{"content-type":"application/octet-stream"}})); }catch(e){}
+  return H;
+}
 function demTile(coords, paint){
   const tile = document.createElement("canvas"); tile.width = tile.height = 256;
   const img = new Image(); img.crossOrigin = "anonymous";
-  let crop = null, tries = 0;   // crop: [sx, sy, size] when reading a quarter of a lower-zoom tile
-  // close in (z15–16): USGS 3DEP lidar where it exists (up to 1 m); any failure falls back to the standard 10 m tiles
-  const fallback = () => { const z = coords.z; if(z <= 15){ img.src = AWS_DEM(z, coords.x, coords.y); } else { const d = 2**(z-15); crop = [(coords.x % d)*256/d, (coords.y % d)*256/d, 256/d]; img.src = AWS_DEM(15, Math.floor(coords.x/d), Math.floor(coords.y/d)); } };
+  const z = coords.z, d = z > 15? 2**(z-15) : 1, crop = d > 1? [(coords.x % d)*256/d, (coords.y % d)*256/d, 256/d] : null;   // the standard tiles stop at 15
   img.onload = () => { try{
       const cx = document.createElement("canvas"); cx.width=cx.height=256; const g=cx.getContext("2d"); g.imageSmoothingEnabled = true; crop? g.drawImage(img, crop[0], crop[1], crop[2], crop[2], 0, 0, 256, 256) : g.drawImage(img,0,0);
       const src = g.getImageData(0,0,256,256).data, H = new Float32Array(65536);
       for(let i=0;i<65536;i++){ H[i] = src[i*4]*256 + src[i*4+1] + src[i*4+2]/256 - 32768; }
-      const n = 2**coords.z, latRad = Math.atan(Math.sinh(Math.PI*(1-2*(coords.y+.5)/n)));
-      const px = 40075016.686*Math.cos(latRad)/(256*n);
-      const ctx = tile.getContext("2d"), out = ctx.createImageData(256,256), o = out.data;
-      for(let y=1;y<255;y++) for(let x=1;x<255;x++){
-        const i=y*256+x; const dzdx=(H[i+1]-H[i-1])/(2*px), dzdn=-(H[i+256]-H[i-256])/(2*px);
-        const slope = Math.atan(Math.hypot(dzdx,dzdn))*180/Math.PI, aspect = (Math.atan2(-dzdx,-dzdn)*180/Math.PI+360)%360;
-        const c = paint(slope, aspect); if(c){ o[i*4]=c[0]; o[i*4+1]=c[1]; o[i*4+2]=c[2]; o[i*4+3]=c[3]; }
-      }
-      ctx.putImageData(out,0,0);
-    }catch(e){} tile._done(null, tile); };
-  img.onerror = () => { if(tries++ === 0 && coords.z >= 15){ fallback(); return; } tile._done(null, tile); };
-  if(coords.z >= 15) img.src = `/api/dem/${coords.z}/${coords.x}/${coords.y}.png`; else img.src = AWS_DEM(coords.z, coords.x, coords.y);
+      paintDem(tile, H, z, coords.y, paint);
+    }catch(e){} tile._done(null, tile);
+    if(z >= 15) usgsHeights(z, coords.x, coords.y).then(H => { if(H && tile.isConnected !== false) paintDem(tile, H, z, coords.y, paint); });   // sharpen up close
+  };
+  img.onerror = () => tile._done(null, tile);
+  img.src = d > 1? AWS_DEM(15, Math.floor(coords.x/d), Math.floor(coords.y/d)) : AWS_DEM(z, coords.x, coords.y);
   return tile;
 }
 function makeDemLayer(paint){
