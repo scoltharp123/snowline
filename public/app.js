@@ -1759,7 +1759,7 @@ const AVY = {1:["Low","#50b848"],2:["Moderate","#fff200"],3:["Considerable","#f7
 let bigMap, gridLayer, radarLayers = [], radarTimer, avyLayer, mapLegend;
 function initBigMap(){
   if(!bigMap){
-    bigMap = L.map("bigmap", {zoomControl:true, maxZoom:15}).setView([S.loc?.lat||44, S.loc?.lon||-121.6], 9);
+    bigMap = L.map("bigmap", {zoomControl:true, maxZoom:16}).setView([S.loc?.lat||44, S.loc?.lon||-121.6], 9);
     bigMapChrome();
     $("#gridGo").onclick = () => drawGrid(true);
     bigMap.on("click", e=>{ openPicker(e.latlng.lat, e.latlng.lng, "Custom spot", null); });
@@ -1785,9 +1785,9 @@ function applyLayers(){ setTimeout(renderMapKey);
 
 /* ---------- Big map: Topo / Satellite basemap and full screen ---------- */
 function bigMapChrome(){
-  const layers = { dark: L.layerGroup([L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}",{maxZoom:15, attribution:"Esri, USGS"}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:15, opacity:.55}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:15, pane:"labelsTop"})]),
-    topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:15, attribution:"© OpenStreetMap, SRTM | © OpenTopoMap"}),
-    sat: L.layerGroup([L.tileLayer(SAT_TILES,{maxZoom:15, attribution:SAT_ATTR}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:15, opacity:.9})]) };
+  const layers = { dark: L.layerGroup([L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}",{maxZoom:16, maxNativeZoom:15, attribution:"Esri, USGS"}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16, maxNativeZoom:15, opacity:.55}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16, maxNativeZoom:15, pane:"labelsTop"})]),
+    topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:16, maxNativeZoom:15, attribution:"© OpenStreetMap, SRTM | © OpenTopoMap"}),
+    sat: L.layerGroup([L.tileLayer(SAT_TILES,{maxZoom:16, maxNativeZoom:15, attribution:SAT_ATTR}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:16, maxNativeZoom:15, opacity:.9})]) };
   if(!bigMap.getPane("labelsTop")){ bigMap.createPane("labelsTop"); bigMap.getPane("labelsTop").style.zIndex = 450; bigMap.getPane("labelsTop").style.pointerEvents = "none"; }
   let cur = store.get("bigBase2","dark"); if(!layers[cur]) cur="dark"; layers[cur].addTo(bigMap);
   const Base = L.Control.extend({ onAdd(){ const d=L.DomUtil.create("div","map-base"); L.DomEvent.disableClickPropagation(d);
@@ -1878,7 +1878,7 @@ async function startRadar(){
     const j = await getJSON("https://api.rainviewer.com/public/weather-maps.json");
     const frames = [...(j.radar?.past||[]), ...(j.radar?.nowcast||[])].slice(-12);
     if(!frames.length) throw 0;
-    radarLayers = frames.map(f=>L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {opacity:0, maxNativeZoom:7, maxZoom:15, attribution:"Radar © RainViewer"}).addTo(bigMap));
+    radarLayers = frames.map(f=>L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {opacity:0, maxNativeZoom:7, maxZoom:16, attribution:"Radar © RainViewer"}).addTo(bigMap));
     let k = 0;
     radarTimer = setInterval(()=>{ radarLayers.forEach((l,i)=>l.setOpacity(i===k? .7 : 0)); const t = new Date(frames[k].time*1000); $("#radarTime").textContent = "Radar " + t.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); k = (k+1) % radarLayers.length; }, 600);
   }catch(e){ $("#radarTime").textContent = "Radar unavailable"; }
@@ -3499,11 +3499,17 @@ function renderBC(){
 
 /* ---------- Backcountry map layers (computed from open terrain tiles) ---------- */
 const SLOPE_COLORS = [[27,30,[248,231,28]],[30,32,[247,165,35]],[32,35,[239,108,0]],[35,45,[229,57,53]],[45,50,[142,36,170]],[50,90,[40,40,40]]];
+const SLOPE_GENTLE = [[5,15,[134,239,172]],[15,22,[74,222,128]],[22,27,[190,242,100]]];   // "All slopes": gentle terrain too
+const slopeAll = () => !!store.get("slopeAll", 0), slopeBands = () => slopeAll()? [...SLOPE_GENTLE, ...SLOPE_COLORS] : SLOPE_COLORS;
+const AWS_DEM = (z,x,y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 function demTile(coords, paint){
   const tile = document.createElement("canvas"); tile.width = tile.height = 256;
   const img = new Image(); img.crossOrigin = "anonymous";
+  let crop = null, tries = 0;   // crop: [sx, sy, size] when reading a quarter of a lower-zoom tile
+  // close in (z15–16): USGS 3DEP lidar where it exists (up to 1 m); any failure falls back to the standard 10 m tiles
+  const fallback = () => { const z = coords.z; if(z <= 15){ img.src = AWS_DEM(z, coords.x, coords.y); } else { const d = 2**(z-15); crop = [(coords.x % d)*256/d, (coords.y % d)*256/d, 256/d]; img.src = AWS_DEM(15, Math.floor(coords.x/d), Math.floor(coords.y/d)); } };
   img.onload = () => { try{
-      const cx = document.createElement("canvas"); cx.width=cx.height=256; const g=cx.getContext("2d"); g.drawImage(img,0,0);
+      const cx = document.createElement("canvas"); cx.width=cx.height=256; const g=cx.getContext("2d"); g.imageSmoothingEnabled = true; crop? g.drawImage(img, crop[0], crop[1], crop[2], crop[2], 0, 0, 256, 256) : g.drawImage(img,0,0);
       const src = g.getImageData(0,0,256,256).data, H = new Float32Array(65536);
       for(let i=0;i<65536;i++){ H[i] = src[i*4]*256 + src[i*4+1] + src[i*4+2]/256 - 32768; }
       const n = 2**coords.z, latRad = Math.atan(Math.sinh(Math.PI*(1-2*(coords.y+.5)/n)));
@@ -3516,13 +3522,13 @@ function demTile(coords, paint){
       }
       ctx.putImageData(out,0,0);
     }catch(e){} tile._done(null, tile); };
-  img.onerror = () => tile._done(null, tile);
-  img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${coords.z}/${coords.x}/${coords.y}.png`;
+  img.onerror = () => { if(tries++ === 0 && coords.z >= 15){ fallback(); return; } tile._done(null, tile); };
+  if(coords.z >= 15) img.src = `/api/dem/${coords.z}/${coords.x}/${coords.y}.png`; else img.src = AWS_DEM(coords.z, coords.x, coords.y);
   return tile;
 }
 function makeDemLayer(paint){
   const Layer = L.GridLayer.extend({ createTile(coords, done){ const t = demTile(coords, paint); t._done = done; return t; } });
-  return new Layer({minZoom:11, maxNativeZoom:14, maxZoom:16, opacity:.62, attribution:"Terrain: Mapzen/AWS terrain tiles"});
+  return new Layer({minZoom:11, maxNativeZoom:16, maxZoom:16, opacity:.62, attribution:"Terrain: USGS 3DEP, Mapzen/AWS terrain tiles"});
 }
 let slopeLayer, windLayer;
 function windLoadInfo(){
@@ -3534,7 +3540,7 @@ function windLoadInfo(){
 }
 function applyBackcountry(){
   const on = id => !!document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.contains("on");
-  if(on("lySlope")){ if(!slopeLayer) slopeLayer = makeDemLayer((s)=>{ for(const [a,b,c] of SLOPE_COLORS) if(s>=a && s<b) return [...c,190]; return null; }); slopeLayer.addTo(bigMap); } else if(slopeLayer) slopeLayer.remove();
+  if(on("lySlope")){ if(!slopeLayer){ const B = slopeBands(); slopeLayer = makeDemLayer((s)=>{ for(const [a,b,c] of B) if(s>=a && s<b) return [...c, a < 27? 140 : 190]; return null; }); } slopeLayer.addTo(bigMap); } else if(slopeLayer) slopeLayer.remove();
   if(on("lyAspect")){ if(!aspectLayer) aspectLayer = makeDemLayer(aspectPaint); aspectLayer.addTo(bigMap); } else if(aspectLayer) aspectLayer.remove();
   const wi = windLoadInfo();
   if(on("lyWind") && wi){ if(windLayer) windLayer.remove();
@@ -3886,7 +3892,7 @@ function startSat(){
   if(satTimer || !bigMap) return;
   const base = Date.now()-35*60e3; const frames=[];
   for(let k=5;k>=0;k--){ const t=new Date(base-k*10*60e3); t.setUTCMinutes(Math.floor(t.getUTCMinutes()/10)*10,0,0); frames.push(t); }
-  satLayers = frames.map(t=>L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-West_ABI_GeoColor/default/${t.toISOString().slice(0,19)}Z/GoogleMapsCompatible_Level7/{z}/{y}/{x}.jpg`, {opacity:0, maxNativeZoom:7, maxZoom:15, attribution:"Satellite: NASA GIBS / NOAA GOES-West"}).addTo(bigMap));
+  satLayers = frames.map(t=>L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-West_ABI_GeoColor/default/${t.toISOString().slice(0,19)}Z/GoogleMapsCompatible_Level7/{z}/{y}/{x}.jpg`, {opacity:0, maxNativeZoom:7, maxZoom:16, attribution:"Satellite: NASA GIBS / NOAA GOES-West"}).addTo(bigMap));
   let k=0; const lab=$("#satTime");
   satTimer = setInterval(()=>{ satLayers.forEach((l,i)=>l.setOpacity(i===k? .85 : 0)); if(lab) lab.textContent = "Satellite " + frames[k].toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) + (k===frames.length-1? " (latest)" : ""); k=(k+1)%frames.length; }, 800);
 }
@@ -4873,14 +4879,16 @@ document.querySelectorAll("#mapLayers button").forEach(b=>b.onclick=()=>{ b.clas
 function renderMapKey(){
   const host = $("#bigmap"); if(!host || !bigMap) return; let k = $("#mapKey");
   if(!k){ k = document.createElement("div"); k.id = "mapKey"; k.className = "mkey"; host.appendChild(k); L.DomEvent.disableClickPropagation(k); L.DomEvent.disableScrollPropagation(k);
-    k.onclick = () => { store.set("mapKeyMin", !store.get("mapKeyMin", false)); renderMapKey(); }; }
+    k.onclick = (e) => { const sa = e.target.closest?.("[data-sa]");
+      if(sa){ store.set("slopeAll", +sa.dataset.sa); if(slopeLayer){ slopeLayer.remove(); slopeLayer = null; } applyBackcountry(); renderMapKey(); return; }   // steep only vs all slopes: rebuild the shading
+      store.set("mapKeyMin", !store.get("mapKeyMin", false)); renderMapKey(); }; }
   const on = id => !!document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.contains("on");
   const rows = [];
   if(on("lyGrid") || on("lyPowder") || on("lySnotel")){ const u = imp()? '"' : " cm", tk = imp()? [1,6,24] : [3,15,60];
     rows.push(`<div class="mk-r"><b>${on("lySnotel") && !on("lyGrid") && !on("lyPowder")? "Measured snow" : "Snow"}</b><span class="mk-g" style="background:linear-gradient(90deg,${SNOW_STOPS.map((s,i)=>`rgb(${s[1].join(",")}) ${Math.round(i/(SNOW_STOPS.length-1)*100)}%`).join(",")})"></span><small>${tk.map(v=>v+u).join(" · ")}+</small></div>`); }
   if(on("lyRadar") || on("lyFcRadar")) rows.push(`<div class="mk-r"><b>${on("lyFcRadar") && !on("lyRadar")? "Forecast radar" : "Radar"}</b><span class="mk-g" style="background:linear-gradient(90deg,#c3ffff,#7fbfff,#3f7fff,#002fff)"></span><small>light → heavy · can understate snow</small></div>`);
   if(on("lyAvy")) rows.push(`<div class="mk-r"><b>Avalanche</b><span class="mk-c">${[1,2,3,4,5].map(n=>`<i style="background:${AVY[n][1]}" title="${AVY[n][0]}"></i>`).join("")}</span><small>low → extreme</small></div>`);
-  if(on("lySlope")) rows.push(`<div class="mk-r"><b>Slope</b><span class="mk-c">${SLOPE_COLORS.map(([a,b,c])=>`<i style="background:rgb(${c})"></i>`).join("")}</span><small>${SLOPE_COLORS[0][0]}° → ${SLOPE_COLORS.at(-1)[0]}°+</small></div>`);
+  if(on("lySlope")){ const B = slopeBands(); rows.push(`<div class="mk-r"><b>Slope</b><span class="mk-c">${B.map(([a,b,c])=>`<i style="background:rgb(${c})" title="${a}${b<90? "–"+b : "+"}°"></i>`).join("")}</span><small>${B[0][0]}° → ${B.at(-1)[0]}°+</small></div><div class="mk-seg" role="group" aria-label="Which slopes"><button type="button" data-sa="0" class="${slopeAll()? "" : "on"}">Steep (27°+)</button><button type="button" data-sa="1" class="${slopeAll()? "on" : ""}">All slopes</button></div>`); }
   if(on("lyAspect")) rows.push(`<div class="mk-r"><b>Aspect</b><span class="mk-c">${ASPECT_COLORS.map(([n,c])=>`<i style="background:rgb(${c})" title="${n}"></i>`).join("")}</span><small>N · NE · E · SE · S · SW · W · NW</small></div>`);
   if(on("lyWind")){ const wi = windLoadInfo(); rows.push(`<div class="mk-r"><b>Wind-loaded</b><span class="mk-c"><i style="background:#b48cff"></i></span><small>${wi? `${compass(wi.lee)}-facing slopes ≥25°` : "no strong wind"}</small></div>`); }
   if(on("lyCams")) rows.push(`<div class="mk-r"><b>📷 Cameras</b><small>tap a pin</small></div>`);
