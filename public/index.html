@@ -924,6 +924,53 @@ button:focus:not(:focus-visible){outline:none}
 .folds .grp-b > .card > .card-h > h2{display:none}
 .folds .grp-b > .card > .card-h{justify-content:flex-end;min-height:0;margin-bottom:8px}
 .folds details.gsec > summary .sv{color:var(--mute);font-size:13px}
+
+/* ===== Snowline design system: components (stage 3). Values come from the tokens above. ===== */
+body{font-family:var(--font-text)}
+h1,h2,h3,.num{font-family:var(--font-display)}
+.num,.v,.rn,b{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button,a,.btn,summary{transition:transform .12s var(--ease),background-color .12s var(--ease),color .12s var(--ease)}
+button:active,.btn:active{transform:scale(.98)}
+/* Cards: one filled container, hairlines inside, no shadow */
+.card{background:var(--surface-100);border:0;border-radius:var(--radius-lg);box-shadow:none}
+/* Segmented controls: a well with a raised selection, never a blue fill */
+.seg,.mk-seg,.fx-tabs,#modeSeg.mode-in{background:var(--surface-200);border:0;border-radius:var(--radius-md);padding:3px;gap:2px}
+.seg button,.mk-seg button,.fx-tabs button{border:0;border-radius:8px;background:transparent;color:var(--text-2);font-weight:500;min-height:32px}
+.seg button.on,.mk-seg button.on,.fx-tabs button.on,#modeSeg.mode-in button.on{background:var(--surface-100);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.12)}
+.ctrl .seg{background:var(--surface-200)}
+/* Chips: outlined, selected = glacier text on a tint */
+.chips button,.xs-chips button,.fb-k button{border:1px solid var(--line-strong);background:transparent;color:var(--text);border-radius:var(--radius-full)}
+.chips button.on,.xs-chips button.on,.fb-k button.on{background:color-mix(in srgb,var(--glacier) 14%,transparent);border-color:var(--glacier);color:var(--glacier)}
+/* Buttons */
+.btn{background:transparent;border:1px solid var(--line-strong);border-radius:var(--radius-md);color:var(--text);font-weight:600;min-height:40px}
+.btn.primary,.btn.pri,.mx-links .btn.pri{background:var(--glacier);border-color:var(--glacier);color:var(--glacier-ink)}
+/* Bottom navigation: a floating pill */
+.tabbar{background:color-mix(in srgb,var(--surface-100) 92%,transparent);border:1px solid var(--line);border-radius:var(--radius-full);box-shadow:var(--shadow-float)}
+.tabbar a{color:var(--text-3);font-weight:500;border-radius:var(--radius-full)}
+.tabbar a.on{background:transparent;color:var(--glacier)}
+.tabbar a.on svg{stroke-width:2.1}
+/* Jump bar: quiet text tabs with a glacier underline */
+.jtabs button{color:var(--text-2);font-weight:500}
+.jtabs button.on{color:var(--text);font-weight:600}
+/* Sheets float */
+.sheet-b{background:var(--surface-100);border:0;border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:var(--shadow-float)}
+.sheet-b::before{content:"";display:block;width:36px;height:4px;border-radius:var(--radius-full);background:var(--line-strong);margin:0 auto 8px}
+/* Map controls: 44px squares on a floating surface */
+.leaflet-bar{border:0!important;border-radius:var(--radius-md)!important;box-shadow:var(--shadow-float)!important;overflow:hidden}
+.leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;background:var(--surface-100)!important;color:var(--text)!important;border-bottom:1px solid var(--line)!important}
+.leaflet-bar a:last-child{border-bottom:0!important}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--surface-100) 80%,transparent)!important;color:var(--text-3)!important}
+.leaflet-control-attribution a{color:var(--text-2)!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface-100)!important;color:var(--text)!important;box-shadow:var(--shadow-float)!important}
+/* Section labels */
+.grp,.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--text-3)}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+svg.ic{vertical-align:-3px;flex:none}
+.surf-row .ic svg{width:28px;height:28px;color:var(--text-2)}
+.callout svg.ic,.v svg.ic{color:var(--text-2)}
+.cam-ic svg,.ih-ic svg,.ac-big svg{color:var(--glacier)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important}}
 </style>
 </head>
 <body>
