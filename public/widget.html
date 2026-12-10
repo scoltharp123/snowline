@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Snowline on your Home Screen</title><meta name="theme-color" content="#0b0b0d">
-<style>
-:root{--bg:#0b0b0d;--card:#141416;--line:#232328;--text:#f2f2f4;--mute:#8e8e96;--ice:#7cc4ff}
+<script>try{var p=localStorage.getItem("sl_theme")||(localStorage.getItem("sl_sun")==="1"?"light":"auto");document.documentElement.dataset.theme=p==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):p}catch(e){}</script><style>
+:root,[data-theme="dark"]{color-scheme:dark;--ink-000:#07090c;--surface-100:#10141a;--surface-200:#171c24;--line:#232a34;--line-strong:#64728a;--text:#eef2f7;--text-2:#a3aebd;--text-3:#7f8a9b;--glacier:#7cc4ff;--glacier-ink:#04121f;--quality-epic:#b9a3ff;--quality-great:#4c9dff;--quality-good:#5fd39a;--quality-fair:#f2c14e;--quality-poor:#ff8a8a;--precip-snow:#a9d4ff;--precip-mix:#cdb5ff;--precip-rain:#76e3c0;--signal-warn:#ffb547;--signal-danger:#ff6b6b;--focus:#7cc4ff;}[data-theme="light"]{color-scheme:light;--ink-000:#f5f7fa;--surface-100:#ffffff;--surface-200:#eef2f6;--line:#dde3ea;--line-strong:#838d9b;--text:#0c1117;--text-2:#46525f;--text-3:#677282;--glacier:#0a63cc;--glacier-ink:#ffffff;--quality-epic:#6a4bd4;--quality-great:#0b6fd6;--quality-good:#12814f;--quality-fair:#9a6500;--quality-poor:#c23b3b;--precip-snow:#2f7fd8;--precip-mix:#7c5ad9;--precip-rain:#108a69;--signal-warn:#a35f00;--signal-danger:#c42f2c;--focus:#0a63cc;}:root{--bg:var(--ink-000);--card:var(--surface-100);--mute:var(--text-2);--ice:var(--glacier);}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,system-ui,Inter,sans-serif;padding:max(18px,env(safe-area-inset-top)) 18px 40px}
 main{max-width:620px;margin:0 auto}a{color:var(--ice)}h1{font-size:26px;margin:6px 0 4px}h2{font-size:17px;margin:0 0 8px}
 .sub{color:var(--mute);margin:0 0 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
-ol{margin:0;padding-left:20px}li{margin:6px 0}select,button{font:inherit}select{background:#1c1c20;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
-.btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:#2563eb;color:#fff;font-weight:600;margin-top:10px;cursor:pointer}
-pre{white-space:pre-wrap;word-break:break-word;background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11.5px;color:#c9d4e3;max-height:220px;overflow:auto;margin:10px 0 0}
-.prev{display:flex;gap:12px;align-items:center}.w{width:150px;height:150px;border-radius:22px;background:linear-gradient(160deg,#151a2e,#0b0d16);padding:13px;display:flex;flex-direction:column;justify-content:space-between;flex:0 0 auto}
-.w b{font-size:13px}.w .n{font-size:30px;font-weight:800;line-height:1}.w small{font-size:10.5px;color:#9fb0cc}.muted{color:var(--mute);font-size:13px}
+ol{margin:0;padding-left:20px}li{margin:6px 0}select,button{font:inherit}select{background:var(--surface-200);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;background:var(--glacier);color:var(--text);font-weight:600;margin-top:10px;cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--surface-100);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11.5px;color:var(--text-2);max-height:220px;overflow:auto;margin:10px 0 0}
+.prev{display:flex;gap:12px;align-items:center}.w{width:150px;height:150px;border-radius:22px;background:linear-gradient(160deg,var(--surface-200),var(--surface-100));padding:13px;display:flex;flex-direction:column;justify-content:space-between;flex:0 0 auto}
+.w b{font-size:13px}.w .n{font-size:30px;font-weight:800;line-height:1}.w small{font-size:10.5px;color:var(--text-2)}.muted{color:var(--mute);font-size:13px}
 </style></head><body><main>
 <a href="/">‹ Snowline</a>
 <h1>Snowline on your Home Screen</h1>

@@ -12,25 +12,25 @@
 <link rel="icon" href="/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-<style>
-:root{--mute:#8e8e93;--line:#1f1f22;--ice:#7dd3fc;--card:#111113}
-*{box-sizing:border-box}html,body{margin:0;background:#000;color:#f2f2f7;font:15px/1.5 Inter,system-ui,sans-serif}
+<script>try{var p=localStorage.getItem("sl_theme")||(localStorage.getItem("sl_sun")==="1"?"light":"auto");document.documentElement.dataset.theme=p==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):p}catch(e){}</script><style>
+:root,[data-theme="dark"]{color-scheme:dark;--ink-000:#07090c;--surface-100:#10141a;--surface-200:#171c24;--line:#232a34;--line-strong:#64728a;--text:#eef2f7;--text-2:#a3aebd;--text-3:#7f8a9b;--glacier:#7cc4ff;--glacier-ink:#04121f;--quality-epic:#b9a3ff;--quality-great:#4c9dff;--quality-good:#5fd39a;--quality-fair:#f2c14e;--quality-poor:#ff8a8a;--precip-snow:#a9d4ff;--precip-mix:#cdb5ff;--precip-rain:#76e3c0;--signal-warn:#ffb547;--signal-danger:#ff6b6b;--focus:#7cc4ff;}[data-theme="light"]{color-scheme:light;--ink-000:#f5f7fa;--surface-100:#ffffff;--surface-200:#eef2f6;--line:#dde3ea;--line-strong:#838d9b;--text:#0c1117;--text-2:#46525f;--text-3:#677282;--glacier:#0a63cc;--glacier-ink:#ffffff;--quality-epic:#6a4bd4;--quality-great:#0b6fd6;--quality-good:#12814f;--quality-fair:#9a6500;--quality-poor:#c23b3b;--precip-snow:#2f7fd8;--precip-mix:#7c5ad9;--precip-rain:#108a69;--signal-warn:#a35f00;--signal-danger:#c42f2c;--focus:#0a63cc;}:root{--bg:var(--ink-000);--card:var(--surface-100);--mute:var(--text-2);--ice:var(--glacier);}
+*{box-sizing:border-box}html,body{margin:0;background:var(--ink-000);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px) 16px 48px}
 a{color:var(--ice)}h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.4px;margin:0}
-h1{font-size:30px;line-height:1.15}.lead{color:#c9d4e3;margin:10px 0 22px}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:700;margin-bottom:22px}.brand img{width:34px;height:34px;border-radius:9px}
+h1{font-size:30px;line-height:1.15}.lead{color:var(--text-2);margin:10px 0 22px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:700;margin-bottom:22px}.brand img{width:34px;height:34px;border-radius:9px}
 .hero{background:var(--card);border-radius:20px;padding:18px;margin-bottom:14px;display:flex;gap:18px;align-items:center}
-.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:48px;font-weight:700;color:#6ee7a0;line-height:1}.big small{font-size:20px;color:var(--mute)}
+.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:48px;font-weight:700;color:var(--quality-good);line-height:1}.big small{font-size:20px;color:var(--mute)}
 .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px}
 .card h2{font-size:18px}.sub{color:var(--mute);font-size:13px;margin:2px 0 10px}
 .row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.row:first-of-type{border-top:0}
 .row .r{text-align:right;font-weight:600}.row small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
-.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px}.ok{background:#12351f;color:#6ee7a0}.hi{background:#3b2a10;color:#fbbf24}.lo{background:#2a1f45;color:#c4b5fd}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px}.ok{background:var(--surface-200);color:var(--quality-good)}.hi{background:var(--surface-200);color:var(--signal-warn)}.lo{background:var(--surface-200);color:var(--quality-epic)}
 .muted{color:var(--mute);font-size:13px}.loading{color:var(--mute);padding:20px 0;text-align:center}
-.cta{display:block;text-align:center;background:#3b82f6;color:#fff;text-decoration:none;font-weight:600;border-radius:14px;padding:13px;margin:20px 0 10px}
-.how p{margin:0 0 10px;color:#c9d4e3;font-size:14px}
+.cta{display:block;text-align:center;background:var(--glacier);color:var(--text);text-decoration:none;font-weight:600;border-radius:14px;padding:13px;margin:20px 0 10px}
+.how p{margin:0 0 10px;color:var(--text-2);font-size:14px}
 .grp{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
-.vs{margin:12px 0 6px}.vs-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin-top:8px}.vs-k{display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-top:6px}.vs-k b{color:#e2e8f0}</style>
+.vs{margin:12px 0 6px}.vs-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin-top:8px}.vs-k{display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-top:6px}.vs-k b{color:var(--text)}</style>
 </head>
 <body><main>
 <a class="brand" href="/"><img src="/icon-192.png" alt="">Snowline</a>
@@ -95,14 +95,14 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
   const V = B.vsNws, vsTxt = !V || !V.days ? "" : V.days < 7
       ? `<div class="vs"><div class="grp">Snowline vs National Weather Service</div><div class="sub">${V.days} day${V.days > 1 ? "s" : ""} compared so far. The head-to-head score shows after a week.</div></div>`
       : `<div class="vs"><div class="grp">Snowline vs National Weather Service</div>
-        <div class="vs-bar"><span style="flex:${V.snowline || 0.001};background:#60a5fa"></span><span style="flex:${V.ties || 0.001};background:#334155"></span><span style="flex:${V.nws || 0.001};background:#94a3b8"></span></div>
+        <div class="vs-bar"><span style="flex:${V.snowline || 0.001};background:var(--glacier)"></span><span style="flex:${V.ties || 0.001};background:var(--surface-200)"></span><span style="flex:${V.nws || 0.001};background:var(--text-2)"></span></div>
         <div class="vs-k"><span><b>${V.snowline}</b> Snowline closer</span><span><b>${V.ties}</b> tie${V.ties === 1 ? "" : "s"}</span><span><b>${V.nws}</b> NWS closer</span></div>
         <div class="sub" style="margin-top:6px">Over ${V.days} mornings: Snowline off by ${V.snowlineErr}″ on average, the NWS by ${V.nwsErr}″.${V.snowyDays ? ` On days with snow: Snowline closer ${V.snowySnowline}, NWS closer ${V.snowyNws}.` : ""} Losses stay on the board.</div></div>`;
   document.getElementById("board").innerHTML = `<div class="card"><h2>Every morning, graded</h2><div class="sub">${head}</div>${vsTxt}
-    ${(B.rows || []).slice(0, 14).map(r => `<div class="row"><span>${day(r.d)}</span><span class="r" style="color:${r.hit ? "#4ade80" : "#fbbf24"}">${r.hit ? "✓" : "✗"}</span><small>Snowline said ${inch(r.fc)}${r.nws != null ? ` · NWS ${inch(r.nws)}` : ""} · snow plot ${inch(r.plot)}${r.pillow != null ? ` · snow pillow ${inch(r.pillow)}` : ""}</small></div>`).join("")}
+    ${(B.rows || []).slice(0, 14).map(r => `<div class="row"><span>${day(r.d)}</span><span class="r" style="color:${r.hit ? "var(--quality-good)" : "var(--signal-warn)"}">${r.hit ? "✓" : "✗"}</span><small>Snowline said ${inch(r.fc)}${r.nws != null ? ` · NWS ${inch(r.nws)}` : ""} · snow plot ${inch(r.plot)}${r.pillow != null ? ` · snow pillow ${inch(r.pillow)}` : ""}</small></div>`).join("")}
     ${(B.history || []).length >= 3 ? (() => { const H = B.history.slice(0, 30).reverse(), mx = Math.max(4, ...H.map(h => h.plot)), tot = B.history.reduce((a, h) => a + h.plot, 0);
       return `<div class="grp" style="margin-top:14px">Snow history at the West Village snow plot</div><div class="sub" style="margin:2px 0 8px">${Math.round(tot)}″ measured over the last ${B.history.length} days</div>
-      <div style="display:flex;align-items:flex-end;gap:2px;height:70px">${H.map(h => `<div title="${day(h.d)}: ${inch(h.plot)}${h.pillow != null ? ` (pillow ${inch(h.pillow)})` : ""}" style="flex:1;min-width:3px;height:${Math.max(2, h.plot / mx * 66)}px;background:${h.plot >= 1 ? "#60a5fa" : "#2a2f3a"};border-radius:2px"></div>`).join("")}</div>
+      <div style="display:flex;align-items:flex-end;gap:2px;height:70px">${H.map(h => `<div title="${day(h.d)}: ${inch(h.plot)}${h.pillow != null ? ` (pillow ${inch(h.pillow)})` : ""}" style="flex:1;min-width:3px;height:${Math.max(2, h.plot / mx * 66)}px;background:${h.plot >= 1 ? "var(--glacier)" : "var(--line)"};border-radius:2px"></div>`).join("")}</div>
       <div class="muted" style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px"><span>${day(H[0].d)}</span><span>${day(H.at(-1).d)}</span></div>`; })() : ""}
     <p class="muted" style="font-size:12px;margin:8px 0 0">Each day runs 6am to 6am. The forecast is the one Snowline showed the day before, at the base (6,300 ft, the plot's own height). The NWS forecast is its 4am snow forecast for the same spot from <a href="https://www.weather.gov/pdt/">weather.gov</a>, the benchmark we try to beat, graded the same way. Measured by Mt. Bachelor's West Village snow plot; the OSU snow pillow (data: <a href="https://synopticdata.com">Synoptic</a>) is shown alongside as a second sensor. Within 1″ counts as on target (25% on big days). Dry days count too.</p></div>`;
 })();
@@ -110,7 +110,7 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
 (async () => {
   let A; try { A = await (await fetch("/api/alertlog")).json(); } catch (e) { return; }
   const T = {eve:"Night-before call", forecast:"Snow coming", watch:"Storm watch"}, inch = v => v == null ? "—" : Math.round(v) + "″";
-  const G = {hit:["On target","#4ade80"], over:["Less fell","#fbbf24"], under:["More fell","#60a5fa"]};
+  const G = {hit:["On target","var(--quality-good)"], over:["Less fell","var(--signal-warn)"], under:["More fell","var(--glacier)"]};
   const rows = (A.recent || []).filter(a => a.grade && a.grade !== "nodata" && a.grade !== "elsewhere").slice(0, 8);
   document.getElementById("alerts").innerHTML = `<div class="card"><h2>Snow alerts</h2><div class="sub">${A.graded >= 5 ? `<b>${A.hits} of ${A.graded}</b> forecast alerts on target this season` : A.graded ? `${A.graded} graded so far. A season score shows once there are at least 5.` : "Every forecast alert is logged when it's sent and graded once its time window passes. The first grades appear after the next alert."}</div>
     ${rows.map(a => `<div class="row"><span>${T[a.type] || a.type} · ${new Date(a.from.slice(0,10)+"T12:00").toLocaleDateString([], {month:"short", day:"numeric"})}</span><span class="r" style="color:${G[a.grade]?.[1]}">${G[a.grade]?.[0] || ""}</span><small>Alert said ${inch(a.lo)}–${inch(a.hi)}${a.basis === "plot"? ` (${a.band === "summit"? "top" : "mid"}) · forecast at the plot ${inch(a.pLo)}–${inch(a.pHi)}` : ""} · plot measured ${inch(a.measured)}</small></div>`).join("")}
