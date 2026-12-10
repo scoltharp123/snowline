@@ -3506,8 +3506,9 @@ const USGS_DEM = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPEle
 function paintDem(tile, H, z, ty, paint){
   const n = 2**z, latRad = Math.atan(Math.sinh(Math.PI*(1-2*(ty+.5)/n))), px = 40075016.686*Math.cos(latRad)/(256*n);
   const ctx = tile.getContext("2d"), out = ctx.createImageData(256,256), o = out.data;
-  for(let y=1;y<255;y++) for(let x=1;x<255;x++){
-    const i=y*256+x; const dzdx=(H[i+1]-H[i-1])/(2*px), dzdn=-(H[i+256]-H[i-256])/(2*px);
+  for(let y=0;y<256;y++) for(let x=0;x<256;x++){   // edges use one-sided differences, so tiles meet without seams
+    const i=y*256+x, xm=x?i-1:i, xp=x<255?i+1:i, ym=y?i-256:i, yp=y<255?i+256:i;
+    const dzdx=(H[xp]-H[xm])/((xp-xm)*px), dzdn=-(H[yp]-H[ym])/(((yp-ym)/256)*px);
     const slope = Math.atan(Math.hypot(dzdx,dzdn))*180/Math.PI, aspect = (Math.atan2(-dzdx,-dzdn)*180/Math.PI+360)%360;
     const c = paint(slope, aspect); if(c){ o[i*4]=c[0]; o[i*4+1]=c[1]; o[i*4+2]=c[2]; o[i*4+3]=c[3]; }
   }
