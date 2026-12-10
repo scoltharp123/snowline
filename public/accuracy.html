@@ -83,7 +83,7 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
   document.getElementById("spots").innerHTML = cards.join("") || `<div class="card">Couldn't load the scorecard right now. Try again in a minute.</div>`;
   document.getElementById("hero").innerHTML = storms
     ? `<div class="hero"><div class="big">${within}<small>/${storms}</small></div><div><b>storms forecast within 2″ this season</b><br><span class="muted">Across Central Oregon, graded against what actually fell.</span></div></div>`
-    : `<div class="hero"><div class="big">🎯</div><div><b>The season's first grades are coming</b><br><span class="muted">Snowline saves its forecast every morning and grades it after each storm. Check back after the next snowfall.</span></div></div>`;
+    : `<div class="hero"><div class="big"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--glacier)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg></div><div><b>The season's first grades are coming</b><br><span class="muted">Snowline saves its forecast every morning and grades it after each storm. Check back after the next snowfall.</span></div></div>`;
 })();
 // Every morning, graded: Snowline's forecast for each 6am–6am day at Mt. Bachelor's base, made the day before, next to what
 // the snow plot and the OSU snow pillow measured
