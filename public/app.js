@@ -151,9 +151,16 @@ class PendingChart { constructor(el, cfg){ this.el = el; this.cfg = cfg; chartQ.
 if(!window.Chart) window.Chart = PendingChart;
 function needChart(){
   if(window.Chart && window.Chart !== PendingChart) return Promise.resolve();
-  return libP.chart ||= loadScript(LIBS.chart).then(()=>{ const Real = window.Chart; chartQ.splice(0).forEach(p=>{ if(!p.dead && p.el && p.el.isConnected){ try{ p.real = new Real(p.el, p.cfg); }catch(e){} } }); })
+  return libP.chart ||= loadScript(LIBS.chart).then(()=>{ const Real = window.Chart; chartTheme(Real); chartQ.splice(0).forEach(p=>{ if(!p.dead && p.el && p.el.isConnected){ try{ p.real = new Real(p.el, p.cfg); }catch(e){} } }); })
     .catch(e=>{ libP.chart = null; window.Chart = PendingChart; throw e; });
 }
+// Every Chart.js chart takes its type, colors and tooltip from the design tokens.
+function chartTheme(C = window.Chart){ if(!C || C === PendingChart || !C.defaults) return; const d = C.defaults;
+  d.font.family = "Inter, system-ui, -apple-system, sans-serif"; d.font.size = 12; d.color = tk("text-3"); d.borderColor = tk("line");
+  d.elements.bar.borderRadius = 3; d.elements.line.borderCapStyle = "round"; d.elements.point.radius = 0;
+  const t = d.plugins.tooltip; t.backgroundColor = tk("surface-100"); t.titleColor = tk("text"); t.bodyColor = tk("text-2"); t.borderColor = tk("line-strong"); t.borderWidth = 1;
+  t.cornerRadius = 10; t.padding = 10; t.titleFont = {family:"Space Grotesk, Inter, sans-serif", weight:"600", size:13}; t.bodyFont = {size:12}; t.boxPadding = 4; t.usePointStyle = true;
+  try{ C.defaults.scales.category.grid.display = false; }catch(e){} }
 function needMap(){
   if(window.L && window.L.map) return Promise.resolve();
   return libP.map ||= new Promise((res, rej)=>{ const l = document.createElement("link"); l.rel = "stylesheet"; l.href = LIBS.leafletCss; document.head.appendChild(l);
@@ -1342,7 +1349,7 @@ function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
 const chartBase = () => ({
   responsive:true, maintainAspectRatio:false, animation:false,
   plugins:{ legend:{position:"bottom",labels:{color:tk("text-2"),boxWidth:8,boxHeight:8,usePointStyle:true,padding:12,font:{size:11}}}, tooltip:{mode:"index",intersect:false, callbacks:{ label: it => { const v = it.parsed?.x!=null && it.chart.options.indexAxis==="y"? it.parsed.x : it.parsed?.y; return ` ${it.dataset.label}: ${isNum(v)? (Math.abs(v)>=10? Math.round(v) : Math.round(v*10)/10).toLocaleString() : "—"}`; } }} },
-  scales:{ x:{ticks:{color:tk("text-2"),font:{size:10},maxRotation:0,autoSkipPadding:6},grid:{display:false}}, y:{ticks:{color:tk("text-2"),font:{size:10},maxTicksLimit:5},grid:{color:tk("line")},border:{display:false},beginAtZero:true} }
+  scales:{ x:{ticks:{color:tk("text-3"),font:{size:11},maxRotation:0,autoSkipPadding:6},grid:{display:false}}, y:{ticks:{color:tk("text-3"),font:{size:11},maxTicksLimit:5},grid:{color:tk("line")},border:{display:false},beginAtZero:true} }
 });
 
 
@@ -2899,7 +2906,7 @@ function dirURL(L){
 
 // 5) Display: Auto follows the phone, or pick Dark or Light. Switching re-reads the tokens and redraws.
 function applySun(redraw){ const t = themeNow(), root = document.documentElement; const changed = root.dataset.theme !== t;
-  root.dataset.theme = t; _tkc = {};
+  root.dataset.theme = t; _tkc = {}; chartTheme();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tk("ink-000"));
   document.querySelectorAll("#sunSeg button").forEach(b=>b.classList.toggle("on", b.dataset.s===themePref()));
   if(changed && redraw){ try{ render(); }catch(e){} } }
