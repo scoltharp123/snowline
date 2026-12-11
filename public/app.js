@@ -656,6 +656,7 @@ function render(){
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
     <section class="card" id="reportCard"></section>
     ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card" id="stakeCard"></section>`:""}
+    ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-2")? `<section class="card" id="rockCard"></section>`:""}
     <section class="card" id="tmCard"></section>
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}
     <section class="card" id="repCard"></section>`)}
@@ -686,7 +687,7 @@ function render(){
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
-  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
+  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderRockCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
   const ensT = ensWindowTotals(C, N); const lo = ensT.length? pct(ensT,.1) : Math.min(...modelTots), hi = ensT.length? pct(ensT,.9) : Math.max(...modelTots);
   renderDisc(C, e, winTot, lo, hi, modelTots, SIM);
@@ -3379,17 +3380,19 @@ async function shareLapse(j, F){
   }catch(e){ if(e?.name !== "AbortError") toast("Couldn't make the clip right now"); }
   btn.disabled = false; btn.textContent = lab;
 }
-async function renderStakeCard(){
-  const card = $("#stakeCard"); if(!card) return;
-  if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>Snow stake · last 24 h</h2><span class="muted">${isAlp()? "Mt. Bachelor" : "West Village, by the Nordic Center"}</span></div><div id="stakeBox"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
-  let j; try{ j = await api("/stake"); }catch(e){ card.remove(); return; }
-  const F = j.frames || []; if(F.length < 3){ $("#stakeBox").innerHTML = `<p class="muted">Snowline saves the snow stake picture every 30 minutes. The time-lapse fills in over the first few hours.</p>`; return; }
+async function renderStakeCard(){ return renderCamLapse({card:"stakeCard", p:"stake", q:"", title:"Snow stake · last 24 h", sub: isAlp()? "Mt. Bachelor" : "West Village, by the Nordic Center", credit:"Mt. Bachelor's snow stake camera", alt:"Snow stake"}); }
+// A 24-hour time-lapse card for a camera Snowline saves every 30 minutes (snow stake, Clearing Rock patio)
+async function renderCamLapse(o){
+  const card = $("#"+o.card); if(!card) return;
+  if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>${o.title}</h2><span class="muted">${o.sub}</span></div><div id="${o.p}Box"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
+  let j; try{ j = await api("/stake" + o.q); }catch(e){ card.remove(); return; }
+  const F = j.frames || []; if(F.length < 3){ $("#"+o.p+"Box").innerHTML = `<p class="muted">Snowline saves this camera's picture every 30 minutes. The time-lapse fills in over the first few hours.</p>`; return; }
   let i = F.length-1, timer = null;
-  const box = $("#stakeBox");
-  box.innerHTML = `<div class="stake-img"><img id="stakeImg" src="${F[i].src}" alt="Snow stake"><span id="stakeT"></span></div>
-    <div class="tl-row"><button id="stakePlay" aria-label="Play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button><input type="range" id="stakeSl" min="0" max="${F.length-1}" value="${i}" aria-label="Time"></div>
-    <div class="muted" style="font-size:11px;margin-top:4px">Pictures from <a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor's snow stake camera</a>, saved every 30 minutes.</div>`;
-  const img = $("#stakeImg"), lab = $("#stakeT"), sl = $("#stakeSl"), pl = $("#stakePlay");
+  const box = $("#"+o.p+"Box");
+  box.innerHTML = `<div class="stake-img"><img id="${o.p}Img" src="${F[i].src}" alt="${o.alt}"><span id="${o.p}T"></span></div>
+    <div class="tl-row"><button id="${o.p}Play" aria-label="Play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button><input type="range" id="${o.p}Sl" min="0" max="${F.length-1}" value="${i}" aria-label="Time"></div>
+    <div class="muted" style="font-size:11px;margin-top:4px">Pictures from <a href="${j.page}" target="_blank" rel="noopener">${o.credit}</a>, saved every 30 minutes.</div>`;
+  const img = $("#"+o.p+"Img"), lab = $("#"+o.p+"T"), sl = $("#"+o.p+"Sl"), pl = $("#"+o.p+"Play");
   const show = k => { i = k; img.src = F[k].src; sl.value = k; lab.textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); };
   show(i);
   F.forEach(f=>{ const im = new Image(); im.src = f.src; });   // warm the cache so playback is smooth
@@ -3397,6 +3400,7 @@ async function renderStakeCard(){
   pl.onclick = () => { if(timer){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } if(i >= F.length-1) show(0); pl.innerHTML = PAUSE_SVG;
     timer = setInterval(()=>{ if(i >= F.length-1){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } show(i+1); }, 350); };
 }
+function renderRockCard(){ return renderCamLapse({card:"rockCard", p:"rock", q:"?cam=rock", title:"Clearing Rock patio", sub:"Last 24 h · West Village", credit:"Mt. Bachelor's Clearing Rock patio camera", alt:"Clearing Rock patio"}); }
 
 /* ================= Free "pro" extras: NWS meteorologists, warnings, top/mid/bottom table, cloud base ================= */
 const NWS_OFFICE = { PDT:"Pendleton", PQR:"Portland", MFR:"Medford", BOI:"Boise", SEW:"Seattle", OTX:"Spokane", MSO:"Missoula", DLH:"Duluth", MPX:"Twin Cities", EKA:"Eureka", STO:"Sacramento", REV:"Reno" };
@@ -4413,11 +4417,11 @@ const favCams = () => store.get("favCams", []);
 // Each cam sits where it is on the mountain (placed from OpenStreetMap lift and lodge positions), so the cam map shows them in place.
 const BACH = (n, name, lat, lon) => ({ id:"mtb-"+n, name, img:`https://api.mtbachelor.com/api/v1/cams/mtn/${n}`, src:"Mt. Bachelor", live:true, page:`https://www.mtbachelor.com/the-mountain/webcams/webcam-modal/#${n===14? "snow-stake" : "live-cam-"+n}`, lat, lon });
 const TIMB = (f, name, lat, lon) => ({ id:"tl-"+f, name, img:`https://timberlinelodge.com/snowcameras/${f}.jpg`, src:"Timberline", page:"https://www.timberlinelodge.com/conditions", lat, lon });
-const BACH_CAMS = [BACH(14,"West Village snow stake",44.0011,-121.6807), BACH(1,"Base of Pine Marten Lift",44.0021,-121.6786), BACH(12,"Tumalo Mtn & top of Pine Marten",43.9905,-121.6862), BACH(9,"Pine Marten Lodge",43.9896,-121.6846), BACH(11,"Outback lift line",43.9951,-121.6972), BACH(3,"The Cone",43.9985,-121.6738), BACH(5,"Sunrise Base",43.9924,-121.6617), BACH(13,"West Village base & parking",44.0037,-121.6792), BACH(2,"Rock Bar patio",44.0026,-121.6801), BACH(16,"Nordic Center",44.0063,-121.6747)];
+const BACH_CAMS = [BACH(14,"West Village snow stake",44.0011,-121.6807), BACH(1,"Base of Pine Marten Lift",44.0021,-121.6786), BACH(12,"Tumalo Mtn & top of Pine Marten",43.9905,-121.6862), BACH(9,"Pine Marten Lodge",43.9896,-121.6846), BACH(11,"Outback lift line",43.9951,-121.6972), BACH(3,"The Cone",43.9985,-121.6738), BACH(5,"Sunrise Base",43.9924,-121.6617), BACH(13,"West Village base & parking",44.0037,-121.6792), BACH(2,"Clearing Rock patio",44.0026,-121.6801), BACH(16,"Nordic Center",44.0063,-121.6747)];
 const ROAD_CAM_FILTER = { "Mt. Bachelor, OR": /^Century Dr/i, "Mt. Bachelor Nordic Center, OR": /^Century Dr/i, "Meissner Nordic (Bend), OR": /^Century Dr/i };
 const RESORT_CAMS = {
   "Mt. Bachelor, OR": BACH_CAMS,
-  "Mt. Bachelor Nordic Center, OR": ["mtb-16","mtb-14","mtb-13"].map(id=>BACH_CAMS.find(c=>c.id===id)),   // the Nordic Center shares West Village: its snow stake and base cams are a short walk away
+  "Mt. Bachelor Nordic Center, OR": ["mtb-16","mtb-14","mtb-2","mtb-13"].map(id=>BACH_CAMS.find(c=>c.id===id)),   // the Nordic Center shares West Village: its snow stake and base cams are a short walk away
   "Meissner Nordic (Bend), OR": [{id:"meissner-lot", name:"Meissner Sno-Park", img:"https://teacup-trailcams.fly.dev/meissner/photos/latest", page:"https://meissnernordic.org/webcam/", src:"Meissner Nordic · every 2 h", lat:43.9843, lon:-121.5269}],
   "Timberline, OR": [TIMB("snowstake","Snow stake",45.3318,-121.7102), TIMB("lodge","Timberline Lodge",45.3311,-121.7112), TIMB("FloodEast","Magic Mile",45.3400,-121.7101), TIMB("FloodSouth","Jeff Flood",45.3205,-121.7082), TIMB("palmerbottom","Palmer / Silcox",45.3436,-121.7091), TIMB("pucci","Pucci",45.3331,-121.7176), TIMB("brunotop","Bruno's",45.3006,-121.7468), TIMB("summit","Summit Pass",45.3020,-121.7431), TIMB("SummitBus","Summit Pass shuttle",45.3025,-121.7441)],
 };
@@ -5221,7 +5225,7 @@ document.addEventListener("visibilitychange", () => {
 
 const CARD_NAMES = { snowCard:"Snow summary", nowCard:"Right now", mtnCard:"Wind holds", glideCard:"Glide & wax", hourCard:"Hourly",
   dailyCard:"Daily", camCard:"Webcams", fxCard:"Forecaster write-up", groomCard:"Grooming", reportCard:"Resort report",
-  stakeCard:"Snow stake", tmCard:"Trail map", openCard:"Trails open", repCard:"Rider reports", workCard:"Plan your day", roadCard:"Roads & passes",
+  stakeCard:"Snow stake", rockCard:"Clearing Rock patio", tmCard:"Trail map", openCard:"Trails open", repCard:"Rider reports", workCard:"Plan your day", roadCard:"Roads & passes",
   birkiePanel:"Birkie", seasonCard:"Season so far", modelsCard:"Models & odds", mxCard:"Live at Meissner", bcCard:"Avalanche", elevCard:"Snow by height", accumCard:"Running total" };
 const OPEN_NAMES = { dhSheet:"A day's details", tipSheet:"Explanations", setSheet:"Settings", locSheet:"Search spots", miniSheet:"Mini map", repSheet:"Send a report", welcomeSheet:"Welcome tour", installSheet:"Add to Home Screen", lrSheet:"Lifts & runs", shareSheet:"Share" };
 const MODE_NAMES = { alpine:"Alpine", bc:"Backcountry", skate:"Skate", classic:"Classic" };
