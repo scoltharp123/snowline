@@ -3,6 +3,8 @@ import { json } from "../lib/shared.mjs";
 import { subs, subKey, send, buildAlert, buildBrief, combine, plotOvernight } from "../lib/push.mjs";
 import { fetchFeed } from "../lib/plot.mjs";
 
+// the app's own score for a spot's day, so the morning brief can name the best bet without inventing one
+const cleanCall = c => (c && /^\d{4}-\d\d-\d\d$/.test(c.d) && Number.isFinite(+c.sc)) ? { d: c.d, sc: Math.max(0, Math.min(10, +c.sc)), lab: String(c.lab || "").slice(0, 40), from: Number.isFinite(+c.from) ? +c.from : null, to: Number.isFinite(+c.to) ? +c.to : null } : null;
 export default async (req, context) => {
   if (req.method === "GET") return json({ publicKey: process.env.VAPID_PUBLIC_KEY || null });
   if (req.method !== "POST") return json({ error: "POST only" }, { status: 405 });
@@ -32,7 +34,7 @@ export default async (req, context) => {
     const rec = b.endpoint && await s.get(subKey(b.endpoint), { type: "json" }); if (!rec) return json({ error: "not subscribed" }, { status: 404 });
     const clean = {}; for (const [name, f] of Object.entries(b.fc || {}).slice(0, 6)) {
       if (!Array.isArray(f?.dates) || !Array.isArray(f?.vals)) continue;
-      clean[String(name).slice(0, 80)] = { t: Math.min(+f.t || 0, Date.now()), dates: f.dates.slice(0, 15).map(d => String(d).slice(0, 10)), vals: f.vals.slice(0, 15).map(v => Math.max(0, Math.min(200, +v || 0))), hr: cleanHr(f.hr) }; }
+      clean[String(name).slice(0, 80)] = { t: Math.min(+f.t || 0, Date.now()), dates: f.dates.slice(0, 15).map(d => String(d).slice(0, 10)), vals: f.vals.slice(0, 15).map(v => Math.max(0, Math.min(200, +v || 0))), hr: cleanHr(f.hr), call: cleanCall(f.call) }; }
     rec.fc = { ...(rec.fc || {}), ...clean }; await s.setJSON(subKey(b.endpoint), rec); return json({ ok: true });
   }
   if (b.action === "unsubscribe") { if (b.endpoint) await s.delete(subKey(b.endpoint)); return json({ ok: true }); }

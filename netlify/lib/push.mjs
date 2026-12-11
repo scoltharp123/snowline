@@ -58,7 +58,9 @@ export async function modelSet(spot, days = 10) {
   const t9i = h.time.indexOf(h.time[i0].slice(0, 10) + "T09:00");
   const temps = FC_MODELS.map(id => h[`temperature_2m_${id}`]?.[t9i]).filter(Number.isFinite);
   const cold = (() => { const v = []; for (let i = i0; i < Math.min(i0 + 18, h.time.length); i++) { const t = quant(FC_MODELS.map(id => h[`temperature_2m_${id}`]?.[i]), 0.5); if (t != null) v.push(t); } return v.length >= 6 && v.reduce((a, b) => a + b, 0) / v.length <= -2; })();
-  return { dates, per, today, cold, t9: t9i >= i0 && temps.length ? quant(temps, 0.5) : null,
+  // hour by hour around now (last night through this afternoon): the models' middle temperature and rain, for Nordic cues
+  const hr = []; for (let i = Math.max(0, i0 - 30); i < Math.min(h.time.length, i0 + 14); i++) hr.push({ t: h.time[i], c: quant(FC_MODELS.map(id => h[`temperature_2m_${id}`]?.[i]), 0.5), r: quant(FC_MODELS.map(id => h[`rain_${id}`]?.[i]), 0.5) });
+  return { hr, dates, per, today, cold, t9: t9i >= i0 && temps.length ? quant(temps, 0.5) : null,
     past12: per.map(m => m.past12), rain12: per.map(m => m.rain12) };
 }
 // Snow over the next n windows, or on one day: Snowline's number + the models' middle range around it
@@ -168,6 +170,32 @@ export async function buildAlert(sub, ov) {
 }
 
 // ---- Morning brief ----
+const NORDIC = n => /Nordic|Meissner|Elk Lake/i.test(n);
+// Nordic readiness from the hourly middle of the models at this height: did it refreeze, when does it soften, does rain reach
+// the trailhead today. Weather only; the snow surface itself is never measured, so these read as cues, not facts.
+export function nordicCue(ms, temp) {
+  const hr = ms?.hr || []; if (hr.length < 20) return null;
+  const today = ms.today, yday = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const H = x => +x.t.slice(11, 13), D = x => x.t.slice(0, 10), ok = x => Number.isFinite(x.c);
+  const night = hr.filter(x => ok(x) && ((D(x) === yday && H(x) >= 18) || (D(x) === today && H(x) <= 7)));
+  const yHi = Math.max(-99, ...hr.filter(x => ok(x) && D(x) === yday && H(x) >= 10 && H(x) <= 17).map(x => x.c));
+  const day = hr.filter(x => ok(x) && D(x) === today && H(x) >= 7 && H(x) <= 16);
+  if (night.length < 6 || day.length < 6) return null;
+  const lo = Math.min(...night.map(x => x.c)), thaw = day.find(x => x.c > 0.5), rain = day.find(x => (x.r || 0) >= 0.5);
+  const ap = x => { const h = H(x); return `${h % 12 || 12}${h < 12 ? "am" : "pm"}`; };
+  const parts = []; let matters = false;
+  if (rain) { parts.push(`rain at the trailhead from ${ap(rain)}`); matters = true; }
+  else if (lo <= -1 && yHi >= 1) { parts.push(`refroze hard after yesterday's thaw (low ${temp(lo)}): firm & fast early`); matters = true; }
+  else if (lo > 0.5) parts.push(`no refreeze overnight (low ${temp(lo)}): soft`);
+  if (!rain && thaw) parts.push(`softens ~${ap(thaw)}`);
+  return parts.length ? { text: parts.join(", "), matters } : null;
+}
+// Best bet across your spots, from the score the app itself worked out for today (sent with its forecast). Never invented here.
+export function bestBet(sub, today) {
+  const S = Object.entries(sub.fc || {}).map(([name, f]) => ({ name, c: f.call })).filter(x => x.c && x.c.d === today && Number.isFinite(x.c.sc) && Date.now() - (sub.fc[x.name].t || 0) < 20 * 3600e3).sort((a, b) => b.c.sc - a.c.sc);
+  if (S.length < 2 || S[0].c.sc - S[1].c.sc < 0.5) return null;
+  return S[0];
+}
 const BACH = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR"];
 
 async function bachelorGroom(nordic) {
@@ -219,13 +247,18 @@ export async function buildBrief(sub, force, ov) {
       const g = await bachelorGroom(/Nordic/.test(sp.name));
       if (g && g.groomed && g.fresh) { parts.push(`${g.groomed} of ${g.total} ${/Nordic/.test(sp.name) ? "trails" : "runs"} groomed`); matters = true; }
     }
+    if (NORDIC(sp.name)) { const q = nordicCue(ms, temp); if (q) { parts.push(q.text); if (q.matters) matters = true; } }
     if (ms.t9 != null) parts.push(`${temp(ms.t9)} at 9am ${where}`);
     if (ms.cold && ((meas?.inches || 0) >= 2 || td.lo >= 2)) parts.push("cold & soft");
     if (parts.length) lines.push(`${short}: ${parts.join(", ")}`);
   }
 
+  // readiness: the best of your spots today, by the app's own score; a great day (7.5+) is worth a nudge on its own
+  const today = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })).toLocaleDateString("en-CA");
+  const bb = bestBet(sub, today);
+  if (bb) { const hl = h => `${h % 12 || 12}${h < 12 ? "a" : "p"}`; lines.unshift(`Best bet: ${shortName(bb.name)} ${bb.c.sc.toFixed(1)}/10${bb.c.lab ? ` · ${bb.c.lab}` : ""}${Number.isFinite(bb.c.from) && Number.isFinite(bb.c.to) ? `, ${hl(bb.c.from)}–${hl(bb.c.to)}` : ""}`); if (bb.c.sc >= 7.5) matters = true; }
   if (!lines.length || (mode === "snow" && !matters && !force)) return null;
-  return { title: "☀️ Snowline morning brief", body: lines.join("\n"), url: "/#favs", tag: "snowline-daily" };
+  return { title: "☀️ Snowline morning brief", body: lines.join("\n"), url: bb ? "/?s=" + encodeURIComponent(bb.name) : "/#favs", tag: "snowline-daily" };
 }
 
 /**

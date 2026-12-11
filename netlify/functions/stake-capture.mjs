@@ -1,7 +1,7 @@
-// Scheduled every 30 minutes: save Mt. Bachelor's snow stake camera and the Clearing Rock patio camera, keep the last 30 hours
-// of each. The app plays them back as 24-hour time-lapses (/api/stake, /api/stake?cam=rock).
+// Scheduled every 30 minutes: save Mt. Bachelor's snow stake camera picture, keep the last 30 hours (played back as a
+// 24-hour time-lapse via /api/stake). More cameras can be added to CAMS.
 import { getStore } from "@netlify/blobs";
-const CAMS = [{ prefix: "img-", url: "https://api.mtbachelor.com/api/v1/cams/mtn/14" }, { prefix: "rock-", url: "https://api.mtbachelor.com/api/v1/cams/mtn/2" }];
+const CAMS = [{ prefix: "img-", url: "https://api.mtbachelor.com/api/v1/cams/mtn/14" }];
 export default async () => {
   const s = getStore({ name: "snowline-stake" });
   for (const cam of CAMS) {

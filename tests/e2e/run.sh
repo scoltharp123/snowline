@@ -11,4 +11,5 @@ for t in modes nav4 ux top big3; do r=$(timeout 240 node $t.mjs 2>&1 | grep -E '
 r=$(timeout 400 node sweep.mjs 2>&1 | grep -E 'NO ERRORS|ERR' | head -3); echo "sweep: $r"; [ "$r" = "NO ERRORS" ] || fail=1
 r=$(cd ../.. && timeout 300 node tests/consistency.mjs 2>&1 | tail -1); echo "consistency: $r"; [ "$r" = "PASS" ] || fail=1
 r=$(cd ../.. && node tests/physics.mjs 2>&1 | tail -1); echo "physics: $r"; [ "$r" = "PASS" ] || fail=1
+r=$(cd ../.. && node tests/brief.mjs 2>&1 | tail -1); echo "brief: $r"; [ "$r" = "PASS" ] || fail=1
 exit $fail

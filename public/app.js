@@ -665,7 +665,6 @@ function render(){
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
     <section class="card" id="reportCard"></section>
     ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card" id="stakeCard"></section>`:""}
-    ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-2")? `<section class="card" id="rockCard"></section>`:""}
     <section class="card" id="tmCard"></section>
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}
     <section class="card" id="repCard"></section>`)}
@@ -696,7 +695,7 @@ function render(){
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
-  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderRockCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
+  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
   const ensT = ensWindowTotals(C, N); const lo = ensT.length? pct(ensT,.1) : Math.min(...modelTots), hi = ensT.length? pct(ensT,.9) : Math.max(...modelTots);
   renderDisc(C, e, winTot, lo, hi, modelTots, SIM);
@@ -3426,7 +3425,6 @@ async function renderCamLapse(o){
   pl.onclick = () => { if(timer){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } if(i >= F.length-1) show(0); pl.innerHTML = PAUSE_SVG;
     timer = setInterval(()=>{ if(i >= F.length-1){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } show(i+1); }, 350); };
 }
-function renderRockCard(){ return renderCamLapse({card:"rockCard", p:"rock", q:"?cam=rock", title:"Clearing Rock patio", sub:"Last 24 h · West Village", credit:"Mt. Bachelor's Clearing Rock patio camera", alt:"Clearing Rock patio"}); }
 
 /* ================= Free "pro" extras: NWS meteorologists, warnings, top/mid/bottom table, cloud base ================= */
 const NWS_OFFICE = { PDT:"Pendleton", PQR:"Portland", MFR:"Medford", BOI:"Boise", SEW:"Seattle", OTX:"Spokane", MSO:"Missoula", DLH:"Duluth", MPX:"Twin Cities", EKA:"Eureka", STO:"Sacramento", REV:"Reno" };
@@ -4023,12 +4021,12 @@ function evalAlerts(F){
   }
   return hits;
 }
-function pushSpots(){ const L = S.favs.length? S.favs : (S.loc? [S.loc] : []); return L.slice(0,6).map(x=>({name:x.name, lat:x.lat, lon:x.lon, base:x.base, top:x.top})); }
+function pushSpots(){ return pinList().slice(0,6).map(x=>({name:x.name, lat:x.lat, lon:x.lon, base:x.base, top:x.top})); }   // the Big 3, then your starred spots
 function pushRules(){ const all=[...S.favs, ...PRESETS]; return activeRules().map(r=>{ const sp = (r.spot.startsWith("*")? null : all.find(x=>x.name===r.spot)); return {...r, spotObj: sp? {name:sp.name, lat:sp.lat, lon:sp.lon, base:sp.base, top:sp.top} : null}; }); }
 // Share Snowline's own daily forecast for your spots with the alert server (at most every 3 hours), so alerts match the app
 async function pushFc(){ try{
   if(!store.get("pushOn") || Date.now() - store.get("fcSyncAt", 0) < 3*3600e3) return; const sub = await pushSub(); if(!sub) return;
-  const fc = {}; for(const sp of pushSpots()){ const f = store.get("fc:" + sp.name, null); if(f?.full?.dates && Date.now() - f.t < 6*3600e3) fc[sp.name] = {t: f.t, dates: f.full.dates, vals: f.full.vals, hr: f.full.hr || null}; }
+  const fc = {}; for(const sp of pushSpots()){ const f = store.get("fc:" + sp.name, null); if(f?.full?.dates && Date.now() - f.t < 6*3600e3) fc[sp.name] = {t: f.t, dates: f.full.dates, vals: f.full.vals, hr: f.full.hr || null, call: f.call || null}; }
   if(!Object.keys(fc).length) return;
   const send = () => api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"fc", endpoint: sub.endpoint, fc})});
   // 404: this server doesn't know the subscription (made on another deploy, or cleaned up). Subscribe again, then send.
@@ -5251,7 +5249,7 @@ document.addEventListener("visibilitychange", () => {
 
 const CARD_NAMES = { snowCard:"Snow summary", nowCard:"Right now", mtnCard:"Wind holds", glideCard:"Glide & wax", hourCard:"Hourly",
   dailyCard:"Daily", camCard:"Webcams", fxCard:"Forecaster write-up", groomCard:"Grooming", reportCard:"Resort report",
-  stakeCard:"Snow stake", rockCard:"Clearing Rock patio", tmCard:"Trail map", openCard:"Trails open", repCard:"Rider reports", workCard:"Plan your day", roadCard:"Roads & passes",
+  stakeCard:"Snow stake", tmCard:"Trail map", openCard:"Trails open", repCard:"Rider reports", workCard:"Plan your day", roadCard:"Roads & passes",
   birkiePanel:"Birkie", seasonCard:"Season so far", modelsCard:"Models & odds", mxCard:"Live at Meissner", bcCard:"Avalanche", elevCard:"Snow by height", accumCard:"Running total" };
 const OPEN_NAMES = { dhSheet:"A day's details", tipSheet:"Explanations", setSheet:"Settings", locSheet:"Search spots", miniSheet:"Mini map", repSheet:"Send a report", welcomeSheet:"Welcome tour", installSheet:"Add to Home Screen", lrSheet:"Lifts & runs", shareSheet:"Share" };
 const MODE_NAMES = { alpine:"Alpine", bc:"Backcountry", skate:"Skate", classic:"Classic" };
