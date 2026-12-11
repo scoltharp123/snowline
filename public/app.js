@@ -1792,7 +1792,7 @@ async function loadFinder(force){
     const peak = Object.entries(daily).reduce((b,[d,v])=>v>b.v?{d,v}:b,{d:null,v:0});
     const d0 = periodOf(H.time[i0])[0]; const dates15 = Array.from({length:15},(_,k)=>dateAdd(d0,k)); const days15 = dates15.map(d=>daily[d]||0);
     let last24 = 0; for(let k=Math.max(0,i0-24); k<i0; k++){ const v=snowAt(H.precipitation[k], H.temperature_2m[k], H.freezing_level_height?.[k], ref, ref); if(v) last24+=v.snow; }
-    const dnMap = {}; for(let k=i0;k<H.time.length;k++){ const [d,part]=periodOf(H.time[k]); const x = dnMap[d] ||= {d, day:0, night:0, hi:-99, lo:99, cc:0, n:0, wmax:0, rain:0}; const v=snowAt(H.precipitation[k], H.temperature_2m[k], H.freezing_level_height?.[k], ref, ref); if(v) x[part]+=v.snow;
+    const dnMap = {}; for(let k=i0;k<H.time.length;k++){ const [d,part]=periodOf(H.time[k]); const x = dnMap[d] ||= {d, day:0, night:0, hi:-99, lo:99, cc:0, n:0, wmax:0, rain:0, slrS:0, slrW:0}; const v=snowAt(H.precipitation[k], H.temperature_2m[k], H.freezing_level_height?.[k], ref, ref); if(v){ x[part]+=v.snow; if(v.snow > 0.02){ x.slrS += v.slr*v.snow; x.slrW += v.snow; } }
       const T=H.temperature_2m[k], h=+H.time[k].slice(11,13); if(isNum(T)){ if(h>=6&&h<18) x.hi=Math.max(x.hi,T); else x.lo=Math.min(x.lo,T); } if(isNum(H.cloud_cover?.[k])){ x.cc+=H.cloud_cover[k]; x.n++; }
       if(h>=8 && h<=16){ if(isNum(H.wind_speed_10m?.[k])) x.wmax=Math.max(x.wmax, H.wind_speed_10m[k]); if(!v && H.precipitation[k]>0.2) x.rain+=H.precipitation[k]; } }
     const dn = dates15.slice(0,7).map(d=>dnMap[d]).filter(Boolean).map(x=>({...x, cc:x.n? x.cc/x.n : 50, hi:x.hi>-90? x.hi : x.lo, lo:x.lo<90? x.lo : x.hi}));
@@ -1801,6 +1801,19 @@ async function loadFinder(force){
   }).filter(Boolean);
   S.finder = { at:Date.now(), rows };
   return S.finder;
+}
+/* Why a spot shows up in Powder Finder, in plain words. Built only from what the row actually has (one model run, the base
+   height); model agreement isn't known here, so it says so rather than guessing. Never a safety statement. */
+function finderWhy(r, key){
+  const days = {h24:1, d3:3, d5:5, d10:10}[key] || 5, dn = (r.dn || []).slice(0, Math.min(days, 7)), tot = r[key] || 0, out = [];
+  if(tot < 1) return "Little or no snow in the forecast";   // inches, whatever the display units
+  const first = dn.find(x => x.day + x.night >= 1); if(first) out.push(first.d === todayStr()? "snowing now or today" : `starts ${dow(first.d)}`);
+  const sw = dn.reduce((a, x) => a + (x.slrW||0), 0), ss = dn.reduce((a, x) => a + (x.slrS||0), 0), ratio = sw? ss/sw : null;
+  if(isNum(ratio)) out.push(ratio >= 14? "light, dry snow" : ratio >= 10? "average density" : "dense, wet snow");
+  const wind = Math.max(0, ...dn.map(x => x.wmax || 0)); if(wind >= 40) out.push(`windy (${fmtWind(wind)} ${windU()})`);
+  if(dn.some(x => x.rain >= 2)) out.push("some rain at the base");
+  if(isNum(r.t5) && isNum(r.b5) && days === 5 && r.t5 >= r.b5 * 1.5 && r.t5 - r.b5 >= 2) out.push(`${fmtSnow(r.t5, 0)} up top`);
+  return out.join(" · ");
 }
 async function renderFinder(force){
   const el = $("#view-finder");
@@ -1811,11 +1824,11 @@ async function renderFinder(force){
   const W = {h24:"24h", d3:"3d", d5:"5d", d10:"10d"};
   const rows = F.rows.filter(r=>reg==="All"||r.regions.includes(reg)).sort((a,b)=>b[sortK]-a[sortK]);
   el.innerHTML = `<div class="card">
-    <div class="card-h"><h2>Powder Finder</h2><button class="link" id="fRefresh" style="padding:0">Refresh</button></div><div class="muted" style="margin:-4px 0 12px">Every resort and Nordic area, ranked by forecast snow</div>
+    <div class="card-h"><h2>Powder Finder</h2><button class="link" id="fRefresh" style="padding:0">Refresh</button></div><div class="muted" style="margin:-4px 0 12px">Sorted by forecast snow only. The line under each spot says what kind of snow and when, so the order is not a verdict.</div>
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="seg sm" id="sortSeg">${Object.entries(W).map(([k,l])=>`<button data-s="${k}" class="${k===sortK?'on':''}">${l}</button>`).join("")}</div><span class="muted">snow at the base</span></div>
     <div class="seg sm scroll" id="regSeg">${regions.map(r=>`<button data-r="${r}" class="${r===reg?'on':''}">${r}</button>`).join("")}</div>
-    <div class="list" style="margin-top:8px">${rows.map((r,i)=>`<button class="li" data-n="${encodeURIComponent(r.spot.name)}"><span class="rk">${i+1}</span><span class="nm"><b>${S.favs.some(f=>f.name===r.spot.name)?"★ ":""}${r.spot.name}</b><small>${r.peak.d&&r.peak.v>=0.5? `Peak ${dow(r.peak.d)} ${fmtSnow(r.peak.v)} · `:""}10d ${fmtSnow(r.d10)}</small></span><span class="spark">${miniBars(r.days15.slice(0,10))}</span><span class="num" style="font-size:20px;min-width:52px;text-align:right;color:${r[sortK]>=6?'var(--deep)':r[sortK]>=1?'var(--ice)':'var(--mute)'}">${fmtSnow(r[sortK])}</span></button>`).join("")}</div>
-    <div class="muted" style="margin-top:12px">Ranked by snow at each spot's base, from the Open-Meteo best-match model run through Snowline's snow model. Open a spot for its full multi-model forecast. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
+    <div class="list" style="margin-top:8px">${rows.map((r,i)=>`<button class="li" data-n="${encodeURIComponent(r.spot.name)}"><span class="rk">${i+1}</span><span class="nm"><b>${S.favs.some(f=>f.name===r.spot.name)?"★ ":""}${r.spot.name}</b><small>${esc(finderWhy(r, sortK))}</small></span><span class="spark">${miniBars(r.days15.slice(0,10))}</span><span class="num" style="font-size:20px;min-width:52px;text-align:right;color:${r[sortK]>=6?'var(--deep)':r[sortK]>=1?'var(--ice)':'var(--mute)'}">${fmtSnow(r[sortK])}</span></button>`).join("")}</div>
+    <div class="muted" style="margin-top:12px">Snow at each spot's base from one forecast model (Open-Meteo's best match for that place) run through Snowline's snow model. Whether the models agree isn't checked here: open a spot for its full multi-model forecast and range. Updated ${new Date(F.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Tap a spot for the full multi-model forecast.</div></div>`;
   el.querySelectorAll("#regSeg button").forEach(b=>b.onclick=()=>{ S.finderRegion=b.dataset.r; renderFinder(); });
   el.querySelectorAll("#sortSeg button").forEach(b=>b.onclick=()=>{ S.finderSort=b.dataset.s; renderFinder(); });
   el.querySelectorAll("[data-n]").forEach(tr=>tr.onclick=()=>{ const sp = finderSpots().find(s=>s.name===decodeURIComponent(tr.dataset.n)); location.hash="forecast"; load(sp); });
@@ -1877,7 +1890,7 @@ function bigMapChrome(){
     topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:16, maxNativeZoom:15, attribution:"© OpenStreetMap, SRTM | © OpenTopoMap"}),
     sat: L.layerGroup([L.tileLayer(SAT_TILES,{maxZoom:16, maxNativeZoom:15, attribution:SAT_ATTR}), L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:16, maxNativeZoom:15, opacity:.9})]) };
   if(!bigMap.getPane("labelsTop")){ bigMap.createPane("labelsTop"); bigMap.getPane("labelsTop").style.zIndex = 450; bigMap.getPane("labelsTop").style.pointerEvents = "none"; }
-  let cur = store.get("bigBase2","dark"); if(!layers[cur]) cur="dark"; layers[cur].addTo(bigMap);
+  let cur = store.get("bigBase2", document.documentElement.dataset.theme==="light"? "topo" : "dark"); if(!layers[cur]) cur="dark"; layers[cur].addTo(bigMap);
   const Base = L.Control.extend({ onAdd(){ const d=L.DomUtil.create("div","map-base"); L.DomEvent.disableClickPropagation(d);
     d.innerHTML=[["dark","Dark"],["topo","Topo"],["sat","Satellite"]].map(([k,l])=>`<button type="button" data-b="${k}">${l}</button>`).join("");
     const paint=()=>d.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.b===cur));   // toggle classes only: replacing the buttons would let the tap fall through to the map
@@ -4164,10 +4177,10 @@ async function showPowder(){
   const k = "d"+S.win; const mx = Math.max(1, ...F.rows.map(r=>r[k]||0));
   F.rows.forEach(r=>{ const v=r[k]||0; const sz = 26 + 26*Math.sqrt(v/mx);
     const icon=L.divIcon({className:"", html:`<div class="pw-pin" style="width:${sz}px;height:${sz}px;background:${snowColor(v)==="transparent"? tka("text-2",0.6) : snowColor(v)}">${fmtSnow(v,0)}</div>`, iconSize:null});
-    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>Last 24h: ${fmtSnow(r.last24||0)}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
+    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base<br><small>${esc(finderWhy(r, k))}</small>${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>Last 24h: ${fmtSnow(r.last24||0)}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
   powderLayer.addTo(bigMap);
   const best = [...F.rows].sort((a,b)=>(b[k]||0)-(a[k]||0))[0];
-  $("#mapStatus").innerHTML = best? `Most snow in ${S.win} days: <b>${best.spot.name.replace(/,\s*[A-Z]{2}$/,"")}</b> · ${fmtSnow(best[k])}` : "";
+  $("#mapStatus").innerHTML = best? `Most forecast snow in ${S.win} days: <b>${best.spot.name.replace(/,\s*[A-Z]{2}$/,"")}</b> · ${fmtSnow(best[k])} · ${esc(finderWhy(best, k))}` : "";
 }
 document.addEventListener("click", e=>{ const a=e.target.closest?.(".pw-go"); if(!a) return; e.preventDefault(); const n=decodeURIComponent(a.dataset.n); const sp=finderSpots().find(x=>x.name===n); if(sp){ location.hash="forecast"; load(sp); } });
 
@@ -5108,6 +5121,8 @@ $("#ltSub").onclick = e => { const b = e.target.closest("[data-band]"); if(!b) r
 seg("#mapWin","w","win",()=>{ render(); tlStop(); S.tl.h = Math.min(S.grid?.maxH||240, S.win*24); if(S.tl.mode!=="fc") setTlMode("fc"); else paintField(); });
 document.querySelectorAll("#mapLayers button").forEach(b=>b.onclick=()=>{ b.classList.toggle("on"); applyLayers(); renderMapKey(); });
 // One compact key on the map for whatever layers are on; tap to collapse it to a single chip
+/* every map key row says what kind of thing it shows, so a forecast is never read as a measurement */
+const mkKind = k => `<span class="mk-kind mk-${k==="Estimate"? "est" : /Forecast/.test(k)? "fc" : "obs"}">${k}</span>`;
 function renderMapKey(){
   const host = $("#bigmap"); if(!host || !bigMap) return; let k = $("#mapKey");
   if(!k){ k = document.createElement("div"); k.id = "mapKey"; k.className = "mkey"; host.appendChild(k); L.DomEvent.disableClickPropagation(k); L.DomEvent.disableScrollPropagation(k);
@@ -5117,13 +5132,13 @@ function renderMapKey(){
   const on = id => !!document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.contains("on");
   const rows = [];
   if(on("lyGrid") || on("lyPowder") || on("lySnotel")){ const u = imp()? '"' : " cm", tk = imp()? [1,6,24] : [3,15,60];
-    rows.push(`<div class="mk-r"><b>${on("lySnotel") && !on("lyGrid") && !on("lyPowder")? "Measured snow" : "Snow"}</b><span class="mk-g" style="background:linear-gradient(90deg,${SNOW_STOPS.map((s,i)=>`rgb(${s[1].join(",")}) ${Math.round(i/(SNOW_STOPS.length-1)*100)}%`).join(",")})"></span><small>${tk.map(v=>v+u).join(" · ")}+</small></div>`); }
-  if(on("lyRadar") || on("lyFcRadar")) rows.push(`<div class="mk-r"><b>${on("lyFcRadar") && !on("lyRadar")? "Forecast radar" : "Radar"}</b><span class="mk-g" style="background:linear-gradient(90deg,#c3ffff,#7fbfff,#3f7fff,#002fff)"></span><small>light → heavy · can understate snow</small></div>`);
-  if(on("lyAvy")) rows.push(`<div class="mk-r"><b>Avalanche</b><span class="mk-c">${[1,2,3,4,5].map(n=>`<i style="background:${AVY[n][1]}" title="${AVY[n][0]}"></i>`).join("")}</span><small>low → extreme</small></div>`);
-  if(on("lySlope")){ const B = slopeBands(); rows.push(`<div class="mk-r"><b>Slope</b><span class="mk-c">${B.map(([a,b,c])=>`<i style="background:rgb(${c})" title="${a}${b<90? "–"+b : "+"}°"></i>`).join("")}</span><small>${B[0][0]}° → ${B.at(-1)[0]}°+</small></div><div class="mk-seg" role="group" aria-label="Which slopes"><button type="button" data-sa="0" class="${slopeAll()? "" : "on"}">Steep (27°+)</button><button type="button" data-sa="1" class="${slopeAll()? "on" : ""}">All slopes</button></div>`); }
-  if(on("lyAspect")) rows.push(`<div class="mk-r"><b>Aspect</b><span class="mk-c">${ASPECT_COLORS.map(([n,c])=>`<i style="background:rgb(${c})" title="${n}"></i>`).join("")}</span><small>N · NE · E · SE · S · SW · W · NW</small></div>`);
-  if(on("lyWind")){ const wi = windLoadInfo(); rows.push(`<div class="mk-r"><b>Wind-loaded</b><span class="mk-c"><i style="background:#b48cff"></i></span><small>${wi? `${compass(wi.lee)}-facing slopes ≥25°` : "no strong wind"}</small></div>`); }
-  if(on("lyCams")) rows.push(`<div class="mk-r"><b>${ico(ICONS.camera,14)} Cameras</b><small>tap a pin</small></div>`);
+    rows.push(`<div class="mk-r">${mkKind(on("lySnotel") && !on("lyGrid") && !on("lyPowder")? "Measured" : "Forecast")}<b>${on("lySnotel") && !on("lyGrid") && !on("lyPowder")? "Measured snow" : "Snow"}</b><span class="mk-g" style="background:linear-gradient(90deg,${SNOW_STOPS.map((s,i)=>`rgb(${s[1].join(",")}) ${Math.round(i/(SNOW_STOPS.length-1)*100)}%`).join(",")})"></span><small>${tk.map(v=>v+u).join(" · ")}+</small></div>`); }
+  if(on("lyRadar") || on("lyFcRadar")) rows.push(`<div class="mk-r">${mkKind(on("lyFcRadar") && !on("lyRadar")? "Forecast" : "Measured")}<b>${on("lyFcRadar") && !on("lyRadar")? "Forecast radar" : "Radar"}</b><span class="mk-g" style="background:linear-gradient(90deg,#c3ffff,#7fbfff,#3f7fff,#002fff)"></span><small>light → heavy · can understate snow</small></div>`);
+  if(on("lyAvy")) rows.push(`<div class="mk-r">${mkKind("Avalanche center")}<b>Avalanche</b><span class="mk-c">${[1,2,3,4,5].map(n=>`<i style="background:${AVY[n][1]}" title="${AVY[n][0]}"></i>`).join("")}</span><small>low → extreme</small></div>`);
+  if(on("lySlope")){ const B = slopeBands(); rows.push(`<div class="mk-r">${mkKind("Measured terrain")}<b>Slope</b><span class="mk-c">${B.map(([a,b,c])=>`<i style="background:rgb(${c})" title="${a}${b<90? "–"+b : "+"}°"></i>`).join("")}</span><small>${B[0][0]}° → ${B.at(-1)[0]}°+</small></div><div class="mk-seg" role="group" aria-label="Which slopes"><button type="button" data-sa="0" class="${slopeAll()? "" : "on"}">Steep (27°+)</button><button type="button" data-sa="1" class="${slopeAll()? "on" : ""}">All slopes</button></div>`); }
+  if(on("lyAspect")) rows.push(`<div class="mk-r">${mkKind("Measured terrain")}<b>Aspect</b><span class="mk-c">${ASPECT_COLORS.map(([n,c])=>`<i style="background:rgb(${c})" title="${n}"></i>`).join("")}</span><small>N · NE · E · SE · S · SW · W · NW</small></div>`);
+  if(on("lyWind")){ const wi = windLoadInfo(); rows.push(`<div class="mk-r">${mkKind("Estimate")}<b>Wind-loaded</b><span class="mk-c"><i style="background:#b48cff"></i></span><small>${wi? `${compass(wi.lee)}-facing slopes ≥25°` : "no strong wind"}</small></div>`); }
+  if(on("lyCams")) rows.push(`<div class="mk-r">${mkKind("Live")}<b>${ico(ICONS.camera,14)} Cameras</b><small>tap a pin</small></div>`);
   if(!rows.length){ k.hidden = true; return; } k.hidden = false;
   const min = store.get("mapKeyMin", false);
   k.innerHTML = min? `<div class="mk-chip">Key ▸</div>` : rows.join("") + `<div class="mk-x">hide ▾</div>`;

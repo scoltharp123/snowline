@@ -1012,6 +1012,12 @@ canvas{font-variant-numeric:tabular-nums}
 .ts thead th{border-top:0;font-size:11px;color:var(--text-3);font-weight:500}
 .ts tbody th{text-align:left;font-weight:500;color:var(--text-2)}.ts tbody th small{color:var(--text-3);font-size:11px}
 .ts-hi{color:var(--signal-warn);font-weight:600}
+/* Phase 3: map layer groups and what-kind tags */
+#mapLayers .ml-g{flex:0 0 auto;align-self:center;padding:0 4px 0 10px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+#mapLayers .ml-g:first-child{padding-left:6px}
+.mk-r .mk-kind{grid-column:1/-1;justify-self:start}
+.mk-kind{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:var(--radius-sm);font-size:10.5px;font-weight:600;vertical-align:1px;background:var(--surface-200);color:var(--text-2)}
+.mk-fc{color:var(--glacier)}.mk-est{color:var(--signal-warn)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important}}
 </style>
 </head>
@@ -1041,7 +1047,7 @@ canvas{font-variant-numeric:tabular-nums}
   <div id="view-maps" style="display:none"><div class="card">
     <div class="card-h"><h2>Snow forecast map</h2><div class="seg sm" id="mapWin"><button data-w="3">3d</button><button data-w="5">5d</button><button data-w="10">10d</button></div></div>
     <div class="seg sm scroll" id="mapLayers" style="margin-bottom:12px">
-      <button data-l="lyGrid" class="on">Snow forecast</button><button data-l="lyPowder">Powder finder</button><button data-l="lySnotel">Measured snow</button><button data-l="lyFcRadar">Forecast radar</button><button data-l="lyRadar">Radar</button><button data-l="lySat">Satellite</button><button data-l="lyCams">Cameras</button><button data-l="lyAvy">Avalanche</button><button data-l="lySlope">Slope angle</button><button data-l="lyAspect">Aspect</button><button data-l="lyWind">Wind loading</button>
+      <span class="ml-g">Snow</span><button data-l="lyGrid" class="on">Snow forecast</button><button data-l="lyPowder">Powder finder</button><button data-l="lySnotel">Measured snow</button><span class="ml-g">Weather</span><button data-l="lyFcRadar">Forecast radar</button><button data-l="lyRadar">Radar</button><button data-l="lySat">Satellite</button><button data-l="lyCams">Cameras</button><span class="ml-g">Terrain</span><button data-l="lyAvy">Avalanche</button><button data-l="lySlope">Slope angle</button><button data-l="lyAspect">Aspect</button><button data-l="lyWind">Wind loading</button>
     </div>
     <div id="mapWrap"><div id="bigmap"></div>
       <div class="tl" id="tlBox"><div class="tl-top"><div id="tlLabel"><b>Forecast total snowfall</b><small><span class="skl-line" style="width:110px"></span></small></div><div class="seg sm" id="tlMode"><button data-m="fc" class="on">Forecast</button><button data-m="past">Last 24h</button></div></div>
