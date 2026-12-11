@@ -10,6 +10,11 @@ export default async (req) => {
   const key = pisteKey(lat, lon), s = store("snowline-cache");
   try {
     const out = await fetchPistes(lat, lon);
+    if (!out.runs.length && !out.lifts.length) {
+      // Never replace a good map with an empty one: keep the old copy and try again later.
+      let old = null; try { old = await s.get(key, { type: "json" }); } catch (_) {}
+      if (old && ((old.runs || []).length || (old.lifts || []).length)) throw new Error("empty answer; kept the previous map");
+    }
     await s.setJSON(key, out);
     await s.setJSON(fillKey(key), { at: Date.now(), ok: true });
   } catch (e) {

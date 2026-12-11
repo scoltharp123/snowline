@@ -1071,6 +1071,40 @@ details.dtl[open]>summary{margin-bottom:8px}
 #chgStrip:empty{display:none}
 #chgStrip .chg-line{margin:0 0 10px}
 .rn-cal{font-size:11px}
+
+/* Grooming first (Nordic) */
+.gr-top .np{margin-top:0}
+.gt-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gt-n{display:flex;align-items:baseline;gap:8px}.gt-n b{font:600 32px/1 var(--font-display)}.gt-n span{color:var(--text-2);font-size:14px}
+.gt-pill{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:4px 10px;border-radius:var(--radius-full);background:var(--surface-200);color:var(--text-2);font:600 12px var(--font-text)}
+.gt-pill i{width:7px;height:7px;border-radius:50%;background:var(--line-strong)}
+.gt-pill.ok{color:var(--quality-good);background:color-mix(in srgb,var(--quality-good) 12%,transparent)}.gt-pill.ok i{background:var(--quality-good);animation:npPulse 2s infinite}
+.gt-pill.old{color:var(--quality-fair);background:color-mix(in srgb,var(--quality-fair) 12%,transparent)}.gt-pill.old i{background:var(--quality-fair)}
+.gt-k{margin-top:6px;font-size:13px;color:var(--text-3)}
+.gt-sub{margin:0;color:var(--text-2);font-size:14px}
+.gt-l{margin-top:10px;border-top:1px solid var(--line)}
+.gt-r{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}
+.gt-t{flex:1;min-width:0;display:flex;flex-direction:column}.gt-t b{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt-t small{color:var(--text-3);font-size:12px}
+.gt-w{flex:0 0 auto;color:var(--text-2);font:500 13px var(--font-text);font-variant-numeric:tabular-nums}
+details.gt-more>summary{list-style:none;padding:12px 0 2px;color:var(--glacier);font:600 14px var(--font-text);cursor:pointer}
+details.gt-more>summary::-webkit-details-marker{display:none}
+details.gt-more .gt-l{margin-top:6px}
+.gt-map{margin-top:16px}
+.gr-top .np-f{height:min(52vh,400px)}
+
+/* Groomed-trails map (Bachelor Nordic) */
+.gm-w{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--surface-200)}
+.gm{height:min(40vh,280px);position:relative}
+.gm .leaflet-control-attribution{font-size:9px;background:color-mix(in srgb,var(--surface-100) 70%,transparent)}
+.gm .np-ph{position:absolute;inset:0}
+.gm-leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--text-2)}
+.gm-leg span{display:inline-flex;align-items:center;gap:6px}
+.gm-k{display:inline-block;width:18px;height:4px;border-radius:2px}
+.gm-k.now{background:var(--glacier);box-shadow:0 0 0 3px color-mix(in srgb,var(--glacier) 20%,transparent)}
+.gm-k.old{background:color-mix(in srgb,var(--glacier) 42%,transparent)}
+.gm-k.off{background:repeating-linear-gradient(90deg,var(--text-3) 0 4px,transparent 4px 8px);height:2px}
+.gm-last{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--text-2)}
+.gm-last:empty{display:none}.gm-last b{color:var(--text)}
 </style>
 </head>
 <body>

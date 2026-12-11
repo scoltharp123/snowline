@@ -22,7 +22,7 @@ function query(lat, lon, serverTimeout) {
 // Each server gets up to perServerMs; the whole lookup stops at budgetMs.
 export async function fetchPistes(lat, lon, { perServerMs = 30000, budgetMs = 120000 } = {}) {
   const q = query(lat, lon, Math.round(perServerMs / 1000) - 2);
-  let last; const end = Date.now() + budgetMs;
+  let last, empties = 0; const end = Date.now() + budgetMs;
   for (const url of SERVERS) {
     const left = end - Date.now(); if (left < 3000) break;
     const c = new AbortController(), t = setTimeout(() => c.abort(), Math.min(perServerMs, left));
@@ -31,11 +31,16 @@ export async function fetchPistes(lat, lon, { perServerMs = 30000, budgetMs = 12
         headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA, Accept: "application/json" } });
       if (!r.ok) throw new Error(new URL(url).hostname + " " + r.status);
       const j = await r.json();
-      if (j.remark && /runtime error|timed out/i.test(j.remark) && !(j.elements || []).length) throw new Error(new URL(url).hostname + " " + j.remark.slice(0, 80));
-      return shape(j);
+      if (j.remark && !(j.elements || []).length) throw new Error(new URL(url).hostname + " " + j.remark.slice(0, 80));
+      const out = shape(j);
+      // Every Snowline spot that asks has ski runs or trails nearby, so an empty answer is almost always a server
+      // having a bad moment: ask the next one, and only report "empty" if every server agrees.
+      if (!out.runs.length && !out.lifts.length) { empties++; last = new Error(new URL(url).hostname + " returned nothing"); continue; }
+      return out;
     } catch (e) { last = e.name === "AbortError" ? new Error(new URL(url).hostname + " timed out") : e; console.log("pistes:", String(last.message || last)); }
     finally { clearTimeout(t); }
   }
+  if (empties && empties === SERVERS.length) return { at: Date.now(), runs: [], lifts: [], stations: [], empty: true, source: "© OpenStreetMap contributors" };
   throw last || new Error("Overpass unavailable");
 }
 

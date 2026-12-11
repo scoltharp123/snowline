@@ -32,10 +32,11 @@ export default async (req) => {
       const kinds = {}; groomed.forEach((t) => { kinds[pretty(t.groom_status)] = (kinds[pretty(t.groom_status)] || 0) + 1; });
       const km = groomed.reduce((a, t) => a + (+t.properties?.length || 0), 0);
       return { total: winter.length, open: open.length, groomed: groomed.length, kinds, latest: latest ? latest * 1000 : null, groomedLength: km || null,
+        all: winter.map((t) => ({ name: t.name, groom: t.groom_status && t.groom_status !== "not_groomed" ? pretty(t.groom_status) : null, updated: t.updated ? t.updated * 1000 : null })),
         trails: groomed.sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 40).map((t) => ({ name: t.name, groom: pretty(t.groom_status), status: t.status, updated: t.updated ? t.updated * 1000 : null })) };
     };
     const nordic = sum(trails.filter((t) => t.type === "cross_country_trail"));
-    const alpine = sum(trails.filter((t) => t.type === "alpine_trail"));
+    const alpine = sum(trails.filter((t) => t.type === "alpine_trail")); delete alpine.all;
     const r = Array.isArray(reports) ? reports[0] : null;
     try { await mergeBachelorLog(reports); } catch (e) {}   // keep the report history for grading
     const report = r ? { date: r.date, overnight: r.overnight_amount, h24: r.computed?.["24_hour"], h48: r.computed?.["48_hour"], d7: r.computed?.["7_day"], season: r.computed?.total, base: r.base_depth, unit: r.unit_of_measurement || "in",

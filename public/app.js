@@ -632,6 +632,7 @@ function render(){
   <div id="chgStrip"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
+  ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
   ${(()=>{ try{ return quickLinksHTML(); }catch(err){ return ""; } })()}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <section class="card" id="snowCard">
@@ -658,7 +659,7 @@ function render(){
   ${isBach() && isAlp()? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
   <div class="folds">
-  ${!isAlp()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
+  ${!isAlp() && !groomTop()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
   ${S.loc?.name==="Mt. Bachelor, OR" && isAlp()? grp("f-mtn", "Lifts & wind", `<section class="card" id="mtnCard"></section>`) : ""}
   ${!isAlp() && S.mode!=="bc"? grp("f-glide", "Glide", `<section class="card" id="glideCard"></section>`) : ""}
   ${grp("f-hour", "Hourly", `<section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>`)}
@@ -3192,9 +3193,9 @@ function renderGlide(){
 
 /* ---------- Nordic Pulse live grooming, shown as Nordic Pulse's own page inside Snowline (nothing copied or stored) ---------- */
 const NP_PAGES = { "Meissner Nordic (Bend), OR": "https://nordic-pulse.com/ski-areas/US/OR/Meissner-Sno-Park", "Elk Lake Resort (Nordic), OR": "https://nordic-pulse.com/ski-areas/US/OR/Elk-Lake-Resort", "Mt. Bachelor Nordic Center, OR": "https://nordic-pulse.com/ski-areas/US/OR/Mt-Bachelor-Nordic-Center" };
-function npEmbed(name){
+function npEmbed(name, open){
   const u = NP_PAGES[name]; if(!u) return "";
-  return `<div class="np ${S.npOpen? "" : "np-min"}"><button class="np-open" type="button" onclick="S.npOpen=true;this.closest('.np').classList.remove('np-min')"><span class="np-live"></span><span><b>Live grooming map</b><small>Which trails were groomed, live from Nordic Pulse</small></span><i>›</i></button><div class="np-f" data-np="${u}" role="button" tabindex="0" aria-label="Open the live grooming map">
+  return `<div class="np ${S.npOpen || open? "" : "np-min"}"><button class="np-open" type="button" onclick="S.npOpen=true;this.closest('.np').classList.remove('np-min')"><span class="np-live"></span><span><b>Live grooming map</b><small>Which trails were groomed, live from Nordic Pulse</small></span><i>›</i></button><div class="np-f" data-np="${u}" role="button" tabindex="0" aria-label="Open the live grooming map">
       <div class="np-ph"><div class="spin"></div><span>Loading live grooming…</span></div>
       <iframe data-src="${u}" title="Live grooming map from Nordic Pulse" referrerpolicy="no-referrer" tabindex="-1" aria-hidden="true"></iframe>
       <span class="np-tap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Explore the live map</span>
@@ -3287,14 +3288,93 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-tip]
 const GROOM_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Elk Lake Resort (Nordic), OR", "Methow Valley Trails, WA", "Birkie Trail (Cable, WI)", "Mt. Spokane, WA"];
 // Nordic: grooming one tap from the top. Bachelor's own trail count when it's posted; Nordic Pulse's live map always.
 function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc || isAlp()) return;
+  if(groomTop()){ const D = extrasFor(S.loc).groom?.nordic, bach = S.loc.name.startsWith("Mt. Bachelor");
+    const fresh = D?.latest && new Date(D.latest).toDateString() === new Date().toDateString();
+    const txt = bach? (D?.groomed? `<b>Groomed ${D.latest? grWhen(D.latest) : ""}</b> · ${D.groomed}/${D.total} trails` : D? `<b>No trails marked groomed</b>` : "") : `<b>Live grooming map</b>`;
+    if(!txt){ el.innerHTML = ""; return; }
+    el.innerHTML = `<button class="v-sub gr-l" type="button"><span class="ico">${ico(ICONS.ski,16)}</span><span class="vs-t">${txt}</span><span class="gr-np">Map ›</span></button>`;
+    el.querySelector("button").onclick = () => $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
   const np = NP_PAGES[S.loc.name], D = extrasFor(S.loc).groom?.nordic;
   const txt = D?.groomed? `<b>${D.groomed} of ${D.total} groomed</b>${D.latest? ` · ${ago(D.latest)}` : ""}` : np? `<b>Live grooming map</b>` : "";
   if(!txt){ el.innerHTML = ""; return; }
   el.innerHTML = `<button class="v-sub gr-l" type="button"><span class="ico">${ico(ICONS.ski,16)}</span><span class="vs-t">${txt}</span><span class="gr-np">${np? "Nordic Pulse ›" : "›"}</span></button>`;
   el.querySelector("button").onclick = () => np? npOpen(np) : $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); }
+/* Grooming first, for the two home Nordic areas: what's groomed (Mt. Bachelor's own trail report) and where the groomers
+   went (Nordic Pulse's live map, embedded as they publish it; Snowline never copies Nordic Pulse data). */
+const GROOM_TOP = ["Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR"];
+function groomTop(){ return !!S.loc && GROOM_TOP.includes(S.loc.name) && S.mode !== "bc" && !isAlp(); }
+function grWhen(ms){ const d = new Date(ms), t = d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(":00","").replace(" ","").toLowerCase();
+  const today = new Date().toDateString(), yd = new Date(Date.now()-864e5).toDateString();
+  return d.toDateString() === today? t : d.toDateString() === yd? `yesterday ${t}` : `${d.toLocaleDateString([], {weekday:"short"})} ${t}`; }
+function renderGroomTop(card, G){
+  const name = S.loc.name, bach = name.startsWith("Mt. Bachelor"), D = bach? G?.nordic : null; card.hidden = false;
+  let head = "", list = "";
+  if(bach && D && D.groomed){
+    const age = D.latest? Date.now() - D.latest : null, fresh = age != null && age < 14*3600e3, old = age != null && age > 36*3600e3;
+    const kinds = Object.entries(D.kinds||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n} ${esc(k.replace(/ And /g," & ").toLowerCase())}`).join(" · ");
+    head = `<div class="gt-h"><div class="gt-n"><b class="num">${D.groomed}</b><span>of ${D.total} trails groomed</span></div>
+      ${D.latest? `<span class="gt-pill ${fresh? "ok" : old? "old" : ""}"><i></i>${old? "Not updated since " : ""}${grWhen(D.latest)}</span>` : ""}</div>
+      ${kinds? `<div class="gt-k">${kinds}</div>` : ""}`;
+    const T = (D.trails||[]), top = T.slice(0, 5);
+    const row = x => `<div class="gt-r"><span class="gt-t"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}</small></span><span class="gt-w">${x.updated? grWhen(x.updated) : ""}</span></div>`;
+    list = `<div class="gt-l">${top.map(row).join("")}</div>${T.length > 5? `<details class="gt-more"><summary>All ${T.length} groomed trails</summary><div class="gt-l">${T.slice(5).map(row).join("")}</div></details>` : ""}`;
+  } else if(bach && D && !D.groomed){
+    head = `<p class="muted" style="margin:0">${D.total? "No trails marked groomed in Mt. Bachelor's report right now." : "Mt. Bachelor hasn't posted Nordic grooming yet. It shows here once the Nordic Center is running."}</p>`;
+  } else if(bach && G?.error){
+    head = `<p class="muted" style="margin:0">Couldn't reach Mt. Bachelor's trail report. <a href="${G.link}" target="_blank" rel="noopener">Open it ↗</a></p>`;
+  } else if(!bach){
+    head = `<p class="gt-sub">Groomed by Meissner Nordic volunteers · ${mxGroomLine()}</p>`;
+  }
+  card.innerHTML = `<div class="card-h"><h2>Grooming</h2>${bach && G?.link? `<a class="muted" href="${G.link}" target="_blank" rel="noopener">Mt. Bachelor ↗</a>` : `<a class="muted" href="https://meissnernordic.org/" target="_blank" rel="noopener">Meissner ↗</a>`}</div>
+    ${head}${list}
+    ${bach && D?.all?.length? `<div class="grp gt-map">Groomed trails</div><div class="gm-w"><div class="gm" id="grMap"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div></div></div>
+      <div class="gm-leg"><span><i class="gm-k now"></i>Today</span><span><i class="gm-k old"></i>Earlier</span><span><i class="gm-k off"></i>Not marked groomed</span></div><div class="gm-last" id="grLast"></div>` : ""}
+    <div class="grp gt-map">${bach? "Live groomer tracks" : "Where the groomers went"}</div>${npEmbed(name, true)}
+    <div class="muted" style="font-size:11px;margin-top:8px">${bach && D?.all?.length? "Grooming from Mt. Bachelor's own trail report, drawn on OpenStreetMap trails. Live tracks embedded from Nordic Pulse." : "Live tracks embedded from Nordic Pulse, as Meissner Nordic's groomers post them."}</div>`;
+  wireNP(card); if(bach && D?.all?.length) renderGroomMap(D);
+}
+/* Snowline's own groomed-trails map for Mt. Bachelor Nordic: each trail line from OpenStreetMap, lit by Mt. Bachelor's
+   trail report (groomed today / earlier / not marked). Names are matched loosely ("Woody's Way" = "Woody's Way Loop");
+   a trail the report doesn't name stays grey, never guessed. */
+const gmNorm = s => String(s||"").toLowerCase().replace(/\b(loop|trail)\b/g,"").replace(/[^a-z]/g,"");
+let grMapObj = null;
+async function renderGroomMap(D){
+  const el = $("#grMap"); if(!el) return; const L0 = S.loc;
+  const rep = new Map((D.all||[]).map(t => [gmNorm(t.name), t]));
+  // Trail lines ship with the app (from OpenStreetMap), so the map never waits on a busy Overpass server;
+  // the live area lookup is the fallback.
+  let P = null; try{ await needMap(); P = await fetch("/data/mtb-nordic.json").then(r => r.ok? r.json() : null).catch(() => null);
+    if(P?.enc){ const [la, lo, k] = P.enc; P = {runs: P.runs.map(r => ({name: r.n, type: "nordic", groom: "classic;skating", pts: r.p.map(([a, b]) => [la + a/k, lo - b/k])}))}; }
+    if(!P?.runs?.length) P = await loadPistes({lat:43.979, lon:-121.688}); }catch(e){ P = null; }
+  if(S.loc !== L0 || !el.isConnected) return;
+  const lines = (P?.runs||[]).filter(r => r.type === "nordic" && /classic|skat/.test(r.groom||"") && r.pts?.length > 1 && km(r.pts[0][0], r.pts[0][1], 44.006, -121.675) < 7);
+  if(!lines.length){ el.closest(".gm-w").nextElementSibling?.remove(); el.closest(".gm-w").previousElementSibling?.remove(); el.closest(".gm-w").remove(); $("#grLast")?.remove(); return; }
+  const today = new Date().toDateString(), state = t => !t?.groom? "off" : t.updated && new Date(t.updated).toDateString() === today? "now" : "old";
+  const col = {now: tk("glacier"), old: tka("glacier", 0.42), off: tka("text-3", 0.55)};
+  if(grMapObj){ try{ grMapObj.remove(); }catch(e){} }
+  el.innerHTML = "";
+  const m = grMapObj = L.map(el, {zoomControl:false, attributionControl:true, scrollWheelZoom:false, tap:true, zoomSnap:0.25});
+  m.attributionControl.setPrefix(false);
+  L.tileLayer(SAT_TILES, {maxZoom:17, maxNativeZoom:16, attribution:"Imagery © Esri · Trails © OpenStreetMap"}).addTo(m);
+  const groups = {off:[], old:[], now:[]};
+  lines.forEach(r => { const t = rep.get(gmNorm(r.name)), k = state(t); groups[k].push([r, t]); });
+  const all = [];
+  ["off","old","now"].forEach(k => groups[k].forEach(([r, t]) => {
+    const pl = L.polyline(r.pts, {color: col[k], weight: k==="now"? 5 : k==="old"? 4 : 2.5, dashArray: k==="off"? "4 6" : null, lineCap:"round", opacity: 1}).addTo(m);
+    if(k==="now") L.polyline(r.pts, {color: tk("glacier"), weight: 9, opacity: .16, interactive:false}).addTo(m);
+    pl.bindPopup(`<b>${esc(r.name || "Trail")}</b><br>${t?.groom? `${esc(t.groom.replace(/ And /g," & "))}${t.updated? ` · ${grWhen(t.updated)}` : ""}` : "Not marked groomed"}`);
+    all.push(...r.pts); }));
+  const fit = () => { m.invalidateSize(); m.fitBounds(L.latLngBounds(all), {padding:[16,16]}); };
+  fit(); setTimeout(fit, 250); if("ResizeObserver" in window){ const ro = new ResizeObserver(() => { if(!el.isConnected) return ro.disconnect(); fit(); ro.disconnect(); }); ro.observe(el); }
+  // the trail most recently marked groomed, unless the report updated everything at once
+  const recent = (D.all||[]).filter(t => t.groom && t.updated).sort((a,b) => b.updated - a.updated), last = $("#grLast");
+  if(last && recent.length){ const top = recent[0], bulk = recent.length > 2 && recent[0].updated - recent[2].updated < 120e3;
+    last.innerHTML = `<span class="np-live"></span><span>${bulk? `Report updated ${grWhen(top.updated)}` : `Last marked groomed: <b>${esc(top.name)}</b> · ${grWhen(top.updated)}`}</span>`; }
+}
 function renderGroom(){
   renderGrLine();
   const card = $("#groomCard"); if(!card || !S.loc) return; const G = extrasFor(S.loc).groom;
+  if(groomTop()){ renderGroomTop(card, G); return; }
   if(S.loc.name==="Meissner Nordic (Bend), OR"){ card.hidden = false;
     card.innerHTML = `<div class="card-h"><h2>Grooming</h2><span class="muted">${mxGroomLine()}</span></div>${npEmbed(S.loc.name)}`; wireNP(card); return; }
   if(!G || S.mode==="bc"){ card.hidden = true; return; }

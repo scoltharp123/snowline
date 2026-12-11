@@ -19,7 +19,9 @@ export default async (req) => {
   const key = pisteKey(lat, lon), s = store("snowline-cache"), now = Date.now();
 
   const c = await get(s, key);
-  if (c && now - c.at < WEEK) return json(c, { cache: 86400 });
+  // An empty answer (Overpass hiccup) is only trusted for 30 minutes, so one bad lookup can't blank a spot's map for a week.
+  const life = (d) => (d && ((d.runs || []).length || (d.lifts || []).length) ? WEEK : 30 * 60e3);
+  if (c && now - c.at < life(c)) return json(c, { cache: 86400 });
 
   const f = await get(s, fillKey(key));
   const recent = f && now - f.at < (f.ok === false ? FAIL_WAIT : FILL_GAP);
@@ -37,7 +39,7 @@ export default async (req) => {
   const end = Date.now() + WAIT;
   while (Date.now() < end) {
     await sleep(1500);
-    const d = await get(s, key); if (d && Date.now() - d.at < WEEK) return json(d, { cache: 86400 });
+    const d = await get(s, key); if (d && d.at >= now && Date.now() - d.at < life(d)) return json(d, { cache: 86400 });
     const g = await get(s, fillKey(key)); if (g && g.ok === false && g.at >= now) return json({ runs: [], lifts: [], stations: [], error: g.error }, { cache: 300 });
   }
   return json({ runs: [], lifts: [], stations: [], pending: true });
