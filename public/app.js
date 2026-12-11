@@ -63,6 +63,11 @@ const PRESETS = [
   {name:"Teacup Lake Nordic (Mt. Hood), OR", lat:45.307, lon:-121.640, base:4250, top:4600},
   {name:"Anthony Lakes, OR", lat:44.961, lon:-118.229, base:7100, top:8000},
   {name:"Mt. Washington Alpine, BC", lat:49.742, lon:-125.288, base:3500, top:5215},
+  // Central Oregon sno-parks: Forest Service trailhead coordinates, USGS elevations
+  {name:"Dutchman Flat Sno-Park, OR", lat:44.0000, lon:-121.6637, base:6320, top:6700},
+  {name:"Swampy Lakes Sno-Park, OR", lat:43.9893, lon:-121.5683, base:5790, top:6200},
+  {name:"Wanoga Sno-Park, OR", lat:43.9851, lon:-121.5467, base:5500, top:5800},
+  {name:"Santiam Pass Sno-Park, OR", lat:44.4223, lon:-121.8605, base:4800, top:5300},
   {name:"Tumalo Mountain, OR", lat:44.0054, lon:-121.6427, base:6350, top:7779, bc:{from:"Dutchman Flat Sno-Park", th:[44.0018,-121.6656]}},
   {name:"Ball Butte, OR", lat:44.0659, lon:-121.6765, base:6350, top:8091, bc:{from:"Dutchman Flat Sno-Park", th:[44.0018,-121.6656]}},
   {name:"Broken Top, OR", lat:44.0831, lon:-121.6989, base:6350, top:9177, bc:{from:"Dutchman Flat Sno-Park", th:[44.0018,-121.6656]}},
@@ -232,8 +237,10 @@ function scheduleRender(loc){ clearTimeout(renderTimer); renderTimer = setTimeou
 /* Each spot only offers the modes that make sense there, so Alpine and Nordic never mix:
    an alpine resort shows Alpine + Tour, a Nordic center shows Skate + Classic, anywhere else shows all four. */
 const ALPINE_ONLY = new Set(["Mt. Bachelor, OR", "Hoodoo, OR"]);
-const isNordicArea = loc => /Nordic|Sno-?Park|Trails\b|XC|Elk Lake|Birkie/i.test(loc?.name||"") && !ALPINE_ONLY.has(loc?.name);
-function modesFor(loc){ if(!loc) return ["alpine","skate","classic","bc"]; if(ALPINE_ONLY.has(loc.name)) return ["alpine","bc"]; if(isNordicArea(loc)) return ["skate","classic"]; return ["alpine","skate","classic","bc"]; }
+// Sno-parks without a regular grooming report: weather for a tour or snowshoe (Tour mode), never a corduroy verdict
+const TOUR_ONLY = new Set(["Dutchman Flat Sno-Park, OR", "Swampy Lakes Sno-Park, OR", "Wanoga Sno-Park, OR", "Santiam Pass Sno-Park, OR"]);
+const isNordicArea = loc => /Nordic|Sno-?Park|Trails\b|XC|Elk Lake|Birkie/i.test(loc?.name||"") && !ALPINE_ONLY.has(loc?.name) && !TOUR_ONLY.has(loc?.name);
+function modesFor(loc){ if(!loc) return ["alpine","skate","classic","bc"]; if(TOUR_ONLY.has(loc.name)) return ["bc"]; if(ALPINE_ONLY.has(loc.name)) return ["alpine","bc"]; if(isNordicArea(loc)) return ["skate","classic"]; return ["alpine","skate","classic","bc"]; }
 function showModes(loc){ const ok = modesFor(loc); document.querySelectorAll("#modeSeg button").forEach(b=>{ b.hidden = !ok.includes(b.dataset.m); b.style.display = b.hidden? "none" : ""; }); }
 function syncModeFor(loc){
   const isTour = !!loc.bc;
@@ -534,6 +541,7 @@ function foldPreview(g){
     case "f-cams": { const n = g.querySelectorAll("#camCard img, #camCard [data-cam]").length; return n? `${n} live` : ""; }
     case "f-hour": { const C = S.ctx?.C; if(!C) return ""; const c = C.cons[C.nowIdx]; return isNum(c?.Te)? `${fmtT(c.Te)} now` : ""; }
     case "f-daily": return "15 days";
+    case "f-notes": { const all = store.get(notesKey(), []), mine = all.find(n => n.d === todayStr()); return mine? mine.t.slice(0, 40) : all.length? `${all.length} saved` : "Add one for today"; }
   }
   return "";
 }
@@ -623,6 +631,7 @@ function render(){
   <div id="nwsAlerts"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
+  ${(()=>{ try{ return quickLinksHTML(); }catch(err){ return ""; } })()}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   ${(isAlp() || S.mode==="bc")? (()=>{ try{ return elevStripHTML(); }catch(err){ return ""; } })() : ""}
   <section class="card" id="snowCard">
@@ -638,7 +647,7 @@ function render(){
   </section>
   <div id="chgStrip"></div><div id="stormMini"></div>
   ${verdict? "" : `<div id="ncStrip"></div>`}
-<div id="rateStrip"></div><div id="rcptStrip"></div>
+<div id="rateStrip"></div><div id="rcptStrip"></div>${(()=>{ try{ return notesHTML(); }catch(err){ return ""; } })()}
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
      return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
   ${a2hsHTML()}
@@ -1045,7 +1054,7 @@ function updateSeasonSummary(){
 }
 
 /* ---------- Favorites ---------- */
-const SHORT_NAMES = {"Mt. Bachelor, OR":"Mt. Bachelor","Mt. Bachelor Nordic Center, OR":"Bachelor Nordic","Meissner Nordic (Bend), OR":"Meissner","Elk Lake Resort (Nordic), OR":"Elk Lake"};
+const SHORT_NAMES = {"Mt. Bachelor, OR":"Mt. Bachelor","Mt. Bachelor Nordic Center, OR":"Bachelor Nordic","Meissner Nordic (Bend), OR":"Meissner","Elk Lake Resort (Nordic), OR":"Elk Lake","Dutchman Flat Sno-Park, OR":"Dutchman Flat","Swampy Lakes Sno-Park, OR":"Swampy Lakes","Wanoga Sno-Park, OR":"Wanoga","Santiam Pass Sno-Park, OR":"Santiam Pass"};
 function dispName(n){ return SHORT_NAMES[n] || String(n||"").replace(/,\s*[A-Z]{2}$/,""); }
 const DEFAULT_FAVS = ["Mt. Bachelor, OR","Mt. Bachelor Nordic Center, OR","Meissner Nordic (Bend), OR","Hoodoo, OR"];
 let bestFav = null;
@@ -2915,20 +2924,37 @@ document.addEventListener("click", e=>{
   hid = 0; }); })();
 
 // 2) Favorites one tap away: a row of your spots under the name, and swipe left/right on the forecast to move between them.
+// The Big 3 are always pinned first (Mt. Bachelor, Bachelor Nordic, Meissner); your other starred spots follow. Adding a
+// spot is one line in BIG3 or a star on any forecast, so nothing is locked to three.
+const BIG3 = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR"];
+const BIG3_SHORT = {"Mt. Bachelor, OR":"Bachelor", "Mt. Bachelor Nordic Center, OR":"Nordic", "Meissner Nordic (Bend), OR":"Meissner"};
+function pinList(){ const b = BIG3.map(n => (S.favs||[]).find(f=>f.name===n) || PRESETS.find(p=>p.name===n)).filter(Boolean); return [...b, ...(S.favs||[]).filter(f=>!BIG3.includes(f.name))]; }
+// what a pinned spot's chip shows: its own saved forecast, no older than 6 hours, or nothing
+function pinFacts(name){ const r = store.get("fc:" + name, null); if(!r || Date.now() - r.t > 6*3600e3) return null;
+  let td; try{ td = todayStr(); }catch(e){ td = new Date().toLocaleDateString("en-CA"); }
+  const snow3 = [0,1,2].reduce((a, k) => a + (r.d?.[dateAdd(td, k)] || 0), 0), call = r.call && r.call.d >= td? r.call : null;
+  return { snow3, sc: call?.sc, lab: call?.lab, d: call?.d, from: call?.from, to: call?.to, t: r.t }; }
 function favRowRender(){
-  const el = $("#favRow"); if(!el) return; const F = S.favs || [];
-  if(F.length < 2 || (S.view||"forecast") !== "forecast"){ el.innerHTML = ""; el.hidden = true; return; }
+  const el = $("#favRow"); if(!el) return;
+  if((S.view||"forecast") !== "forecast"){ el.innerHTML = ""; el.hidden = true; return; }
   el.hidden = false;
-  // Each chip carries that spot's next-3-day snow from its last look (under 12 h old), so you can scan all your spots at once.
-  const snow3 = name => { const r = store.get("fc:" + name, null); if(!r || Date.now() - r.t > 12*3600e3) return "";
-    let td; try{ td = todayStr(); }catch(e){ td = new Date().toLocaleDateString("en-CA"); } const v = [0,1,2].reduce((s, k) => s + (r.d[dateAdd(td, k)] || 0), 0);
-    return v >= 0.5? `<i class="fv-s${v >= 6? " big" : ""}">${fmtSnow(v, 0)}</i>` : ""; };
-  el.innerHTML = F.map(f=>`<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${snow3(f.name)}</button>`).join("");
-  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const f = F.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
-  const on = el.querySelector(".on"); if(on) el.scrollTo({left: on.offsetLeft - el.clientWidth/2 + on.offsetWidth/2});
+  const P = pinList(), big = P.filter(f=>BIG3.includes(f.name)), rest = P.filter(f=>!BIG3.includes(f.name));
+  const facts = Object.fromEntries(big.map(f => [f.name, pinFacts(f.name)]));
+  const scored = big.filter(f => isNum(facts[f.name]?.sc)).sort((a,b) => facts[b.name].sc - facts[a.name].sc);
+  const best = scored.length >= 2 && facts[scored[0].name].sc - facts[scored[1].name].sc >= 0.5 && facts[scored[0].name].sc >= 5? scored[0].name : null;
+  const card = f => { const x = facts[f.name], on = f.name === S.loc?.name, when = x?.d && x.d !== todayStr()? "tmrw" : "today";
+    return `<button class="b3${on? " on" : ""}${best === f.name? " best" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}${x && isNum(x.sc)? `, ${x.sc.toFixed(1)} out of 10 ${when}` : ""}">
+      <span class="b3-n">${BIG3_SHORT[f.name] || esc(dispName(f.name))}</span>
+      <span class="b3-r">${x && isNum(x.sc)? scoreChip(x.sc) : `<span class="sc b3-na">·</span>`}<span class="b3-s">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>3d</small>` : `<small>dry 3d</small>`) : `<small>updating</small>`}</span></span>
+      ${best === f.name? `<span class="b3-b">Best ${when}</span>` : ""}</button>`; };
+  const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
+  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}</div>${`<div class="b3-more">${rest.map(chip).join("")}<button class="b3-add" data-add aria-label="Find or add a spot">${ico(ICONS.plus || ICONS.search || ICONS.map, 14)} More spots</button></div>`}`;
+  el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
+  el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
+  const on = el.querySelector(".b3-more .on"); if(on) on.parentElement.scrollTo({left: on.offsetLeft - on.parentElement.clientWidth/2 + on.offsetWidth/2});
 }
 function favStep(dir){
-  const F = S.favs || []; if(F.length < 2) return; let i = F.findIndex(f=>f.name===S.loc?.name);
+  const F = pinList(); if(F.length < 2) return; let i = F.findIndex(f=>f.name===S.loc?.name);
   const f = F[i < 0? 0 : (i + dir + F.length) % F.length]; const a = $("#app");
   a.classList.remove("sw-l","sw-r"); void a.offsetWidth; a.classList.add(dir > 0? "sw-l" : "sw-r");
   scrollTo({top:0}); load(f); toast(dispName(f.name));
@@ -2970,7 +2996,7 @@ function warmFav(f, ref, det, ens){
 function preloadFavs(now){
   if(S.preT && Date.now() - S.preT < 40*60e3) return; S.preT = Date.now();
   const fresh = n => { const r = store.get("fc:" + n, null); return r?.full && Date.now() - r.t < 30*60e3; };
-  const list = (S.favs||[]).filter(f=>(f.name!==S.loc?.name || !fresh(f.name)) && isNum(f.lat) && isNum(f.base) && isNum(f.top)).slice(0,5); let k = 0;
+  const list = pinList().filter(f=>f.name!==S.loc?.name && !fresh(f.name) && isNum(f.lat) && isNum(f.base) && isNum(f.top)).slice(0,6); let k = 0;   // the Big 3 first, then starred spots
   const next = async () => { const f = list[k++]; if(!f) return; if(document.visibilityState !== "visible"){ S.preT = 0; return; }
     const ref = ((f.base+f.top)/2)/FT;
     const ensP = Promise.all(ENS.map(m=>fetchEns(m, f, ref).catch(()=>null)));
@@ -5429,6 +5455,36 @@ function renderNews(R){
 
 /* ---------- Rate your day: one tap that teaches Snowline what YOU call a good day ----------
    Opening a spot in the morning remembers the call; after 2pm (or the next morning) it asks once: how was it? */
+/* ---------- Quick links: the official pages for the spot on screen, one tap each ----------
+   One entry per spot; add a spot's links here and they appear. Every spot also gets roads (TripCheck), and Tour mode
+   gets the avalanche center. */
+const SPOT_LINKS = {
+  "Mt. Bachelor, OR": [["Lift & trail report", "https://www.mtbachelor.com/the-mountain/lift-trail-report/"], ["Live weather", "https://www.mtbachelor.com/the-mountain/live-24-hour-weather/"], ["Bachelor cams", "https://www.mtbachelor.com/the-mountain/webcams/"]],
+  "Mt. Bachelor Nordic Center, OR": [["Grooming", "https://nordic-pulse.com/ski-areas/US/OR/Mt-Bachelor-Nordic-Center"], ["Nordic Center", "https://www.mtbachelor.com/nordic/overview/"], ["Bachelor cams", "https://www.mtbachelor.com/the-mountain/webcams/"]],
+  "Meissner Nordic (Bend), OR": [["Grooming", "https://nordic-pulse.com/ski-areas/US/OR/Meissner-Sno-Park"], ["Meissner weather", "https://meissnernordic.org/weather/"], ["Meissner cam", "https://meissnernordic.org/webcam/"]],
+  "Elk Lake Resort (Nordic), OR": [["Grooming", "https://nordic-pulse.com/ski-areas/US/OR/Elk-Lake-Resort"]],
+};
+function quickLinksHTML(){
+  const L = S.loc; if(!L) return "";
+  const own = SPOT_LINKS[L.name] || [], oregon = /, OR$|\bOR\)?$/.test(L.name);
+  const links = [...own, ...(oregon? [["Roads · TripCheck", "https://www.tripcheck.com/"]] : []), ...(S.mode === "bc" && oregon? [["Avalanche center", "https://www.coavalanche.org/"]] : [])];
+  if(!links.length) return "";
+  return `<nav class="ql" aria-label="Official reports">${links.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(t)}<span aria-hidden="true">↗</span></a>`).join("")}</nav>`;
+}
+
+/* ---------- Your notes: a line about the day, kept on this phone only, per spot ----------
+   "Klister, icy by 2" or "Cone was wind-scoured". Shown back to you next time you open the spot. */
+function notesKey(){ return "notes:" + (S.loc?.name || ""); }
+function notesHTML(){
+  if(!S.loc) return ""; const all = store.get(notesKey(), []), td = todayStr(), mine = all.find(n => n.d === td);
+  const past = all.filter(n => n.d !== td).slice(0, 5);
+  return grp("f-notes", "Your notes", `<section class="card nt-c"><div class="nt"><label class="muted" for="noteTx" style="font-size:12px">Today at ${esc(dispName(S.loc.name))}, saved only on this phone</label>
+    <textarea id="noteTx" rows="2" maxlength="280" placeholder="Wax, snow, what worked, what to skip">${mine? esc(mine.t) : ""}</textarea>
+    ${past.length? `<ul class="nt-l">${past.map(n => `<li><span>${new Date(n.d + "T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"})}</span>${esc(n.t)}</li>`).join("")}</ul>` : ""}</div></section>`);
+}
+document.addEventListener("input", e => { if(e.target.id !== "noteTx") return; clearTimeout(S.noteT); S.noteT = setTimeout(() => {
+  const t = e.target.value.trim(), td = todayStr(), all = store.get(notesKey(), []).filter(n => n.d !== td);
+  if(t) all.unshift({d: td, t}); store.set(notesKey(), all.slice(0, 60)); }, 500); });
 function renderRate(C, SIM){
   const el = $("#rateStrip"); if(!el || !S.loc || S.usedOld) return; el.innerHTML = "";
   const td = todayStr(), hr = new Date().getHours(), key = d => d + "|" + S.loc.name + "|" + S.mode;

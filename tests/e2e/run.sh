@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 ROOT="$(cd ../.. && pwd)/public"
 curl -s -o /dev/null localhost:8822/ || (setsid nohup python3 -m http.server 8822 --directory "$ROOT" >/dev/null 2>&1 & sleep 1)
 fail=0
-for t in modes nav4 ux top; do r=$(timeout 240 node $t.mjs 2>&1 | grep -E '^errs' | tail -1); echo "$t: $r"; [ "$r" = "errs []" ] || fail=1; done
+for t in modes nav4 ux top big3; do r=$(timeout 240 node $t.mjs 2>&1 | grep -E '^errs' | tail -1); echo "$t: $r"; [ "$r" = "errs []" ] || fail=1; done
 r=$(timeout 400 node sweep.mjs 2>&1 | grep -E 'NO ERRORS|ERR' | head -3); echo "sweep: $r"; [ "$r" = "NO ERRORS" ] || fail=1
 r=$(cd ../.. && timeout 300 node tests/consistency.mjs 2>&1 | tail -1); echo "consistency: $r"; [ "$r" = "PASS" ] || fail=1
 r=$(cd ../.. && node tests/physics.mjs 2>&1 | tail -1); echo "physics: $r"; [ "$r" = "PASS" ] || fail=1
