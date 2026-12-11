@@ -132,10 +132,14 @@ function snowFrac(Te, FL, e){
 // returns {snow(in), Te, slr, sl(m)}
 function snowAt(P, Tref, FLmodel, ref, e){
   if(!isNum(P) || !isNum(Tref)) return null;
+  P = Math.max(0, P);                                              // guard: precipitation is never negative
   const Te = Tref + LAPSE*(ref - e);
   const FL = (isNum(FLmodel) && FLmodel > 0) ? FLmodel : ref + Tref/LAPSE;
   const f = snowFrac(Te, FL, e), r = slr(Te);
-  return { snow: (P/25.4)*r*f, Te, slr:r, frac:f, sl: FL - 300 };
+  // Below freezing at the ground but the model's freezing level is well above this height: a warm layer aloft,
+  // so freezing rain or sleet is possible. Flagged as a possibility, never as a certainty.
+  const frz = P >= 0.25 && Te <= 0 && f < 0.5 && clamp((3.5 - Te)/2.5, 0, 1) >= 0.99;
+  return { snow: (P/25.4)*r*f, Te, slr:r, frac:f, sl: Math.max(0, FL - 300), frz };
 }
 
 /* ================= Data ================= */
@@ -349,12 +353,12 @@ function computeAt(e){
   // consensus hourly
   const wOf = (id, k) => MODELS.find(m=>m.id===id).w * learnedW(id, leadOf(k));
   const cons = time.map((t,i)=>{
-    let ws=0, s=0, te=0, sl=0, r=0, P=0, W=0, G=0, ww=0, fr=0, cc=0, cw=0, sw=0, swW=0, rw=0, rwW=0, rh=0, rhW=0, wu=0, wv=0;
-    for(const id of ids){ const v = per[id][i]; if(!v) continue; const w=wOf(id, i); ws+=w; s+=v.snow*w; te+=v.Te*w; sl+=v.sl*w; r+=v.slr*w; fr+=v.frac*w;
+    let fz=0, ws=0, s=0, te=0, sl=0, r=0, P=0, W=0, G=0, ww=0, fr=0, cc=0, cw=0, sw=0, swW=0, rw=0, rwW=0, rh=0, rhW=0, wu=0, wv=0;
+    for(const id of ids){ const v = per[id][i]; if(!v) continue; const w=wOf(id, i); ws+=w; s+=v.snow*w; te+=v.Te*w; sl+=v.sl*w; r+=v.slr*w; fr+=v.frac*w; if(v.frz) fz+=w;
       const raw = rawAt(id, t); if(raw){ P+=raw.P*w; if(isNum(raw.W)){W+=raw.W*w;G+=(isNum(raw.G)?raw.G:raw.W)*w;ww+=w;} if(isNum(raw.CC)){cc+=raw.CC*w;cw+=w;} if(isNum(raw.SW)){sw+=raw.SW*w;swW+=w;} const rr=ridgeWind(raw,e); if(isNum(rr)){rw+=rr*w;rwW+=w;} if(isNum(raw.RH)){rh+=raw.RH*w;rhW+=w;} if(isNum(raw.WD)){ const mag=isNum(raw.W)?Math.max(raw.W,1):1; wu+=Math.sin(raw.WD*Math.PI/180)*mag*w; wv+=Math.cos(raw.WD*Math.PI/180)*mag*w; } }
     }
     if(!ws) return null;
-    return { snow:s/ws, Te:te/ws, sl:sl/ws, slr:r/ws, P:P/ws, frac:fr/ws, W: ww? W/ww:null, G: ww? G/ww:null, CC: cw? cc/cw:null, SW: swW? sw/swW:null, RW: rwW? rw/rwW:null, RH: rhW? rh/rhW:null, WD: (wu||wv)? (Math.atan2(wu,wv)*180/Math.PI+360)%360 : null };
+    return { frz:fz/ws, snow:s/ws, Te:te/ws, sl:sl/ws, slr:r/ws, P:P/ws, frac:fr/ws, W: ww? W/ww:null, G: ww? G/ww:null, CC: cw? cc/cw:null, SW: swW? sw/swW:null, RW: rwW? rw/rwW:null, RH: rhW? rh/rhW:null, WD: (wu||wv)? (Math.atan2(wu,wv)*180/Math.PI+360)%360 : null };
   });
   // days
   const startDate = periodOf(time[nowIdx])[0];
@@ -375,6 +379,7 @@ function computeAt(e){
     cd[part]+=c.snow; cd.n++; if(part==="day") cd.tmaxD = cd.tmaxD==null? c.Te : Math.max(cd.tmaxD,c.Te); else cd.tminN = cd.tminN==null? c.Te : Math.min(cd.tminN,c.Te); cd.tmax=Math.max(cd.tmax,c.Te); cd.tmin=Math.min(cd.tmin,c.Te); cd.slSum+=c.sl; cd.slN++;
     if(c.snow>0.02){ cd.slrSum+=c.slr*c.snow; cd.slrW+=c.snow; }
     if(isNum(c.G)) cd.gmax=Math.max(cd.gmax,c.G);
+    if(c.frz >= 0.5 && c.P >= 0.25) cd.frzH = (cd.frzH||0) + 1;   // most of the model weight sees a warm layer over a frozen surface
   }
   // ensemble
   const ensDays = []; // per member: array of daily totals
@@ -564,7 +569,7 @@ function render(){
   const bigDay = consDaily.slice(0,7).reduce((b,v,i)=>v>b.v?{v,i}:b,{v:0,i:0});
   const rainHrs = C.cons.slice(C.nowIdx, C.nowIdx+24*N).filter(c=>c && c.P>0.3 && c.sl > e).length;
   S.snowSoon = bigDay.v >= 6;
-  if(bigDay.v >= 6 && C.days[bigDay.i] !== todayStr()) callouts.push(`<div class="callout gold">❄️ <b>${fmtSnow(bigDay.v)} ${dayLabel(C.days[bigDay.i])}</b> at ${fmtEl(e)}.${S.mode==="bc"? "" : " "+firstPowDay(C)}</div>`);
+  if(bigDay.v >= 6 && C.days[bigDay.i] !== todayStr()) callouts.push(`<div class="callout gold">${ico(ICONS.snow)} <b>${fmtSnow(bigDay.v)} ${dayLabel(C.days[bigDay.i])}</b> at ${fmtEl(e)}.${S.mode==="bc"? "" : " "+firstPowDay(C)}</div>`);
   if(rainHrs >= 6){
     const wet = C.cons.map((c,i)=>[c,i]).slice(C.nowIdx, C.nowIdx+24*N).filter(([c,i])=>c && c.P>0.3 && c.sl > e && +C.time[i].slice(11,13) >= 6 && +C.time[i].slice(11,13) <= 18);
     const byDay = {}; wet.forEach(([c,i])=>{ const d = C.time[i].slice(0,10); byDay[d] = (byDay[d]||0) + 1; });
@@ -573,7 +578,11 @@ function render(){
     const wd = d => d===todayStr()? "today" : d===dateAdd(todayStr(),1)? "tomorrow" : new Date(d+"T12:00").toLocaleDateString([], {weekday:"short"});
     const dayTxt = days.length >= 4? `on and off for ${days.length} days` : days.length===3? `${wd(days[0])}, ${wd(days[1])} and ${wd(days[2])}` : days.length===2? `${wd(days[0])} and ${wd(days[1])}` : days.length? wd(days[0]) : "";
     if(days.length) callouts.push(`<div class="callout rain">${ico(ICONS.rain)} <b>Rain at ${fmtEl(e)}</b> ${dayTxt}.${isNum(slMid) && slMid < (S.loc.top||0)/FT? ` Snow above about ${fmtEl(Math.round(slMid/30.48)*30.48)}.` : ""}</div>`);
-  }
+  }  // Freezing rain or sleet possible: below freezing at this height while most models put warm air above it
+  { const fz = C.days.slice(0, N).map((d, k) => [d, C.consDays[k]?.frzH || 0]).filter(([, h]) => h >= 2);
+    if(fz.length){ const wd = d => d===todayStr()? "today" : d===dateAdd(todayStr(),1)? "tomorrow" : new Date(d+"T12:00").toLocaleDateString([], {weekday:"short"});
+      callouts.push(`<div class="callout rain">${ico(ICONS.warn)} <b>Freezing rain or sleet possible at ${fmtEl(e)}</b> ${fz.slice(0,3).map(([d])=>wd(d)).join(", ")}. It's below freezing here while the models show warmer air above, so precipitation may fall as ice rather than snow. Roads and the snow surface can glaze.</div>`); } }
+
   const days7 = C.days.slice(0,7);
   if(!isAlp()){ const cr = days7.filter(d=>crustCruise(C,SIM,d)); if(cr.length) callouts.push(byMode("", `<div class="callout crust">✨ <b>Crust cruising ${cr.map(dow).join(", ")}:</b> skate off-trail from about 7–10am, before the sun softens the crust.</div>`, `<div class="callout crust">${ico(ICONS.ice)} <b>Firm, icy tracks early ${cr.map(dow).join(", ")}:</b> klister for kick before about 10am, or wait for the tracks to soften. Tracks soften by late morning.</div>`)); }
   else { const corn = days7.filter(d=>at(C,SIM,d,12)?.sim?.key==="corn"); if(corn.length) callouts.push(`<div class="callout">${ico(ICONS.corn)} <b>Corn cycle ${corn.map(dow).join(", ")}:</b> start on east-facing slopes around 10am and follow the sun.</div>`); }
@@ -751,7 +760,7 @@ function setLiveT(name, pts){ try{
 // the forecast with live corrections applied (a copy; the raw forecast stays untouched for comparisons)
 function liveAdj(C, name){ const L = S.liveT[name]; if(!L) return C;
   // warmer/colder than forecast also means a higher/lower snow level (standard lapse rate, ~6.5°C per km), so the two never disagree
-  const cons = C.cons.map((c, i) => { const b = L.bias[C.time[i]]; return c && b? {...c, Te: c.Te + b, ...(isNum(c.sl)? {sl: c.sl + Math.max(-1500, Math.min(1500, b/0.0065))} : {})} : c; });
+  const cons = C.cons.map((c, i) => { const b = L.bias[C.time[i]]; return c && b? {...c, Te: c.Te + b, ...(isNum(c.sl)? {sl: Math.max(0, c.sl + Math.max(-1500, Math.min(1500, b/0.0065)))} : {})} : c; });
   // the daily highs/lows for the days those hours belong to are recomputed too, so the Daily list agrees with Right Now
   const dayIdx = new Map(C.days.map((d,k)=>[d,k])), touched = new Set();
   C.time.forEach((t,i) => { if(L.bias[t]){ const k = dayIdx.get(periodOf(t)[0]); if(k!=null) touched.add(k); } });
@@ -2440,7 +2449,9 @@ function saveScore(loc){
     // saved the first time anyone opens Bachelor each day, then graded against the plot (and the pillow) once each day is over
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-plot-bachelor") !== issued){
       const Cp = computeAt(PLOT_FT/FT), wat = {}; Cp.time.forEach((t,i)=>{ const c = Cp.cons[i]; if(c) { const [pd] = periodOf(t); wat[pd] = (wat[pd]||0) + (c.P||0)/25.4; } });
-      const fp = Cp.days.slice(1, 4).map((d, k) => { const cd = Cp.consDays[k+1]; return cd?.n >= 20? [d, Math.round((cd.day + cd.night)*10)/10, Math.round((wat[d]||0)*100)/100] : null; }).filter(Boolean);
+      const fp = Cp.days.slice(1, 4).map((d, k) => { const cd = Cp.consDays[k+1]; // the confidence label shown that morning rides along, so the accuracy page can check that "High" really is more reliable
+        const conf = confidence(Object.keys(Cp.modelDays).map(id=>{ const m = Cp.modelDays[id][k+1]; return m && m.n >= m.exp*0.75? m.day + m.night : null; })).lvl;
+        return cd?.n >= 20? [d, Math.round((cd.day + cd.night)*10)/10, Math.round((wat[d]||0)*100)/100, conf] : null; }).filter(Boolean);
       if(fp.length) fetch(API+"/score", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({station:"plot:bachelor", issued, fc:fp})}).then(r=>{ if(r.ok) store.set("score-plot-bachelor", issued); }).catch(()=>{});
     }
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-resort-bachelor2") !== issued){
@@ -2978,7 +2989,7 @@ function renderReceipt(){
   el.querySelector(".rc-x").onclick = ()=>{ store.set("rcptHide", key); el.innerHTML = ""; };
 }
 
-/* =====================  Mt. Bachelor: wind holds, crowds, where it's skiing best · Nordic: glide  ===================== */
+/* =====================  Mt. Bachelor: wind holds, where it's skiing best · Nordic: glide  ===================== */
 const isBach = () => S.loc?.name === "Mt. Bachelor, OR";
 const tgtDay = (cutHr) => { const h = +S.ctx.C.time[S.ctx.C.nowIdx].slice(11,13); return h >= cutHr ? dateAdd(todayStr(), 1) : todayStr(); };
 const dayWord = d => d===todayStr()? "Today" : d===dateAdd(todayStr(),1)? "Tomorrow" : dayLabel(d);
@@ -3002,23 +3013,6 @@ function liftHolds(d){
   });
 }
 
-/* Crowds: an estimate from the day, school holidays, fresh snow and sunshine. Not live lot data. */
-function nthMon(y, m, n){ const d = new Date(Date.UTC(y, m, 1)); const off = (8 - d.getUTCDay()) % 7; return new Date(Date.UTC(y, m, 1 + off + 7*(n-1))).toISOString().slice(0,10); }
-function crowdFor(d, holds){
-  const dt = new Date(d+"T12:00"), dow = dt.getDay(), y = dt.getFullYear(), md = d.slice(5);
-  let s = [0.6,0.6,0.6,0.6,0.6,1.2,3,2.5][dow===0? 7 : dow] ?? 0.6; if(dow===0) s = 2.5; const why = [];
-  if(dow===6) why.push("Saturday"); else if(dow===0) why.push("Sunday");
-  const thx = (()=>{ const n = new Date(Date.UTC(y,10,1)); const off = (11 - n.getUTCDay()) % 7; return new Date(Date.UTC(y,10,1+off+21)).toISOString().slice(0,10); })();
-  const hol = (md >= "12-20" || md <= "01-04")? "Winter break" : d===nthMon(y,0,3)? "MLK Day" : d===nthMon(y,1,3)? "Presidents' Day" : (d===thx || d===dateAdd(thx,1))? "Thanksgiving" : (md >= "03-21" && md <= "03-29")? "Spring break" : null;
-  if(hol){ s = Math.max(s, 2.2) + (hol==="Spring break"? 1 : 1.8); why.push(hol); }
-  const C = cAt(7700), i8 = idxOf(C).get(`${d}T08:00`); let fresh = 0, cc = 0, n = 0, snowing = 0;
-  if(i8!=null){ for(let i=Math.max(0,i8-24); i<=i8; i++) fresh += C.cons[i]?.snow||0; for(let h=9; h<14; h++){ const c = C.cons[i8+h-8]; if(c){ cc += c.CC??50; n++; snowing += c.snow||0; } } }
-  if(fresh >= 6){ s += 1.6; why.push(`${fmtSnow(fresh,0)} new`); } else if(fresh >= 3){ s += 0.8; why.push(`${fmtSnow(fresh,0)} new`); }
-  if(n && cc/n < 35){ s += 0.5; why.push("sunny"); } if(snowing >= 3) { s -= 0.6; why.push("stormy"); }
-  if(holds?.[0]?.pa > 0.6) s -= 0.3;
-  const lv = s >= 4.5? ["Packed", "Lots likely full by about 8:45. Aim to park by 8:15.", tk("quality-poor")] : s >= 3? ["Very busy", "Lots likely full by about 9:30. Aim to park by 9.", tk("quality-fair")] : s >= 1.6? ["Busy", "Lots may fill by late morning.", tk("precip-snow")] : ["Quiet", "Parking should be easy.", tk("quality-good")];
-  return {lv:lv[0], tip:lv[1], c:lv[2], why: why.length? why.join(" · ") : "Weekday"};
-}
 
 // the next 3 open days for the most wind-exposed lifts, plus how much Snowline has learned from Bachelor's own reports
 function holdOutlook(d0){
@@ -3034,7 +3028,7 @@ function holdOutlook(d0){
 }
 function renderMtn(){
   const el = $("#mtnCard"); if(!el || !isBach() || !S.ctx) return;
-  const d = tgtDay(14), holds = liftHolds(d).sort((a,b)=>b.p-a.p), cr = crowdFor(d, holds);
+  const d = tgtDay(14), holds = liftHolds(d).sort((a,b)=>b.p-a.p);
   const risky = holds.filter(h=>h.p >= 0.35), top = holds[0], learnedN = S.liftwx?.days || 0;
   const tag = p => p >= 0.65? ["Likely hold", "hi"] : ["Possible hold", "md"];
   const preseason = !(extrasFor(S.loc).groom?.lifts||[]).some(l=>l.status==="open");
@@ -3045,7 +3039,6 @@ function renderMtn(){
         : `<div class="wh ok"><b>No wind holds expected</b><span class="muted">Summit gusts to ${fmtWind(top.gust)} ${windU()}</span></div>`}
     </div></div>
     ${(()=>{ try{ return holdOutlook(d); }catch(e){ return ""; } })()}
-    <div class="mt-row"><div class="mt-k">Crowds</div><div class="mt-v"><div class="wh"><b style="color:${cr.c}">${cr.lv}</b><span class="muted">${esc(cr.why)}</span></div><div class="mt-tip">${cr.tip}</div></div></div>
     <div class="muted mt-foot">Snowline's estimates <button class="tipbtn" data-tip="mtnest" aria-label="How these are estimated">ⓘ</button> · <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Lift report ↗</a></div>`;
 }
 
@@ -3142,7 +3135,7 @@ const TIPS = {
   models: () => ["The weather models", `<p>Snowline blends about a dozen of the world's weather models (American, European, Canadian, German, Japanese and more), giving more weight to the ones that have been most accurate here.</p><p>This table shows what each one says on its own. When they agree, confidence is high. When one is far off from the rest, Snowline leans on the others.</p>`],
   accum: () => ["Running total", `<p>Snow adding up over the next days. The line is Snowline's forecast and the shading is the realistic low-to-high range. Read across to any day to see the total by then.</p>`],
   glide: () => ["Glide", `<p>How fast your skis should run each hour, from temperature, humidity, sun and new snow. <b>Blue</b> is fast. <b>Yellow</b> is medium. <b>Red</b> is slow or sticky (very cold snow, fresh cold snow, or wet snow near freezing).</p><p>The wax suggestion matches the fastest part of the day.</p>`],
-  mtnest: () => ["How these are estimated", `<p><b>Wind holds</b> come from the forecast wind near each lift's top. Every 30 minutes all season, Snowline saves Bachelor's lift status next to the wind, so each lift's tipping point is learned from what really happened${S.liftwx?.days? ` (${S.liftwx.days} days so far)` : ""}.</p><p><b>Crowds</b> come from the day of the week, school holidays, fresh snow and sunshine. They're not live parking counts.</p>`],
+  mtnest: () => ["How these are estimated", `<p><b>Wind holds</b> come from the forecast wind near each lift's top. Every 30 minutes all season, Snowline saves Bachelor's lift status next to the wind, so each lift's tipping point is learned from what really happened${S.liftwx?.days? ` (${S.liftwx.days} days so far)` : ""}.</p>`],
   flakes: () => ["Snowflake forecast", `<p>A snowflake's shape is set by the <b>temperature of the cloud it grows in</b>. Snowline checks the temperature and moisture at four heights above the mountain (about 5,000 to 18,000 ft) for each hour of the storm.</p>
     <p><b>Stellar dendrites</b> grow around 0 to −6°F (−12 to −18°C) and make the lightest, fluffiest powder. <b>Needles and columns</b> grow around 14 to 25°F (−4 to −10°C) and pack down denser. <b>Rimed flakes and graupel</b> collect frozen droplets in milder, wetter storms. <b>Strong wind</b> breaks crystals into fragments that pack firm.</p>
     <p class="muted">An estimate from forecast temperatures aloft. Real storms usually bring a mix; this is the most common type.</p>`],
@@ -5140,7 +5133,7 @@ document.addEventListener("visibilitychange", () => {
   else if(US.hid && Date.now() - US.hid > 30*60e3){ Object.assign(US, { t0: Date.now(), first: true, spots:{}, modes:{}, cards:{}, opens:{}, tips:{}, sent:{} });
     usageMark("spots", S.loc?.name); usageMark("modes", S.mode); } });
 
-const CARD_NAMES = { snowCard:"Snow summary", nowCard:"Right now", mtnCard:"Wind holds & crowds", glideCard:"Glide & wax", hourCard:"Hourly",
+const CARD_NAMES = { snowCard:"Snow summary", nowCard:"Right now", mtnCard:"Wind holds", glideCard:"Glide & wax", hourCard:"Hourly",
   dailyCard:"Daily", camCard:"Webcams", fxCard:"Forecaster write-up", groomCard:"Grooming", reportCard:"Resort report",
   stakeCard:"Snow stake", tmCard:"Trail map", openCard:"Trails open", repCard:"Rider reports", workCard:"Plan your day", roadCard:"Roads & passes",
   birkiePanel:"Birkie", seasonCard:"Season so far", modelsCard:"Models & odds", mxCard:"Live at Meissner", bcCard:"Avalanche", elevCard:"Snow by height", accumCard:"Running total" };

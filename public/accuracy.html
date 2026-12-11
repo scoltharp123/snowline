@@ -98,7 +98,16 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
         <div class="vs-bar"><span style="flex:${V.snowline || 0.001};background:var(--glacier)"></span><span style="flex:${V.ties || 0.001};background:var(--surface-200)"></span><span style="flex:${V.nws || 0.001};background:var(--text-2)"></span></div>
         <div class="vs-k"><span><b>${V.snowline}</b> Snowline closer</span><span><b>${V.ties}</b> tie${V.ties === 1 ? "" : "s"}</span><span><b>${V.nws}</b> NWS closer</span></div>
         <div class="sub" style="margin-top:6px">Over ${V.days} mornings: Snowline off by ${V.snowlineErr}″ on average, the NWS by ${V.nwsErr}″.${V.snowyDays ? ` On days with snow: Snowline closer ${V.snowySnowline}, NWS closer ${V.snowyNws}.` : ""} Losses stay on the board.</div></div>`;
-  document.getElementById("board").innerHTML = `<div class="card"><h2>Every morning, graded</h2><div class="sub">${head}</div>${vsTxt}
+  // Each weather model graded on snow at the plot (shown once each has a week of grades); lowest average miss first
+  const NM = {ecmwf:"European (ECMWF)", aifs:"European AI (AIFS)", gfs:"American (GFS)", hrrr:"American HRRR", nbm:"US National Blend", gem:"Canadian (GEM)", icon:"German (ICON)", ukmo:"UK Met Office", jma:"Japanese (JMA)"};
+  const M = Object.entries(B.models || {}).filter(([, o]) => o.days >= 7).sort((a, b) => a[1].err - b[1].err);
+  const mTxt = !M.length ? "" : `<div class="vs"><div class="grp">Each weather model at the snow plot</div><div class="sub">Every model's own morning snow forecast, graded the same way. Snowline blends them, so it should beat most of them.</div>
+    ${M.map(([id, o]) => `<div class="row"><span>${NM[id] || id}</span><small>${o.hits} of ${o.days} within 1″ · off by ${o.err}″ on average</small></div>`).join("")}</div>`;
+  // Confidence labels, checked: shown once each label has at least 5 graded days, so a handful of storms can't mislead
+  const CF = B.byConf || {}, CL = [["hi","High"],["md","Medium"],["lo","Low"]].filter(([k]) => CF[k]?.days >= 5);
+  const cTxt = CL.length < 2 ? "" : `<div class="vs"><div class="grp">Does the confidence label hold up?</div><div class="sub">How often the forecast was within 1″, by the confidence Snowline showed that morning.</div>
+    ${CL.map(([k, n]) => `<div class="row"><span>${n} confidence</span><small>${CF[k].hits} of ${CF[k].days} within 1″ (${Math.round(100 * CF[k].hits / CF[k].days)}%)</small></div>`).join("")}</div>`;
+  document.getElementById("board").innerHTML = `<div class="card"><h2>Every morning, graded</h2><div class="sub">${head}</div>${vsTxt}${mTxt}${cTxt}
     ${(B.rows || []).slice(0, 14).map(r => `<div class="row"><span>${day(r.d)}</span><span class="r" style="color:${r.hit ? "var(--quality-good)" : "var(--signal-warn)"}">${r.hit ? "✓" : "✗"}</span><small>Snowline said ${inch(r.fc)}${r.nws != null ? ` · NWS ${inch(r.nws)}` : ""} · snow plot ${inch(r.plot)}${r.pillow != null ? ` · snow pillow ${inch(r.pillow)}` : ""}</small></div>`).join("")}
     ${(B.history || []).length >= 3 ? (() => { const H = B.history.slice(0, 30).reverse(), mx = Math.max(4, ...H.map(h => h.plot)), tot = B.history.reduce((a, h) => a + h.plot, 0);
       return `<div class="grp" style="margin-top:14px">Snow history at the West Village snow plot</div><div class="sub" style="margin:2px 0 8px">${Math.round(tot)}″ measured over the last ${B.history.length} days</div>

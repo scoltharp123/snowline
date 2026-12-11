@@ -18,7 +18,7 @@ export default async (req) => {
   for (const r of fc) {
     if (!Array.isArray(r) || !isDate(r[0]) || r[0] <= issued) continue;
     const s = +r[1], w = +r[2]; if (!isFinite(s) || !isFinite(w) || s < 0 || s > 80 || w < 0 || w > 8) continue;
-    day[r[0]] = [Math.round(s * 10) / 10, Math.round(w * 100) / 100];
+    day[r[0]] = [Math.round(s * 10) / 10, Math.round(w * 100) / 100]; if (["hi", "md", "lo", "na"].includes(r[3])) day[r[0]].push(r[3]);
   }
   if (!Object.keys(day).length) return json({ error: "nothing to save" }, { status: 400 });
   const st = store("snowline-score"), key = `fc-${station}`;

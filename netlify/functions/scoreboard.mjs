@@ -29,13 +29,26 @@ export function headToHead(rows) {
   if (both.length) { o.snowlineErr = r1(both.reduce((s, r) => s + Math.abs(r.fc - r.plot), 0) / both.length); o.nwsErr = r1(both.reduce((s, r) => s + Math.abs(r.nws - r.plot), 0) / both.length); }
   return o;
 }
-export function buildBoard(fcLog, plot, pill, today, nwsLog = {}) {
+// modelSkill: every weather model's own morning snow forecast at the plot, graded the same way. Shown only with enough days.
+export function modelSkill(modelLog, plot, today) {
+  const out = {};
+  for (let back = 1; back <= 30; back++) {
+    const d = addDays(today, -back), m = plotDay(plot, d); if (m == null) continue;
+    const i = Object.keys(modelLog || {}).filter(k => k < d && modelLog[k]?.[d]).sort().pop(); if (!i) continue;
+    for (const [id, v] of Object.entries(modelLog[i][d])) { const o = (out[id] ||= { days: 0, hits: 0, err: 0, snowy: 0 }); o.days++; o.err += Math.abs(v - m); if (within(v, m)) o.hits++; if (m >= 1 || v >= 1) o.snowy++; }
+  }
+  for (const o of Object.values(out)) o.err = r1(o.err / o.days);
+  return out;
+}
+// Is "High confidence" really more reliable than "Low"? Hits per label over every graded day that carried one.
+export function byConf(rows) { const o = {}; for (const r of rows) { if (!["hi", "md", "lo"].includes(r.conf)) continue; const x = (o[r.conf] ||= { days: 0, hits: 0 }); x.days++; if (r.hit) x.hits++; } return o; }
+export function buildBoard(fcLog, plot, pill, today, nwsLog = {}, modelLog = {}) {
   const rows = [];
   for (let back = 1; back <= 45; back++) {
     const d = addDays(today, -back);
     const issued = Object.keys(fcLog).filter(i => i < d && fcLog[i]?.[d]).sort().pop(); if (!issued) continue;   // the latest forecast made before the day began
     const fc = fcLog[issued][d][0], m = plotDay(plot, d); if (m == null) continue;
-    rows.push({ d, issued, fc, nws: fcFor(nwsLog, d), plot: m, pillow: pill[d] ?? null, hit: within(fc, m) });
+    rows.push({ d, issued, fc, conf: fcLog[issued][d][2] ?? null, nws: fcFor(nwsLog, d), plot: m, pillow: pill[d] ?? null, hit: within(fc, m) });
   }
   const last30 = rows.filter(r => r.d >= addDays(today, -30));
   const err = last30.length ? r1(last30.reduce((a, r) => a + Math.abs(r.fc - r.plot), 0) / last30.length) : null;
@@ -43,13 +56,14 @@ export function buildBoard(fcLog, plot, pill, today, nwsLog = {}) {
   const snowy = last30.filter(r => r.plot >= 1 || r.fc >= 1);
   // Snow history: every finished day the plot covers, measured (whether or not there was a forecast to grade)
   const history = []; for (let back = 1; back <= 60; back++) { const d = addDays(today, -back), m = plotDay(plot, d); if (m != null) history.push({ d, plot: m, pillow: pill[d] ?? null }); }
-  return { history, days: last30.length, hits: last30.filter(r => r.hit).length, snowyDays: snowy.length, snowyHits: snowy.filter(r => r.hit).length, avgErr: err, bias, rows: rows.slice(0, 30), vsNws: headToHead(last30) };
+  return { history, days: last30.length, hits: last30.filter(r => r.hit).length, snowyDays: snowy.length, snowyHits: snowy.filter(r => r.hit).length, avgErr: err, bias, rows: rows.slice(0, 30), vsNws: headToHead(last30), models: modelSkill(modelLog, plot, today), byConf: byConf(rows) };
 }
 export default async () => {
   let fc = {}, nws = {}; try { fc = (await store("snowline-score").get("fc-plot:bachelor", { type: "json" })) || {}; } catch (e) {}
   try { nws = (await store("snowline-score").get("fc-plot:bachelor:nws", { type: "json" })) || {}; } catch (e) {}
+  let models = {}; try { models = (await store("snowline-score").get("fc-plot:bachelor:models", { type: "json" })) || {}; } catch (e) {}
   const [plot, pill] = await Promise.all([readPlot(), pillowDays()]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
-  return json(buildBoard(fc, plot, pill, today, nws), { cache: 900 });
+  return json(buildBoard(fc, plot, pill, today, nws, models), { cache: 900 });
 };
 export const config = { path: "/api/scoreboard" };
