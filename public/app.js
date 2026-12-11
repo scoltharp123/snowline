@@ -612,7 +612,7 @@ function render(){
   if(!isAlp()){ const w = wax(SIM[C.nowIdx], C.cons[C.nowIdx]); if(w) sv.wax = S.mode==="classic"? w.kick.split(" (")[0] : w.glide.split(" (")[0] + " glide"; }
 
   const nIn = Object.keys(D.models).length, longIn = Object.keys(D.models).filter(id=>id!=="hrrr").length;
-  const modelNote = nIn < MODELS.length-2 ? `<div class="callout rain">⏳ <b>${nIn} of ${MODELS.length} models loaded.</b> ${longIn<3? "The forecast past 2 days is incomplete until more arrive." : "The rest are still coming in."}${S.omLimited && Date.now()-S.omLimited<15*60e3? " Open-Meteo, the free weather service, has hit its hourly limit for this network; it resets within the hour." : ""} ${D.retrying? "Retrying now…" : `<a href="#" id="modelRetry">Try again</a>`}</div>` : "";
+  const modelNote = nIn < MODELS.length-2 ? `<div class="callout rain">${ico(ICONS.calendar)} <b>${nIn} of ${MODELS.length} models loaded.</b> ${longIn<3? "The forecast past 2 days is incomplete until more arrive." : "The rest are still coming in."}${S.omLimited && Date.now()-S.omLimited<15*60e3? " Open-Meteo, the free weather service, has hit its hourly limit for this network; it resets within the hour." : ""} ${D.retrying? "Retrying now…" : `<a href="#" id="modelRetry">Try again</a>`}</div>` : "";
   S.shownLoc = S.loc.name;
   const glance = glanceHTML(C, slNow); S.glanceHTML = glance;   /* shown in Right Now, next to the current weather */
   $("#app").innerHTML = `
@@ -620,7 +620,9 @@ function render(){
   ${goodMorningHTML(C, SIM)}
   <div id="nwsAlerts"></div>
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
-  ${verdict? `<div class="answer">${verdict}</div>` : ""}
+  ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
+  ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
+  ${(isAlp() || S.mode==="bc")? (()=>{ try{ return elevStripHTML(); }catch(err){ return ""; } })() : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
@@ -2731,6 +2733,64 @@ function restoreSpot(v){ const s = S.sp[v]; if(!s || (v==="forecast" && s.loc !=
 
 // Tap a day in the Snow Summary bars: jump to that day in the Daily list, opened.
 /* ---- Good morning: on the first open of the day before 10am, one line at the very top ---- */
+/* ---------- Elevation strip: Top, Mid and Base side by side for the next 3 days, in 6-hour blocks ----------
+   Each row is computed at its own height with the same blend as the rest of the page (cAt), so the strip never disagrees with
+   the Base/Mid/Top views. Shade = snow, mix or rain; darker = more snow. Tapping a row switches the page to that height. */
+function elevStripHTML(){
+  const L = S.loc; if(!L || !isNum(L.top) || !isNum(L.base) || L.top - L.base < 600 || !S.ctx?.C) return "";
+  const rows = [["Top", L.top, "summit"], ["Mid", (L.base + L.top) / 2, "mid"], ["Base", L.base, "base"]];
+  const N = 12, cells = [], heads = [];
+  const out = rows.map(([lab, ft, b]) => { const C = cAt(ft), i0 = C.nowIdx; let tot = 0, tLo = 99, tHi = -99; const cs = [];
+    for(let j = 0; j < N; j++){ let P = 0, sn = 0, fr = 0, fw = 0, frz = 0;
+      for(let h = 0; h < 6; h++){ const c = C.cons[i0 + j*6 + h]; if(!c) continue; P += c.P || 0; sn += c.snow || 0; if((c.P||0) > 0.05){ fr += (c.frac ?? 1) * c.P; fw += c.P; } if(c.frz >= 0.5) frz++; if(isNum(c.Te)){ tLo = Math.min(tLo, c.Te); tHi = Math.max(tHi, c.Te); } }
+      tot += sn; const f = fw? fr/fw : 1, k = P < 0.3? "dry" : frz >= 2? "frz" : f >= 0.85? "snow" : f <= 0.15? "rain" : "mix";
+      cs.push(`<i class="es-c es-${k}" style="${k==="snow"? `opacity:${(0.35 + 0.65*Math.min(1, sn/(imp()? 3 : 7.5))).toFixed(2)}` : ""}" title="${k==="dry"? "Dry" : k==="frz"? "Freezing rain or sleet possible" : k==="snow"? fmtSnow(sn) + " snow" : k==="mix"? "Rain and snow mixed" : "Rain"}"></i>`); }
+    return `<button class="es-r${S.band===b? " on" : ""}" type="button" data-b="${b}" aria-label="${lab} ${Math.round(ft).toLocaleString()} ft: ${fmtSnow(tot)} in 3 days, ${fmtT(tLo)} to ${fmtT(tHi)}"><span class="es-l"><b>${lab}</b><small>${fmtEl(ft/FT)}</small></span>${cs.join("")}<span class="es-v"><b class="num">${fmtSnow(tot,0)}</b><small>${fmtT(tLo)}/${fmtT(tHi)}</small></span></button>`; });
+  const C0 = cAt(L.base), i0 = C0.nowIdx;
+  for(let j = 0; j < N; j++){ const t = C0.time[i0 + j*6]; if(!t) { heads.push("<i></i>"); continue; } const h = +t.slice(11,13), d = t.slice(0,10), first = j === 0 || h < 6;
+    heads.push(`<i>${first || h <= 5? (d === todayStr()? "Today" : new Date(d+"T12:00").toLocaleDateString([], {weekday:"short"})) : ""}</i>`); }
+  return `<section class="es" aria-label="Snow by elevation, next 3 days"><div class="es-h"><span class="es-l"></span>${heads.join("")}<span class="es-v">3 days</span></div>${out.join("")}
+    <div class="es-k"><span><i class="es-c es-snow"></i>Snow</span><span><i class="es-c es-mix"></i>Mix</span><span><i class="es-c es-rain"></i>Rain</span><span><i class="es-c es-frz"></i>Ice possible</span><span class="es-n">6-hour blocks · low/high temp</span></div></section>`;
+}
+document.addEventListener("click", e => { const r = e.target.closest(".es-r"); if(!r) return; const b = document.querySelector(`#bandSeg [data-b="${r.dataset.b}"]`); if(b) b.click(); });
+
+/* ---------- Nordic morning briefing: did it refreeze, when does it soften, how cold tonight ----------
+   Air temperatures at this height from the blend; the snow surface itself isn't measured, so these read as estimates. */
+function nordicBriefHTML(C){
+  if(isAlp() || S.mode==="bc" || !C) return "";
+  const i0 = C.nowIdx, T = k => C.cons[k]?.Te, H = k => +C.time[k]?.slice(11,13), D = k => C.time[k]?.slice(0,10), today = todayStr();
+  const late = H(i0) >= 15, dayD = late? dateAdd(today, 1) : today, nightEnd = late? dateAdd(today, 1) : today;
+  // the night that matters: last night in the morning, tonight in the evening
+  let lo = null; const nFrom = late? i0 : Math.max(0, i0 - 18), nTo = late? i0 + 18 : i0;
+  for(let k = nFrom; k <= Math.min(nTo, C.time.length - 1); k++){ const h = H(k), d = D(k); if(((h >= 18 && d < nightEnd) || (h <= 8 && d === nightEnd)) && isNum(T(k))) lo = lo == null? T(k) : Math.min(lo, T(k)); }
+  let thaw = null, peak = null;
+  for(let k = i0; k < Math.min(C.time.length, i0 + 40); k++){ const h = H(k), t = T(k); if(!isNum(t) || D(k) !== dayD || h < 7 || h > 17) continue; if(thaw == null && t > 0.5) thaw = h; peak = peak == null? t : Math.max(peak, t); }
+  const rows = [];
+  if(isNum(lo)) rows.push([late? "Tonight" : "Last night", lo <= -1? `${late? "Freezes" : "Refroze"} · low ${fmtT(lo)}` : lo <= 0.5? `${late? "Barely freezes" : "Barely froze"} · low ${fmtT(lo)}` : `No refreeze · low ${fmtT(lo)}`]);
+  if(isNum(peak)) rows.push([late? "Tomorrow" : "Today", peak <= 0? `Stays below freezing · high ${fmtT(peak)}` : thaw != null? `Softens around ${hl(thaw)} · high ${fmtT(peak)}` : `High ${fmtT(peak)}`]);
+  if(!rows.length) return "";
+  return `<div class="nb">${rows.map(([k, v]) => `<div class="nb-r"><span>${k}</span><b>${v}</b></div>`).join("")}<div class="nb-n">Air temperature at ${fmtEl(S.ctx?.e)}; the snow surface itself is estimated.</div></div>`;
+}
+
+/* ---------- Tour mode weather timeline: today's daylight hours on the climb ----------
+   Weather only. The avalanche center's rating stays first and unchanged; nothing here says a slope or route is safe. */
+function tourStripHTML(C){
+  if(S.mode!=="bc" || !C) return "";
+  const i0 = C.nowIdx, startH = +C.time[i0]?.slice(11,13), day = startH >= 15? dateAdd(todayStr(), 1) : todayStr();
+  const ks = []; for(let k = i0; k < Math.min(C.time.length, i0 + 40); k++){ const t = C.time[k]; const h = +t.slice(11,13); if(t.slice(0,10) === day && h >= 6 && h <= 18 && h % 2 === 0) ks.push(k); }
+  if(ks.length < 3) return "";
+  const cell = (k, f) => `<td>${f(C.cons[k] || {})}</td>`;
+  const row = (lab, f) => `<tr><th>${lab}</th>${ks.map(k => cell(k, f)).join("")}</tr>`;
+  return `<section class="card ts"><div class="card-h"><h2>${day === todayStr()? "Today" : "Tomorrow"}, hour by hour</h2><span class="muted">${fmtEl(S.ctx?.e)} · weather only</span></div>
+    <div class="ts-w"><table><thead><tr><th></th>${ks.map(k => `<th>${hl(+C.time[k].slice(11,13))}</th>`).join("")}</tr></thead><tbody>
+    ${row("Temp", c => fmtT(c.Te))}
+    ${row(`Ridge wind <small>${windU()}</small>`, c => isNum(c.RW)? `<span class="${c.RW >= 50? "ts-hi" : ""}">${fmtWind(c.RW)}</span>` : "—")}
+    ${row("Snow level", c => isNum(c.sl)? (imp()? (Math.round(c.sl*FT/100)/10).toFixed(1) + "k" : (Math.round(c.sl/100)/10).toFixed(1) + "km") : "—")}
+    <tr><th>New snow <small>2 h</small></th>${ks.map(k => { const v = (C.cons[k]?.snow||0) + (C.cons[k+1]?.snow||0); return `<td>${v >= 0.05? fmtSnow(v, 1) : "·"}</td>`; }).join("")}</tr>
+    ${row("Cloud", c => isNum(c.CC)? Math.round(c.CC) + "%" : "—")}
+    </tbody></table></div>
+    <div class="nb-n">Visibility isn't forecast directly; heavy cloud and snowfall together usually mean flat light. Check the avalanche forecast above before choosing terrain.</div></section>`;
+}
 function goodMorningHTML(C, SIM){
   try{
     const now = new Date(), key = "gm|" + todayStr(); if(now.getHours() >= 10 || now.getHours() < 4) return "";

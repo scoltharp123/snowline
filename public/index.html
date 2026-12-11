@@ -989,6 +989,29 @@ canvas{font-variant-numeric:tabular-nums}
   body{background:var(--ink-000)}
   main{padding-top:var(--space-6)}
 }
+/* Phase 2: elevation strip, Nordic briefing, tour timeline */
+.es{margin:0 0 var(--space-4);padding:var(--space-3) var(--space-4);background:var(--surface-100);border-radius:var(--radius-lg)}
+.es-h,.es-r{display:grid;grid-template-columns:64px repeat(12,1fr) 52px;gap:2px;align-items:center}
+.es-h i{font-style:normal;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:visible}
+.es-h .es-v{font-size:11px;color:var(--text-3);text-align:right}
+.es-r{width:100%;min-height:44px;padding:4px 0;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.es-r.on .es-l b{color:var(--glacier)}
+.es-l{display:flex;flex-direction:column;line-height:1.15}.es-l b{font-size:13px;font-weight:600}.es-l small,.es-v small{font-size:11px;color:var(--text-3)}
+.es-v{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}.es-v b{font-size:15px}
+.es-c{display:block;height:20px;border-radius:3px;background:var(--surface-200)}
+.es-snow{background:var(--precip-snow)}.es-mix{background:var(--precip-mix)}.es-rain{background:var(--precip-rain)}
+.es-frz{background:repeating-linear-gradient(135deg,var(--signal-warn) 0 3px,transparent 3px 6px)}
+.es-dry{background:var(--surface-200)}
+.es-k{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11px;color:var(--text-3);align-items:center}
+.es-k span{display:inline-flex;align-items:center;gap:4px}.es-k .es-c{width:12px;height:8px;display:inline-block}.es-k .es-n{margin-left:auto}
+.nb{margin-top:var(--space-3);border-top:1px solid var(--line);padding-top:var(--space-2)}
+.nb-r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:13px}.nb-r span{color:var(--text-2)}.nb-r b{font-weight:600;text-align:right}
+.nb-n{font-size:11px;color:var(--text-3);margin-top:4px}
+.ts-w{overflow-x:auto}.ts table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.ts th,.ts td{padding:6px 4px;text-align:center;border-top:1px solid var(--line);white-space:nowrap}
+.ts thead th{border-top:0;font-size:11px;color:var(--text-3);font-weight:500}
+.ts tbody th{text-align:left;font-weight:500;color:var(--text-2)}.ts tbody th small{color:var(--text-3);font-size:11px}
+.ts-hi{color:var(--signal-warn);font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important}}
 </style>
 </head>
