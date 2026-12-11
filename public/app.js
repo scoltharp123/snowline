@@ -110,6 +110,8 @@ const fmtT = c => !isNum(c) ? "—" : imp()? Math.round(c*9/5+32)+"°" : Math.ro
 const fmtEl = m => { if(!isNum(m)) return "—"; m=Math.max(0,m); return imp()? (Math.round(m*FT/10)*10).toLocaleString()+" ft" : Math.round(m).toLocaleString()+" m"; };
 const fmtWind = kmh => !isNum(kmh) ? "—" : imp()? Math.round(kmh*0.621371)+"" : Math.round(kmh)+"";
 const windU = () => imp()? "mph":"km/h";
+// wax temperature ranges are written in °C; shown in °F when the app is in imperial units
+const cTxt = t => !imp()? t : String(t).replace(/([−+-]?\d+)(°C)?( to )([−+-]?\d+)°C/g, (m, a, u, sep, b) => `${f(a)}${sep}${f(b)}°F`).replace(/([−+-]?\d+)°C/g, (m, a) => `${f(a)}°F`); function f(x){ const c = +String(x).replace("−","-"); const v = Math.round(c*9/5+32); return v < 0? "−" + (-v) : String(v); }
 const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function dateAdd(d, n){ const t = new Date(d+"T12:00:00Z"); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); }
 function dow(d){ return DOW[new Date(d+"T12:00:00Z").getUTCDay()]; }
@@ -1639,7 +1641,7 @@ function wax(sim, c){
   if(!sim || !c) return null;
   const T = c.Te, snowT = Math.min(T, 0), k = sim.key;
   const wetSnow = ["slush","soft","corn","rain","damp"].includes(k);   // wet snow needs warm wax even if the air is a touch below freezing
-  const glide = wetSnow? (T > 2 || k==="slush" || k==="rain"? "Wet / very warm (+2°C & up)" : "Warm (−1 to +2°C)") : snowT <= -12 ? "Cold (−12°C & colder)" : snowT <= -5 ? "Mid-cold (−12 to −5°C)" : snowT <= -1 ? "Mid (−5 to −1°C)" : T <= 2 ? "Warm (−1 to +2°C)" : "Wet / very warm (+2°C & up)";
+  const glide = cTxt(wetSnow? (T > 2 || k==="slush" || k==="rain"? "Wet / very warm (+2°C & up)" : "Warm (−1 to +2°C)") : snowT <= -12 ? "Cold (−12°C & colder)" : snowT <= -5 ? "Mid-cold (−12 to −5°C)" : snowT <= -1 ? "Mid (−5 to −1°C)" : T <= 2 ? "Warm (−1 to +2°C)" : "Wet / very warm (+2°C & up)");
   const structure = (T > 0 || ["slush","soft","corn","rain"].includes(k)) ? "coarse structure" : snowT < -10 ? "fine structure" : "medium structure";
   let kick;
   if(k==="rain") kick = "Wet klister, or skin skis";
@@ -3479,7 +3481,7 @@ async function birkieForecast(){
   const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${BIRKIE_PTS.map(p=>p.lat).join(",")}&longitude=${BIRKIE_PTS.map(p=>p.lon).join(",")}&hourly=temperature_2m,snowfall,precipitation,wind_speed_10m,wind_gusts_10m,cloud_cover&timezone=America%2FChicago&start_date=${BIRKIE.date}&end_date=${BIRKIE.date}`)).json();
   S.birkieFc = {t:Date.now(), pts: Array.isArray(j)? j : [j]}; return S.birkieFc;
 }
-function glideByTemp(T){ const sT=Math.min(T,0); return sT<=-12? "Cold (−12°C & colder)" : sT<=-5? "Mid-cold (−12 to −5°C)" : sT<=-1? "Mid (−5 to −1°C)" : T<=2? "Warm (−1 to +2°C)" : "Wet (+2°C & up)"; }
+function glideByTemp(T){ const sT=Math.min(T,0); return cTxt(sT<=-12? "Cold (−12°C & colder)" : sT<=-5? "Mid-cold (−12 to −5°C)" : sT<=-1? "Mid (−5 to −1°C)" : T<=2? "Warm (−1 to +2°C)" : "Wet (+2°C & up)"); }
 async function renderBirkie(){
   const el = $("#birkiePanel"); if(!el) return;
   const days = Math.ceil((BIRKIE.start - Date.now())/864e5); if(days < -1){ el.remove(); return; }
@@ -5428,7 +5430,7 @@ function renderRate(C, SIM){
     if(b.dataset.r === "x"){ store.set("rateSkip", [...skip, k].slice(-60)); el.innerHTML = ""; return; }
     const R = store.get("ratings", []); R.push({d: ask, spot: S.loc.name, mode: S.mode, pred: s.pred, lab: s.lab, r: +b.dataset.r}); store.set("ratings", R.slice(-80));
     S.pers = null; const n = R.filter(x=>x.mode===S.mode).length;
-    el.innerHTML = `<div class="rate done">${b.textContent} Thanks! ${n >= 3? "Scores are now tuned to how you ski." : `${3-n} more and scores start tuning to you.`}</div>`;
+    el.innerHTML = `<div class="rate done">Thanks. ${n >= 3? "Scores are now tuned to how you ski." : `${3-n} more and scores start tuning to you.`}</div>`;
     setTimeout(()=>{ el.innerHTML = ""; if(n >= 3) render(); }, 2200);
   });
 }
