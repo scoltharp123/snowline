@@ -3365,8 +3365,17 @@ async function shareLapse(j, F){
       const ext = type.includes("mp4")? "mp4" : "webm"; file = new File([new Blob(parts, {type: type.split(";")[0]})], `snowline-overnight.${ext}`, {type: type.split(";")[0]});
     } else { draw(F.length-1); const b = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)); file = new File([b], "snowline-overnight.jpg", {type: "image/jpeg"}); }
     const link = `${location.origin}/${S.loc?.name?.includes("Nordic")? "nordic" : "bachelor"}`, text = `❄️ ${fmtSnow(j.night.new,0)} overnight at Mt. Bachelor. Watched it pile up on Snowline:`;
-    if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file], text: `${text} ${link}`});
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast("Clip saved"); }
+    // Phones only open the share sheet straight from a tap, and making the clip takes several seconds. So the finished clip
+    // waits on the button: the next tap shares it at once, with nothing left to build.
+    const send = async () => {
+      try{
+        if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file], text: `${text} ${link}`});
+        else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast("Clip saved"); }
+      }catch(e){ if(e?.name !== "AbortError") toast("Couldn't open sharing. Tap Share clip again"); }
+    };
+    btn.disabled = false; btn.textContent = "Share clip · ready"; btn.onclick = send;
+    try{ if(navigator.userActivation?.isActive) await send(); }catch(_){}   // where the tap still counts (most desktops, some phones), share right away
+    return;
   }catch(e){ if(e?.name !== "AbortError") toast("Couldn't make the clip right now"); }
   btn.disabled = false; btn.textContent = lab;
 }
