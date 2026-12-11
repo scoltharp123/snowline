@@ -1049,6 +1049,28 @@ canvas{font-variant-numeric:tabular-nums}
 .nt-l li{padding:8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--text-2)}
 .nt-l li span{display:block;font-size:11px;color:var(--text-3)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important}}
+
+/* Simpler home (Dec 2026): hero photo, slim Big 3, details fold, calm window strip */
+.v-pic{display:block;position:relative;height:148px;margin:-16px -16px 14px;border-radius:15px 15px 0 0;background:var(--surface-200) center/cover no-repeat;overflow:hidden;opacity:0;transition:opacity .5s ease}
+.v-pic.in{opacity:1}
+.v-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.45))}
+.vp-l{position:absolute;left:12px;bottom:10px;z-index:1;display:flex;align-items:center;gap:6px;color:#fff;font:600 12px var(--font-text);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.vp-l i{width:7px;height:7px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 3px rgba(255,77,77,.3)}
+#favRow .b3{min-height:0;gap:4px;padding:8px 10px}
+.b3-n{font:500 12px/1.1 var(--font-text);color:var(--text-2)}
+#favRow .b3.on .b3-n{color:var(--text);font-weight:600}
+.b3-r{flex-wrap:nowrap;white-space:nowrap}
+details.dtl{margin-top:12px;border-top:1px solid var(--line)}
+details.dtl>summary{list-style:none;display:flex;align-items:baseline;gap:8px;padding:12px 0 2px;cursor:pointer;font:600 14px var(--font-text);color:var(--text)}
+details.dtl>summary::-webkit-details-marker{display:none}
+details.dtl>summary small{flex:1;font:400 12px var(--font-text);color:var(--text-3)}
+details.dtl>summary::after{content:"›";color:var(--text-3);font-size:18px;transition:transform .2s}
+details.dtl[open]>summary::after{transform:rotate(90deg)}
+details.dtl[open]>summary{margin-bottom:8px}
+.qs-s{opacity:1}
+#chgStrip:empty{display:none}
+#chgStrip .chg-line{margin:0 0 10px}
+.rn-cal{font-size:11px}
 </style>
 </head>
 <body>
@@ -1071,7 +1093,7 @@ canvas{font-variant-numeric:tabular-nums}
   <div class="seg" id="modeSeg"><button data-m="alpine">Alpine</button><button data-m="skate">Skate</button><button data-m="classic">Classic</button><button data-m="bc">Tour</button></div>
   <div class="seg" id="bandSeg" style="display:none"><button data-b="base">Base</button><button data-b="mid">Mid</button><button data-b="summit">Top</button></div>
 </div>
-<nav class="jtabs" id="jtabs" aria-label="Jump to"><button data-j="snowCard" class="on">Snow</button><button data-j="nowCard">Now</button><button data-j="hourCard" data-g="f-hour">Hourly</button><button data-j="dailyCard" data-g="f-daily">Daily</button><button data-j="camCard" data-g="f-cams">Cams</button><button data-j="fxCard">Forecast</button><button data-j="moreH">More</button></nav>
+
   <div id="alertBanner"></div><div id="app"><div class="card skc"><div class="skel sk-h"></div><div class="sk-bars"><i class="skel" style="height:38%"></i><i class="skel" style="height:62%"></i><i class="skel" style="height:20%"></i><i class="skel" style="height:80%"></i><i class="skel" style="height:54%"></i><i class="skel" style="height:30%"></i><i class="skel" style="height:16%"></i><i class="skel" style="height:44%"></i><i class="skel" style="height:70%"></i><i class="skel" style="height:26%"></i><i class="skel" style="height:12%"></i><i class="skel" style="height:34%"></i></div><div class="skel sk-l"></div></div><div class="card skc"><div class="skel sk-h" style="width:55%"></div><div class="skel sk-l" style="width:40%"></div><div class="sk-strip"><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i><i class="skel"></i></div></div><div class="skel" style="height:190px"></div></div></div>
   <div id="view-favs" style="display:none"></div>
   <div id="view-maps" style="display:none"><div class="card">
