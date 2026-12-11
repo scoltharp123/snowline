@@ -1105,6 +1105,47 @@ details.gt-more .gt-l{margin-top:6px}
 .gm-k.off{background:repeating-linear-gradient(90deg,var(--text-3) 0 4px,transparent 4px 8px);height:2px}
 .gm-last{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--text-2)}
 .gm-last:empty{display:none}.gm-last b{color:var(--text)}
+
+/* Polish pass (Dec 2026) */
+.answer .v-sc .sc{font-size:24px!important;padding:6px 10px!important;letter-spacing:-.02em}
+.answer .v-main b{font-size:22px;letter-spacing:-.01em}
+.np-tile{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:14px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,color-mix(in srgb,var(--glacier) 14%,var(--surface-200)),var(--surface-200));color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.np-tile:active{transform:scale(.99)}
+.np-ic{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--glacier) 22%,transparent);color:var(--glacier)}
+.np-ic .np-live{position:absolute;top:-3px;right:-3px}
+.np-tile>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.np-tile b{font:600 15px var(--font-text)}.np-tile small{font-size:12px;color:var(--text-2)}
+.np-tile em{font-style:normal;font:600 13px var(--font-text);color:var(--glacier)}
+.storm-h{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;margin:0 0 12px;padding:18px 20px;border-radius:20px;color:#fff;background:radial-gradient(120% 140% at 0% 0%,#4a7bd1 0%,#1d3a78 55%,#0d1b3d 100%);box-shadow:0 10px 30px -12px rgba(29,58,120,.6)}
+.sh-fx{position:absolute;inset:0;pointer-events:none}
+.sh-fx i{position:absolute;top:-10px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.75;transform:scale(var(--s));animation:shFall linear infinite}
+@keyframes shFall{0%{transform:translate3d(0,-10px,0) scale(var(--s))}100%{transform:translate3d(18px,130px,0) scale(var(--s))}}
+@media (prefers-reduced-motion:reduce){.sh-fx{display:none}}
+.sh-n{position:relative;display:flex;align-items:flex-start;line-height:.85}
+.sh-v{font:800 64px/0.9 var(--font-display,var(--font-text));letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+.sh-n span{font:700 26px var(--font-text);margin-left:2px;opacity:.9}
+.storm-h.land .sh-v{animation:shLand .35s ease-out}
+@keyframes shLand{0%{transform:scale(1.08)}100%{transform:scale(1)}}
+.sh-t{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh-t b{font:700 17px var(--font-text)}.sh-t small{font-size:12px;opacity:.82}
+details.more-all{margin:8px 0 12px}
+details.more-all>summary{list-style:none;display:flex;flex-direction:column;gap:2px;padding:16px;border-radius:16px;background:var(--surface-100);cursor:pointer;position:relative}
+details.more-all>summary::-webkit-details-marker{display:none}
+details.more-all>summary span{font:600 16px var(--font-text);color:var(--text)}
+details.more-all>summary small{font-size:12px;color:var(--text-3);padding-right:24px}
+details.more-all>summary::after{content:"›";position:absolute;right:18px;top:50%;transform:translateY(-50%) rotate(90deg);font-size:22px;color:var(--text-3);transition:transform .2s}
+details.more-all[open]>summary::after{transform:translateY(-50%) rotate(-90deg)}
+details.more-all[open]>summary{margin-bottom:10px}
+.rate.done{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.rate.done em{margin-left:auto;font-style:normal;font-size:12px;color:var(--text-3)}
+.rate-hit{color:var(--quality-good,#2fbf71);animation:shLand .4s ease-out}
+.v-pic.w-storm{height:190px}
+.v-pic.w-storm::after{background:linear-gradient(180deg,rgba(13,27,61,.15) 20%,rgba(13,27,61,.78))}
+.storm-h.on-pic{position:absolute;left:0;right:0;bottom:0;z-index:2;margin:0;padding:14px 16px 30px;border-radius:0;background:none;box-shadow:none}
+.storm-h.on-pic .sh-fx{inset:-120px 0 0}
+.storm-h.on-pic .sh-v{font-size:56px}
+.v-pic.w-storm .vp-l{bottom:auto;top:10px}
+.wk-x{margin-top:4px}.wk-x .wk-lr{margin-top:0}
 </style>
 </head>
 <body>
