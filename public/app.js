@@ -3385,24 +3385,25 @@ const NP_PAGES = { "Meissner Nordic (Bend), OR": "https://nordic-pulse.com/ski-a
 const NP_BEND = ["Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Elk Lake Resort (Nordic), OR"];
 const NP_SHORT = { "Mt. Bachelor Nordic Center, OR": "Bachelor", "Meissner Nordic (Bend), OR": "Meissner", "Elk Lake Resort (Nordic), OR": "Elk Lake" };
 const npDark = () => document.documentElement.dataset.theme !== "light";
-function npUrl(name, view){ const u = NP_PAGES[name]; if(!u) return "";
-  return `${u}${view==="trails"? "/trails" : view==="report"? "" : "/map"}?embed=true&header=false&footer=false${npDark()? "&dark=true" : ""}`; }
+// print=true is Nordic Pulse's own clean map view (no controls, fitted to the trails, last-groomed time in the corner):
+// right for the small preview, which can't be touched anyway. Full screen gets the interactive map.
+function npUrl(name, view, print){ const u = NP_PAGES[name]; if(!u) return "";
+  return `${u}${view==="trails"? "/trails" : view==="report"? "" : "/map"}?embed=true&header=false&footer=false&hideAppLink=true${print? "&print=true" : ""}${npDark()? "&dark=true" : ""}`; }
 function npName(u){ return Object.keys(NP_PAGES).find(k => NP_PAGES[k] === u || u === k) || null; }
 function npEmbed(name){
   if(!NP_PAGES[name]) return "";
-  // A live preview of the groomer map: loads when it scrolls into view, can't trap the page's scroll, tap to explore.
+  // Nordic Pulse's clean map view as a preview: nothing drawn over it (their logo, time and credits stay visible), tap to explore.
   return `<div class="npl" data-npn="${esc(name)}" role="button" tabindex="0" aria-label="Open the live groomer map">
     <div class="np-ph"><div class="spin"></div><span>Loading the live groomer map…</span></div>
-    <iframe data-src="${npUrl(name,"map")}" title="Live groomer map from Nordic Pulse" tabindex="-1" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-    <span class="npl-b"><i class="np-live"></i>Live groomer map</span>
-    <span class="np-tap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Explore map &amp; trails</span>
-  </div><div class="np-c"><span>Live from <a href="${NP_PAGES[name]}" target="_blank" rel="noopener">Nordic Pulse</a></span></div>`;
+    <iframe data-src="${npUrl(name,"map",true)}" title="Live groomer map from Nordic Pulse" tabindex="-1" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div><button class="np-c npl-go" type="button" data-npgo="${esc(name)}"><span><i class="np-live"></i>Live groomer map · <a href="${NP_PAGES[name]}" target="_blank" rel="noopener">Nordic Pulse</a></span><em>Explore ›</em></button>`;
 }
 let npIO = null;
 let npPre = false;
 function wireNP(root){
   if(!npPre && root.querySelector(".npl")){ npPre = true; const l = document.createElement("link"); l.rel = "preconnect"; l.href = "https://nordic-pulse.com"; document.head.appendChild(l); }
   root.querySelectorAll(".np-tile").forEach(b => { b.onclick = () => npOpen(b.dataset.np); });
+  root.querySelectorAll("[data-npgo]").forEach(b => b.onclick = e => { if(e.target.closest("a")) return; npOpen(b.dataset.npgo); });
   root.querySelectorAll(".npl").forEach(el => {
     const go = () => npOpen(el.dataset.npn); el.onclick = go; el.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
     const fr = el.querySelector("iframe"), load = () => { if(fr.src) return; fr.src = fr.dataset.src;
