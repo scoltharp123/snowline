@@ -612,7 +612,7 @@ function render(){
       let dl = ""; try{ const sk = "scLook:" + S.loc.name + "|" + S.mode + "|" + d, now = Date.now(); let o = store.get(sk, null);
         if(!o) o = {t: now, v: sc}; else if(now - o.t >= 45*60e3) o = {t: now, v: sc, pt: o.t, pv: o.v}; else o.v = sc; store.set(sk, o);
         if(isNum(o.pv) && Math.abs(sc - o.pv) >= 0.3) dl = `<span class="v-dl ${sc > o.pv? "up" : "dn"}" title="Since you last looked">${sc > o.pv? "↑" : "↓"} ${Math.abs(sc - o.pv).toFixed(1)}</span>`; }catch(err){}
-      verdict = `<div class="verdict v-${lvl}"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${head}</b><em>${why[0].toUpperCase()+why.slice(1)}${dl}</em></span><span class="v-sc" data-tip="quality" role="button" aria-label="What the ski score means">${scoreChip(sc)}</span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${!isAlp()? `<div id="grLine"></div>` : ""}</div>`; }
+      verdict = `<div class="verdict v-${lvl}"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${head}</b><em>${why[0].toUpperCase()+why.slice(1)}${dl}</em></span><span class="v-sc" data-tip="quality" role="button" aria-label="What the ski score means">${scoreChip(sc)}</span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${S.mode!=="bc"? `<div id="grLine"></div>` : ""}</div>`; }
   }
   if(verdict && bestK>=0 && days7[bestK]!==vDay){ const b = sums[bestK];
     verdict = verdict.replace(/<\/div>$/, `<div class="v-sub"><svg width="12" height="12" viewBox="0 0 24 24" fill="${tk("signal-warn")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="vs-t">Best this week: <b>${(l=>/\d/.test(l)? new Date(days7[bestK]+"T12:00").toLocaleDateString([], {weekday:"short"}) : l)(dayLabel(days7[bestK]))}</b> ${hl(b.best.from)}–${hl(b.best.to)}</span>${scoreChip(b.best.avg)}</div></div>`); bestK = -1; }
@@ -2573,9 +2573,33 @@ function renderSeasonCard(){
     ${seasonGaugeHTML(Z)}
     <div class="fr se-fr"><div><b class="num">${depth!=null? fmtSnow(depth,0) : "—"}</b><small>On the ground${depth!==N.depth? " · Bachelor snow plot" : ""}</small></div><div><b class="num">${fmtSnow(Z.fallen,0)}</b><small>Measured since Oct 1</small></div><div><b class="num">${sw(N.swe)}</b><small>Snow water${N.med!=null? ` · normal ${sw(N.med)}` : ""}</small></div></div>
     <svg viewBox="0 -4 ${W} ${H+4}" width="100%" height="120" preserveAspectRatio="none" class="se-ch"><defs><linearGradient id="seG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tk("quality-great")}" stop-opacity=".45"/><stop offset="1" stop-color="${tk("quality-great")}" stop-opacity="0"/></linearGradient></defs>
-      ${area? `<path d="${area}" fill="url(#seG)"/>` : ""}<polyline points="${line(3)}" fill="none" stroke="${tk("text-2")}" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="${line(1)}" fill="none" stroke="${tk("precip-snow")}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg><div class="se-m">${months}</div>
+      ${area? `<path d="${area}" fill="url(#seG)"/>` : ""}<polyline points="${line(3)}" fill="none" stroke="${tk("text-2")}" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="${line(1)}" fill="none" stroke="${tk("precip-snow")}" stroke-width="2.2" vector-effect="non-scaling-stroke"/><rect class="se-band" x="0" y="-4" width="0" height="${H+4}" fill="${tk("glacier")}" fill-opacity=".16" stroke="${tk("glacier")}" stroke-opacity=".6" vector-effect="non-scaling-stroke"/></svg><div class="se-m">${months}</div>
+    <div class="se-sel" aria-live="polite"><span>Drag across the chart to total any stretch of days.</span></div>
     <div class="qleg" style="margin-top:4px"><span><i style="background:${tk("precip-snow")}"></i>This season</span><span><i style="background:${tk("text-2")}"></i>Normal</span></div>
     <div class="muted" style="font-size:12px;margin-top:8px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}. Season total adds up each rise in snow depth, so it runs a little low.${P!=null? ` Snowpack ${P}% of the 1991–2020 median.` : ""}</div>`;
+  seDrag(el, sr, W);
+}
+/* Drag across the season chart to total any stretch: new snow = the rises in measured snow depth, as for the season total. */
+function seDrag(el, sr, W){
+  const svg = el.querySelector(".se-ch"), band = el.querySelector(".se-band"), out = el.querySelector(".se-sel"); if(!svg || !band || !out || sr.length < 3) return;
+  const n = sr.length, hint = out.innerHTML, X = i => i/(n-1)*W;
+  const idx = e => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n-1, Math.round((e.clientX - r.left)/r.width*(n-1)))); };
+  const day = d => new Date(d+"T12:00:00Z").toLocaleDateString([], {month:"short", day:"numeric", timeZone:"UTC"});
+  const rise = k => { const a = sr[k-1]?.[2], b = sr[k]?.[2]; return a!=null && b!=null && b > a && b - a < 40? b - a : 0; };
+  let i0 = null;
+  const paint = (a, b) => { const lo = Math.min(a,b), hi = Math.max(a,b);
+    band.setAttribute("x", (X(lo) - (lo===hi? 1.5 : 0)).toFixed(1)); band.setAttribute("width", Math.max(3, X(hi) - X(lo)).toFixed(1));
+    let tot = 0, days = 0; for(let k = Math.max(1, lo); k <= hi; k++){ const r = rise(k); tot += r; if(r >= 0.5) days++; }
+    const dep = sr[hi]?.[2];
+    out.innerHTML = lo===hi
+      ? `<b>${day(sr[lo][0])}</b> · ${fmtSnow(rise(lo),0)} new${dep!=null? ` · ${fmtSnow(dep,0)} on the ground` : ""}`
+      : `<b>${day(sr[lo][0])} – ${day(sr[hi][0])}</b> · ${fmtSnow(tot,0)} of new snow${days? ` on ${days} day${days>1?"s":""}` : ""}<button class="se-x" type="button" aria-label="Clear">✕</button>`;
+    out.classList.add("on"); const x = out.querySelector(".se-x"); if(x) x.onclick = clear; };
+  const clear = () => { band.setAttribute("width", 0); out.innerHTML = hint; out.classList.remove("on"); };
+  svg.style.touchAction = "pan-y"; svg.style.cursor = "crosshair";
+  svg.addEventListener("pointerdown", e => { i0 = idx(e); svg.setPointerCapture?.(e.pointerId); paint(i0, i0); });
+  svg.addEventListener("pointermove", e => { if(i0 != null) paint(i0, idx(e)); });
+  const up = () => { i0 = null; }; svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
 }
 
 /* ---------- Data source status (from the daily health check) ---------- */
@@ -3362,7 +3386,8 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-tip]
 /* ================= Grooming, avalanche observations, snow stake time-lapse ================= */
 const GROOM_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Elk Lake Resort (Nordic), OR", "Methow Valley Trails, WA", "Birkie Trail (Cable, WI)", "Mt. Spokane, WA"];
 // Nordic: grooming one tap from the top. Bachelor's own trail count when it's posted; Nordic Pulse's live map always.
-function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc || isAlp()) return;
+function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc) return;
+  if(isAlp()){ el.innerHTML = S.mode==="alpine"? liftLineHTML(extrasFor(S.loc).groom?.lifts) : ""; const b = el.querySelector("button"); if(b) b.onclick = () => $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
   if(groomTop()){ const D = extrasFor(S.loc).groom?.nordic, bach = S.loc.name.startsWith("Mt. Bachelor");
     const fresh = D?.latest && new Date(D.latest).toDateString() === new Date().toDateString();
     // Bachelor Nordic posts grooming on Nordic Pulse; its own trail feed often isn't updated, so an empty feed means
@@ -3482,6 +3507,12 @@ function renderGroom(){
       ${R.text && !fresh? `<p class="muted clamp3" style="margin:8px 0 0;font-size:13px">${esc(R.text)}</p>` : ""}` : ""}
     ${npHere && D.preseason && !shut? "" : `<div class="muted" style="font-size:11px;margin-top:8px">From Mt. Bachelor's own mountain report.</div>`}`;
   wireNP(card);
+}
+/* "4 of 14 lifts spinning": one line under the answer, straight from Mt. Bachelor's lift report. Only while lifts run. */
+function liftLineHTML(L){
+  if(!L || !L.length) return ""; const open = L.filter(l=>l.status==="open"); if(!open.length) return "";
+  const hold = L.filter(l=>/hold|delay/i.test(l.status||"")).length;
+  return `<button class="v-sub gr-l lf-l" type="button"><span class="lf-spin" aria-hidden="true"><i></i></span><span class="vs-t"><b>${open.length} of ${L.length} lifts spinning</b>${hold? ` · ${hold} on hold` : ""}</span><span class="gr-np">Lifts ›</span></button>`;
 }
 function liftsHTML(L){
   if(!L || !L.length) return "";
@@ -4134,23 +4165,93 @@ function openReportSheet(){
 }
 
 /* ---------- Road & sno-park ---------- */
+/* ---------- The drive up: the road from Bend as a climbing line, with the snow or freezing level across it,
+   ODOT's measured road temperatures and the road cams where they sit. Snow level is Snowline's forecast (an estimate). */
+const DRIVE_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR"];
+function driveLevel(P, sts){
+  const C = S.ctx?.C; if(!C?.cons) return null; const i = C.nowIdx, c = C.cons[i];
+  const wet = C.cons.slice(i, i+6).some(x => x && x.P >= 0.2);
+  // Freezing level now: from ODOT's measured road temperatures when there are any (temperature falls ~6.5 °C per km of climb),
+  // otherwise from the forecast. Snow level sits ~300 m below it.
+  const near = (lat, lon) => { let bd = 1e9, e = null; (P?.pts||[]).forEach(p=>{ const d = km(lat, lon, p[2], p[3]); if(d < bd){ bd = d; e = p[1]; } }); return bd <= 2.5? e : null; };
+  const meas = (sts||[]).filter(x=>isNum(x.tempC) && isNum(x.lat)).map(x=>{ const e = near(x.lat, x.lon); return e==null? null : e + x.tempC/LAPSE; }).filter(isNum);
+  const fl = meas.length? meas.reduce((a,b)=>a+b,0)/meas.length : c && isNum(c.sl)? c.sl + 300 : null; if(fl==null) return null;
+  return wet? {m: fl - 300, kind: "snow", src: meas.length? "road" : "fc"} : {m: fl, kind: "frz", src: meas.length? "road" : "fc"};
+}
+function roadProfileHTML(P, sts, rc){
+  const W = 340, H = 150, T = 22, B = 22, pts = P.pts, n = pts.length, D = pts[n-1][0];
+  const mi = imp(), dist = k => mi? k*0.621371 : k, du = mi? "mi" : "km";
+  const els = pts.map(p=>p[1]), lo0 = Math.min(...els), hi0 = Math.max(...els), padE = (hi0-lo0)*.12 || 50, lo = lo0 - padE, hi = hi0 + padE;
+  const X = k => k/D*W, Y = m => T + (1 - (m-lo)/(hi-lo))*(H-T-B);
+  const road = pts.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" L");
+  const lv = driveLevel(P, sts), lvY = lv? Y(lv.m) : null, inR = lv && lv.m > lo0 && lv.m < hi0;
+  const near = (lat, lon, maxKm) => { let b = -1, bd = 1e9; pts.forEach((p,i)=>{ const d = km(lat, lon, p[2], p[3]); if(d < bd){ bd = d; b = i; } }); return bd <= maxKm? b : -1; };
+  const stDots = (sts||[]).filter(x=>isNum(x.lat) && isNum(x.tempC)).map(x=>({x, i: near(x.lat, x.lon, 2.5)})).filter(o=>o.i>=0);
+  const camPins = (rc||[]).map((c,k)=>({c, k, i: isNum(c.lat)? near(c.lat, c.lon, 0.8) : -1})).filter(o=>o.i>=0);
+  const climb = fmtEl(hi0 - lo0 < 0? 0 : pts[n-1][1] - pts[0][1]);
+  const lvTxt = !lv? "" : lv.kind==="snow"
+    ? (inR? `Snow level ~${fmtEl(lv.m)}` : lv.m <= lo0? "Snow level below town: snow the whole way" : "Snow level above the road: rain if anything")
+    : (inR? `Freezing ~${fmtEl(lv.m)}: icy above` : lv.m <= lo0? "Below freezing the whole way" : "Above freezing the whole way");
+  const svg = `<svg class="dv-s" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Road elevation from ${esc(P.from)} to ${esc(P.to)}">
+    <defs><linearGradient id="dvG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tk("glacier")}" stop-opacity=".28"/><stop offset="1" stop-color="${tk("glacier")}" stop-opacity="0"/></linearGradient>
+      ${lv? `<clipPath id="dvC"><rect x="0" y="0" width="${W}" height="${Math.max(0, Math.min(H, lvY)).toFixed(1)}"/></clipPath>` : ""}</defs>
+    <path d="M${road} L${W},${H-B+8} L0,${H-B+8}Z" fill="url(#dvG)"/>
+    <path d="M${road}" fill="none" stroke="${tk("text-2")}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${lv? `<path d="M${road}" fill="none" stroke="${lv.kind==="snow"? tk("precip-snow") : tk("glacier")}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#dvC)"/>` : ""}
+    ${inR? `<line x1="0" x2="${W}" y1="${lvY.toFixed(1)}" y2="${lvY.toFixed(1)}" stroke="${lv.kind==="snow"? tk("precip-snow") : tk("glacier")}" stroke-width="1" stroke-dasharray="4 4" opacity=".8"/>` : ""}
+    ${stDots.map(o=>{ const p = pts[o.i], x = X(p[0]), y = Y(p[1]); return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${tk("surface-100")}" stroke="${tk("text")}" stroke-width="2"/><text x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle" class="dv-tt">${fmtT(o.x.tempC)}</text></g>`; }).join("")}
+    ${camPins.map(o=>{ const p = pts[o.i], x = X(p[0]), y = Y(p[1]) + 14; return `<g class="dv-cam" data-cvi="${o.k}" role="button" aria-label="Road cam: ${esc(o.c.name)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${tk("surface-200")}" stroke="${tk("line-strong")}"/><path transform="translate(${(x-5).toFixed(1)},${(y-4).toFixed(1)}) scale(.42)" d="M2 6h4l2-3h8l2 3h4v14H2z M12 9a4 4 0 1 0 0 8a4 4 0 0 0 0-8" fill="none" stroke="${tk("text")}" stroke-width="2.4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="20" fill="transparent"/></g>`; }).join("")}
+    <circle cx="0" cy="${Y(pts[0][1]).toFixed(1)}" r="4" fill="${tk("text")}"/><circle cx="${W}" cy="${Y(pts[n-1][1]).toFixed(1)}" r="4" fill="${tk("text")}"/>
+    <text x="2" y="${H-6}" class="dv-l">${esc(P.from)} · ${fmtEl(pts[0][1])}</text><text x="${W-2}" y="12" text-anchor="end" class="dv-l">${esc(P.to)} · ${fmtEl(pts[n-1][1])}</text>
+    <line class="dv-cur" x1="0" x2="0" y1="${T-6}" y2="${H-B+8}" stroke="${tk("text")}" stroke-width="1" opacity="0"/><circle class="dv-dot" r="5" cx="0" cy="0" fill="${tk("text")}" opacity="0"/>
+  </svg>`;
+  const notes = (sts||[]).filter(x=>x.restriction || x.comments).slice(0,2).map(x=>`<div class="dv-c">${x.restriction? ico(ICONS.warn) : ico(ICONS.road)}<span>${x.restriction? `<b>${esc(x.restriction)}</b>${x.comments? " · " : ""}` : ""}${esc(x.comments||"")}<small>${esc(String(x.name||"").toLowerCase())}, ODOT</small></span></div>`).join("");
+  return `<div class="dv" data-cvl="${encodeURIComponent(JSON.stringify(rc.map(c=>({name:c.name, img:c.img, page:c.page, src:c.src, route:c.route, mi:c.mi}))))}">
+    <div class="dv-h"><b>${esc(P.from)} → ${esc(P.to)}</b><span>${Math.round(dist(D))} ${du} · climbs ${climb}</span></div>
+    <div class="dv-r" aria-live="polite">${lvTxt? `<span class="dv-k ${lv.kind}"></span>${lvTxt} <small>· ${lv.src==="road"? "from road temps" : "forecast"}</small>` : "Drag along the road for any point"}</div>
+    <div class="dv-w">${svg}</div>${notes}
+    <div class="muted dv-f">${stDots.length? "Road temperatures measured by ODOT. " : ""}${lv? (lv.kind==="snow"? "Snow level" : "Freezing level") + (lv.src==="road"? " worked out from those temperatures" : " from Snowline's forecast") + ", an estimate. " : ""}Drag along the road for any point${camPins.length? "; tap a camera for its picture" : ""}.</div>
+  </div>`;
+}
+function wireDrive(el, P, sts){
+  const svg = el.querySelector(".dv-s"), out = el.querySelector(".dv-r"); if(!svg || !out || !P) return;
+  const pts = P.pts, n = pts.length, D = pts[n-1][0], W = 340, H = 150, T = 22, B = 22;
+  const els = pts.map(p=>p[1]), lo0 = Math.min(...els), hi0 = Math.max(...els), padE = (hi0-lo0)*.12 || 50, lo = lo0 - padE, hi = hi0 + padE;
+  const Y = m => T + (1 - (m-lo)/(hi-lo))*(H-T-B), lv = driveLevel(P, sts), mi = imp(), def = out.innerHTML;
+  const cur = svg.querySelector(".dv-cur"), dot = svg.querySelector(".dv-dot");
+  const at = e => { const r = svg.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left)/r.width))*D; let i = 0; while(i < n-1 && pts[i+1][0] < k) i++; return pts[i]; };
+  const show = e => { const p = at(e), x = p[0]/D*W, y = Y(p[1]);
+    cur.setAttribute("x1", x); cur.setAttribute("x2", x); cur.setAttribute("opacity", .35); dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("opacity", 1);
+    const d = mi? p[0]*0.621371 : p[0], side = !lv? "" : lv.kind==="snow"? (p[1] >= lv.m? " · above the snow level" : " · below the snow level") : (p[1] >= lv.m? " · below freezing" : " · above freezing");
+    out.innerHTML = `<b>${mi? "Mile" : "Km"} ${d < 10? d.toFixed(1) : Math.round(d)}</b> · ${fmtEl(p[1])}${side}${lv? ` <small>· ${lv.src==="road"? "estimate" : "forecast"}</small>` : ""}`; };
+  const hide = () => { cur.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); out.innerHTML = def; };
+  let on = false;
+  svg.addEventListener("pointerdown", e => { if(e.target.closest(".dv-cam")) return; on = true; show(e); });
+  svg.addEventListener("pointermove", e => { if(on || e.pointerType === "mouse") show(e); });
+  const up = () => { on = false; setTimeout(hide, 1800); }; svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", () => { on = false; hide(); }); svg.addEventListener("pointerleave", e => { if(e.pointerType==="mouse") hide(); });
+  svg.style.touchAction = "pan-y";
+}
 async function renderRoads(){
   const el = $("#roadCard"); if(!el || !S.loc) return; const L0=S.loc;
   if(!OREGON(L0.name)){ el.remove(); return; }
   const sno = (NORDIC_SPOTS[L0.name]?.snopark) ; const m = new Date().getMonth(); const season = m>=10 || m<=3;
-  let r = null; try{ r = await api(`/roads?spot=${encodeURIComponent(L0.name)}&lat=${L0.lat}&lon=${L0.lon}`); }catch(e){}
+  const wantDrive = DRIVE_SPOTS.includes(L0.name);
+  const [r, P, rc] = await Promise.all([api(`/roads?spot=${encodeURIComponent(L0.name)}&lat=${L0.lat}&lon=${L0.lon}`).catch(()=>null),
+    wantDrive? api(`/drive?spot=${encodeURIComponent(L0.name)}`).catch(()=>null) : null, wantDrive? loadSpotCams(L0) : []]);
   if(S.loc!==L0) return;
+  const prof = P?.pts?.length > 10? P : null;
   const cams = r?.cams||[], sts = r?.stations||[], inc = r?.incidents||[];
   const tF = c => isNum(c)? fmtT(c) : "—";
   el.innerHTML = `<div class="card-h"><h2>Getting there</h2><span class="muted">${r?.route || "ODOT TripCheck"}</span></div>
-    ${sts.length? `<div class="list">${sts.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><b style="text-transform:capitalize">${x.name.toLowerCase()}</b><span class="muted">${x.mi} mi</span></div>
+    ${prof? roadProfileHTML(prof, sts, rc) : ""}
+    ${sts.length && !prof? `<div class="list">${sts.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><b style="text-transform:capitalize">${x.name.toLowerCase()}</b><span class="muted">${x.mi} mi</span></div>
         <div class="muted" style="font-size:15px">${tF(x.tempC)} at the road${isNum(x.snowIn)? ` · ${fmtSnow(x.snowIn,0)} snow beside it` : ""}${x.rate>0? " · snowing" : ""}</div>
         ${x.restriction? `<div style="color:var(--warn);font-size:15px">${ico(ICONS.warn)} ${x.restriction}</div>`:""}${x.comments? `<div style="font-size:15px">${x.comments}</div>`:""}</div>`).join("")}</div>` : ""}
     ${inc.length? `<div class="list">${inc.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div style="font-size:15px">${ico(ICONS.road)} ${x.headline}</div><div class="muted" style="font-size:12px">${x.where} · ${x.mi} mi</div></div>`).join("")}</div>`
       : r?.configured? `<div class="muted" style="margin:8px 0">No incidents reported nearby.</div>` : ""}
-    ${cams.length? `<div class="cams">${cams.map(c=>`<figure><a href="${c.page||c.img}" target="_blank" rel="noopener"><img loading="lazy" src="${c.img}" alt="${c.name}" onerror="this.closest('figure').remove()"></a><figcaption>${c.name} · ${c.mi} mi</figcaption></figure>`).join("")}</div><div class="muted" style="font-size:11px">Road data and cameras courtesy of ODOT TripCheck</div>`:""}
+    ${cams.length? `<div class="cams" data-cvl="${encodeURIComponent(JSON.stringify(cams.map(c=>({name:c.name, img:c.img, page:c.page, mi:c.mi, src:"ODOT TripCheck"}))))}">${cams.map((c,k)=>`<figure><a href="${c.page||c.img}" target="_blank" rel="noopener" data-cvi="${k}"><img loading="lazy" src="${c.img}" alt="${c.name}" onerror="this.closest('figure').remove()"></a><figcaption>${c.name} · ${c.mi} mi</figcaption></figure>`).join("")}</div><div class="muted" style="font-size:11px">Road data and cameras courtesy of ODOT TripCheck</div>`:""}
     ${sno && season? `<div class="callout" style="margin:12px 0 0">🅿️ <b>Sno-Park permit required</b> Nov 1–Apr 30 ($4 day · $9 3-day · $25 season). <a href="${r?.links?.snopark || "https://www.oregon.gov/odot/DMV/Pages/Vehicle/sno_park_permits.aspx"}" target="_blank" rel="noopener">Buy online ↗</a></div>`:""}
-    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/" target="_blank" rel="noopener">TripCheck map ↗</a><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/Pages/Chain-Law" target="_blank" rel="noopener">Chain rules ↗</a></div>`;
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/" target="_blank" rel="noopener">TripCheck map ↗</a><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/Pages/Chain-Law" target="_blank" rel="noopener">Chain rules ↗</a></div>`; if(prof) wireDrive(el, prof, sts);;
 }
 
 /* ---------- Wax box ---------- */
@@ -4634,9 +4735,39 @@ async function loadSpotCams(L0){
   const box=[L0.lon-0.4, L0.lat-0.3, L0.lon+0.4, L0.lat+0.3].map(v=>v.toFixed(2)).join(",");
   try{ const j = await api(`/cams?bounds=${box}`); return (j.cams||[]).map(c=>({...c, mi:Math.round(km(L0.lat,L0.lon,c.lat,c.lon)*0.621*10)/10})).sort((a,b)=>a.mi-b.mi).slice(0,8); }catch(e){ return []; }
 }
-function camTile(c, big){ const fav = favCams().some(x=>camKey(x)===camKey(c)); const src = c.img + (c.img.includes("?")?"&":"?") + "t=" + Math.floor(Date.now()/3e5);
-  return `<figure class="cam ${big?"big":""}"><a href="${c.page||c.img}" target="_blank" rel="noopener" class="cam-a">${c.live? `<span class="cam-live">▶ Live</span>`:""}<img loading="lazy" src="${src}" alt="${c.name}" onerror="this.closest('figure').remove()"></a>
+function camTile(c, big, ix){ const fav = favCams().some(x=>camKey(x)===camKey(c)); const src = c.img + (c.img.includes("?")?"&":"?") + "t=" + Math.floor(Date.now()/3e5);
+  return `<figure class="cam ${big?"big":""}"><a href="${c.page||c.img}" target="_blank" rel="noopener" class="cam-a"${ix!=null? ` data-cvi="${ix}"` : ""}>${c.live? `<span class="cam-live">▶ Live</span>`:""}<img loading="lazy" src="${src}" alt="${c.name}" onerror="this.closest('figure').remove()"></a>
     <figcaption><span><b>${c.name}</b><small>${c.src? c.src : `${c.route && !/^(city|county|local|other)$/i.test(c.route)? c.route+" · " : ""}${isNum(c.mi)? c.mi+" mi away" : "ODOT"}`}</small></span><button class="cam-star ${fav?"on":""}" data-cam="${encodeURIComponent(JSON.stringify({id:c.id,name:c.name,img:c.img,lat:c.lat,lon:c.lon,route:c.route,src:c.src,page:c.page,live:c.live}))}" aria-label="Favorite camera">${fav?"★":"☆"}</button></figcaption></figure>`; }
+/* Full-screen cam viewer: flip through every cam in a card with arrows, swipes or the keyboard, without leaving Snowline. */
+function camBust(u){ return u + (u.includes("?")?"&":"?") + "t=" + Math.floor(Date.now()/3e5); }
+function camView(list, i){
+  list = (list||[]).filter(c=>c && c.img); if(!list.length) return; i = Math.max(0, Math.min(list.length-1, i|0));
+  const d = document.createElement("div"); d.className = "cv-sheet"; d.setAttribute("role","dialog"); d.setAttribute("aria-label","Cameras");
+  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b></b><small></small></span><span><a class="cv-src" target="_blank" rel="noopener"></a><button class="np-x" aria-label="Close">Done</button></span></div>
+    <div class="cv-stage"><div class="spin"></div><img alt=""></div>
+    <div class="cv-nav"${list.length < 2? " hidden" : ""}><button class="cv-b" data-d="-1" aria-label="Previous camera">‹</button><span class="cv-n"></span><button class="cv-b" data-d="1" aria-label="Next camera">›</button></div>`;
+  const img = d.querySelector("img"), stage = d.querySelector(".cv-stage");
+  const show = () => { const c = list[i]; stage.classList.remove("ok", "bad");
+    d.querySelector(".cv-t b").textContent = c.name || "Camera";
+    d.querySelector(".cv-t small").textContent = [c.src || (c.route && !/^(city|county|local|other)$/i.test(c.route)? c.route : (c.img.includes("tripcheck")||c.img.includes("odot")? "ODOT TripCheck" : "")), isNum(c.mi)? `${c.mi} mi away` : "", `loaded ${new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})}`].filter(Boolean).join(" · ");
+    const a = d.querySelector(".cv-src"); a.href = c.page || c.img; a.textContent = c.live? "Watch live ↗" : "Source ↗";
+    d.querySelector(".cv-n").textContent = `${i+1} / ${list.length}`;
+    img.onload = () => stage.classList.add("ok"); img.onerror = () => stage.classList.add("bad"); img.alt = c.name || "Camera"; img.src = camBust(c.img);
+    [list[i+1], list[i-1]].forEach(n => { if(n){ const p = new Image(); p.src = camBust(n.img); } });   // warm the neighbors
+  };
+  const go = k => { if(list.length < 2) return; i = (i + k + list.length) % list.length; show(); };
+  d.querySelectorAll(".cv-b").forEach(b => b.onclick = () => go(+b.dataset.d));
+  let x0 = null; stage.addEventListener("touchstart", e => { x0 = e.touches.length===1? e.touches[0].clientX : null; }, {passive:true});
+  stage.addEventListener("touchend", e => { if(x0==null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx) > 50) go(dx < 0? 1 : -1); }, {passive:true});
+  const key = e => { if(e.key==="ArrowRight") go(1); else if(e.key==="ArrowLeft") go(-1); else if(e.key==="Escape") d.querySelector(".np-x").click(); };
+  const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); removeEventListener("keydown", key); };
+  d.querySelector(".np-x").onclick = () => history.state?.cv? history.back() : close();
+  history.pushState({...(history.state||{}), cv:1}, ""); addEventListener("popstate", close); addEventListener("keydown", key);
+  document.body.appendChild(d); document.body.style.overflow = "hidden"; show();
+}
+document.addEventListener("click", e => { const a = e.target.closest?.("[data-cvi]"), host = a?.closest("[data-cvl]"); if(!host) return;
+  e.preventDefault(); try{ camView(JSON.parse(decodeURIComponent(host.dataset.cvl)), +a.dataset.cvi); }catch(err){} });
+function wireCamView(root, list){ root.querySelectorAll("[data-cvi]").forEach(a => a.onclick = e => { e.preventDefault(); camView(list, +a.dataset.cvi); }); }
 function wireCamStars(root, again){ root.querySelectorAll("[data-cam]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const c=JSON.parse(decodeURIComponent(b.dataset.cam)); let f=favCams(); if(f.some(x=>camKey(x)===camKey(c))) f=f.filter(x=>camKey(x)!==camKey(c)); else { f.unshift(c); toast("Camera saved to Favorites"); } store.set("favCams", f.slice(0,12)); again(); }); }
 async function renderCamCard(){
   const card=$("#camCard"); if(!card || !S.loc) return; const L0=S.loc; const links = CAM_LINKS[L0.name]||[];
@@ -4648,11 +4779,11 @@ async function renderCamCard(){
   const draw = () => { const v = store.get("camView","grid");
     card.innerHTML = `<div class="card-h"><h2>Cams</h2>${cams.length? `<div class="seg sm" id="camSeg">${[["list","List"],["grid","Grid"]].concat(cams.some(c=>isNum(c.lat))? [["map","Map"]] : []).map(([k,l])=>`<button data-cv="${k}" class="${v===k?"on":""}">${l}</button>`).join("")}</div>`:""}</div>
       ${resort}
-      ${cams.length? (v==="map"? `<div class="cmap-wrap" id="camWrap"><div id="camMini"></div><button class="cmap-fs" id="camFs" aria-label="Full screen map">⤢</button></div>` : `<div class="cams-${v}">${(S.camAll? cams : cams.slice(0,4)).map(c=>camTile(c, v==="list")).join("")}</div>${!S.camAll && cams.length > 4? `<button class="btn cam-more" id="camMore">Show all ${cams.length} cams</button>` : ""}`) : ""}
+      ${cams.length? (v==="map"? `<div class="cmap-wrap" id="camWrap"><div id="camMini"></div><button class="cmap-fs" id="camFs" aria-label="Full screen map">⤢</button></div>` : `<div class="cams-${v}">${(S.camAll? cams : cams.slice(0,4)).map((c,k)=>camTile(c, v==="list", k)).join("")}</div>${!S.camAll && cams.length > 4? `<button class="btn cam-more" id="camMore">Show all ${cams.length} cams</button>` : ""}`) : ""}
       ${cams.length && rc.length? `<div class="muted" style="font-size:11px;margin-top:8px"><a href="${rc[0].page.split("webcam-modal")[0]}" target="_blank" rel="noopener">More ${rc[0].src} cams ↗</a></div>` : ""}`;
     const more = card.querySelector("#camMore"); if(more) more.onclick = ()=>{ S.camAll = true; draw(); };
     card.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{ store.set("camView", b.dataset.cv); draw(); });
-    wireCamStars(card, draw);
+    wireCamStars(card, draw); wireCamView(card, cams);
     if(v==="map") needMap().then(()=>camMapInit(L0, rc, road), ()=>{});
   };
   draw();
@@ -4950,7 +5081,8 @@ function favBodyHTML(view, sp, r){
   if(view==="cams"){ const mine=favCams().filter(c=>km(sp.lat,sp.lon,c.lat,c.lon)<=12); const X=S.favRep[sp.name]; const auto=[...(RESORT_CAMS[sp.name]||[]), ...(X?.cams||[])].filter(c=>!mine.some(m=>camKey(m)===camKey(c))).slice(0, Math.max(0,2-mine.length));
     const list=[...mine, ...auto]; const links=CAM_LINKS[sp.name]||[];
     if(!list.length && !links.length) return `<div class="muted">No cameras near this spot yet.</div>`;
-    return `${list.length? `<div class="cams-grid">${list.slice(0,4).map(c=>camTile({...c, mi:Math.round(km(sp.lat,sp.lon,c.lat,c.lon)*0.621*10)/10})).join("")}</div>`:""}${(RESORT_CAMS[sp.name]? [] : links).map(([t,u])=>`<a class="cam-resort" href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><span class="cam-ic">${ico(ICONS.camera,20)}</span><span><b>${t}</b></span><span style="color:var(--ice)">↗</span></a>`).join("")}`; }
+    const L4 = list.slice(0,4).map(c=>({...c, mi:Math.round(km(sp.lat,sp.lon,c.lat,c.lon)*0.621*10)/10}));
+    return `${list.length? `<div class="cams-grid" data-cvl="${encodeURIComponent(JSON.stringify(L4.map(c=>({name:c.name, img:c.img, page:c.page, src:c.src, route:c.route, live:c.live, mi:c.mi}))))}">${L4.map((c,k)=>camTile(c, false, k)).join("")}</div>`:""}${(RESORT_CAMS[sp.name]? [] : links).map(([t,u])=>`<a class="cam-resort" href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><span class="cam-ic">${ico(ICONS.camera,20)}</span><span><b>${t}</b></span><span style="color:var(--ice)">↗</span></a>`).join("")}`; }
   return null;
 }
 async function prepFavView(view, list){

@@ -42,7 +42,8 @@ export default async (req) => {
     const s = r.location?.["start-location"] || {}, e = r.location?.["end-location"] || {};
     const d = Math.min(...[[s["start-lat"], s["start-long"]], [e["end-lat"], e["end-long"]]].filter(p => isFinite(p[0]) && isFinite(p[1])).map(p => km(lat, lon, p[0], p[1])));
     const restr = r["commercial-vehicle-restriction"]?.["restriction-type"];
-    return { d, name: r.location?.["location-name"] || "", tempC: r["air-temperature"], snowIn: r["adjacent-snow-depth"], rate: r["snowfall-accum-rate"],
+    const at = [[s["start-lat"], s["start-long"]], [e["end-lat"], e["end-long"]]].find(p => isFinite(p[0]) && isFinite(p[1])) || [];
+    return { d, lat: at[0] ?? null, lon: at[1] ?? null, name: r.location?.["location-name"] || "", tempC: r["air-temperature"], snowIn: r["adjacent-snow-depth"], rate: r["snowfall-accum-rate"],
       restriction: restr && !/^no restriction$/i.test(restr) ? restr : null, comments: clean(r.comments), expires: Date.parse(r["expiry-time"]) };
   }).filter(r => r.d <= 35 && !(r.expires < now)).sort((a, b) => a.d - b.d).slice(0, 3)
     .map(({ d, expires, ...r }) => ({ ...r, mi: Math.round(d * 0.621) }));
