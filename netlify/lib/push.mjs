@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import { plotHours, newSnow, pacific } from "./plot.mjs";
 import { addDays } from "./alertlog.mjs";
-import { store, getJSON, nearestStations, awdbData, daysAgo, ymd } from "./shared.mjs";
+import { store, getJSON, nearestStations, awdbData, daysAgo, ymd, km } from "./shared.mjs";
 
 export function vapid() {
   const pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
@@ -197,6 +197,24 @@ export function bestBet(sub, today) {
   return S[0];
 }
 const BACH = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR"];
+// The road up, from ODOT's road-weather stations (TripCheck): only what ODOT itself reports, read once per run.
+let rwP = null, rwT = 0;
+function roadReports() {
+  const key = process.env.TRIPCHECK_KEY; if (!key) return Promise.resolve([]);
+  if (Date.now() - rwT > 10 * 60e3) { rwP = null; rwT = Date.now(); }   // a warm function instance can live for hours
+  return rwP ||= fetch("https://api.odot.state.or.us/tripcheck/RW/Reports", { headers: { "Ocp-Apim-Subscription-Key": key, "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(9000) })
+    .then(r => r.ok ? r.json() : {}).then(j => j["road-weather-reports"] || []).catch(() => []);
+}
+export async function roadNote(sp) {
+  if (!Number.isFinite(sp?.lat) || !/, OR$/.test(sp.name || "")) return null;
+  const now = Date.now(), list = (await roadReports()).map(r => {
+    const s0 = r.location?.["start-location"] || {}, d = km(sp.lat, sp.lon, s0["start-lat"], s0["start-long"]);
+    const t = r["commercial-vehicle-restriction"]?.["restriction-type"];
+    return { d, restr: t && !/^no restriction$/i.test(t) ? t : null, exp: Date.parse(r["expiry-time"]) };
+  }).filter(x => Number.isFinite(x.d) && x.d <= 30 && !(x.exp < now) && x.restr).sort((a, b) => a.d - b.d);
+  if (!list.length) return null;
+  const t = list[0].restr; return { text: "road: " + t.toLowerCase(), matters: /required/i.test(t) };
+}
 
 async function bachelorGroom(nordic) {
   try {
@@ -249,6 +267,7 @@ export async function buildBrief(sub, force, ov) {
     }
     if (NORDIC(sp.name)) { const q = nordicCue(ms, temp); if (q) { parts.push(q.text); if (q.matters) matters = true; } }
     if (ms.t9 != null) parts.push(`${temp(ms.t9)} at 9am ${where}`);
+    const rn = await roadNote(sp).catch(() => null); if (rn) { parts.push(rn.text); if (rn.matters) matters = true; }
     if (ms.cold && ((meas?.inches || 0) >= 2 || td.lo >= 2)) parts.push("cold & soft");
     if (parts.length) lines.push(`${short}: ${parts.join(", ")}`);
   }
@@ -258,7 +277,9 @@ export async function buildBrief(sub, force, ov) {
   const bb = bestBet(sub, today);
   if (bb) { const hl = h => `${h % 12 || 12}${h < 12 ? "a" : "p"}`; lines.unshift(`Best bet: ${shortName(bb.name)} ${bb.c.sc.toFixed(1)}/10${bb.c.lab ? ` · ${bb.c.lab}` : ""}${Number.isFinite(bb.c.from) && Number.isFinite(bb.c.to) ? `, ${hl(bb.c.from)}–${hl(bb.c.to)}` : ""}`); if (bb.c.sc >= 7.5) matters = true; }
   if (!lines.length || (mode === "snow" && !matters && !force)) return null;
-  return { title: "☀️ Snowline morning brief", body: lines.join("\n"), url: bb ? "/?s=" + encodeURIComponent(bb.name) : "/#favs", tag: "snowline-daily" };
+  // tapping it opens the morning card for the best bet (or your first spot): grooming, road, temperature, wax, best window
+  const first = bb?.name || (sub.spots || [])[0]?.name;
+  return { title: "☀️ Snowline morning brief", body: lines.join("\n"), url: first ? "/?s=" + encodeURIComponent(first) + "&am=1" : "/#favs", tag: "snowline-daily" };
 }
 
 /**

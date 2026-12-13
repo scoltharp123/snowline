@@ -709,6 +709,7 @@ function render(){
   { const dt = $("#dtl"); if(dt) dt.addEventListener("toggle", ()=>{ S.dtlOpen = dt.open; }); } { const ma = $("#moreAll"); if(ma) ma.addEventListener("toggle", ()=>{ S.moreOpen = ma.open; }); } try{ renderHeroPic(); }catch(err){} try{ stormHeroAnim(); }catch(err){} renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
   { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); try{ renderMtnView(); }catch(err){} (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
+  if(!S.amDone && /[?&]am=1\b/.test(location.search)){ S.amDone = true; history.replaceState(history.state, "", location.href.replace(/([?&])am=1&?/, "$1").replace(/[?&]$/, "")); setTimeout(openMorning, 700); }
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
@@ -2012,6 +2013,76 @@ async function startRadar(){
     let k = 0;
     radarTimer = setInterval(()=>{ radarLayers.forEach((l,i)=>l.setOpacity(i===k? .7 : 0)); const t = new Date(frames[k].time*1000); $("#radarTime").textContent = "Radar " + t.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); k = (k+1) % radarLayers.length; }, 600);
   }catch(e){ $("#radarTime").textContent = "Radar unavailable"; }
+}
+/* ---------- Morning card: what the 6am brief opens. The whole morning on one card, all from what the page already
+   shows: the call and best window, overnight snow, temperature, wax (estimate), grooming and the road. */
+async function openMorning(){
+  const L0 = S.loc, C = S.ctx?.C, SIM = S.ctx?.SIM; if(!L0 || !C || !SIM) return;
+  const vm = document.querySelector(".verdict .v-main"), head = vm?.querySelector("b")?.textContent || "", why = vm?.querySelector("em")?.childNodes[0]?.textContent || "", chip = document.querySelector(".verdict .v-sc")?.innerHTML || "";
+  const i = C.nowIdx, c = C.cons[i], hNow = new Date().getHours(), td = todayStr(), q9 = hNow < 9? at(C, SIM, td, 9) : null;
+  const nordic = !isAlp(), w = nordic? (q9?.sim? wax(q9.sim, q9.c) : wax(SIM[i], c)) : null;
+  const ob = plotObs() || nearObs(), n24 = ob && isNum(ob.new24)? [ob.new24, "measured"] : isNum(C.past24)? [C.past24, "estimate"] : null;
+  const G = extrasFor(L0).groom, np = NP_PAGES[L0.name], D = nordic? G?.nordic : null;
+  const lifts = !nordic && S.mode==="alpine"? (G?.lifts||[]) : [], open = lifts.filter(l=>l.status==="open").length;
+  const row = (ic, k, v, extra = "") => `<div class="am-r"><span class="am-i">${ico(ic, 20)}</span><span class="am-k">${k}</span><span class="am-v">${v}</span>${extra}</div>`;
+  const groomV = nordic? (D?.groomed? `${D.groomed} of ${D.total} trails · ${D.latest? grWhen(D.latest) : ""}` : np? "See where the groomers went" : "")
+    : lifts.length? (open? `${open} of ${lifts.length} lifts spinning` : "Lifts not running yet") : "";
+  const d = document.createElement("div"); d.className = "gp-sheet am-sheet";
+  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>${new Date().getHours() < 12? "Good morning" : "Today"}</b><small>${esc(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""))} · ${new Date().toLocaleDateString([], {weekday:"long", month:"short", day:"numeric"})}</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
+    <div class="am-b">
+      ${head? `<div class="am-h"><div><b>${esc(head)}</b><span>${esc(why)}</span></div><span class="v-sc">${chip}</span></div>` : ""}
+      <div class="am-l">
+        ${n24? row(ICONS.snow, "Last 24 h", `${fmtSnow(n24[0], 0)} <small>${n24[1]}</small>`) : ""}
+        ${row(ICONS.thermo, "Temperature", `${fmtT(c.Te)} now${q9?.c? ` → ${fmtT(q9.c.Te)} at 9am` : ""}`)}
+        ${w? row(ICONS.tool, "Wax", `${esc((S.mode==="classic"? w.kick : w.glide).split(" (")[0])}${S.mode==="classic"? "" : " glide"} <small>estimate</small>`) : ""}
+        ${groomV? row(ICONS.ski, nordic? "Grooming" : "Lifts", esc(groomV), nordic && np? `<button class="am-go" data-np="${np}">Live map ›</button>` : "") : ""}
+        <div id="amRoad">${DRIVE_SPOTS.includes(L0.name) || OREGON(L0.name)? row(ICONS.car, "Road", `<span class="muted">Checking ODOT…</span>`) : ""}</div>
+      </div>
+      <button class="btn am-open" type="button">Open the full forecast</button>
+    </div>`;
+  const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
+  d.querySelector(".np-x").onclick = d.querySelector(".am-open").onclick = () => history.state?.am? history.back() : close();
+  d.querySelectorAll(".am-go").forEach(b => b.onclick = () => npOpen(b.dataset.np));
+  history.pushState({...(history.state||{}), am:1}, ""); addEventListener("popstate", close);
+  document.body.appendChild(d); document.body.style.overflow = "hidden";
+  if(OREGON(L0.name)){ try{ const r = await api(`/roads?spot=${encodeURIComponent(L0.name)}&lat=${L0.lat}&lon=${L0.lon}`); const st = (r?.stations||[])[0], el = d.querySelector("#amRoad"); if(!el) return;
+    el.innerHTML = st? row(ICONS.car, "Road", st.restriction? `<b class="am-w">${esc(st.restriction)}</b>` : `${esc(st.comments || "No restrictions")}${isNum(st.tempC)? ` · ${fmtT(st.tempC)}` : ""}`, `<button class="am-go" data-road>Drive ›</button>`) : r?.configured? row(ICONS.car, "Road", "No restrictions reported") : "";
+    const rb = el.querySelector("[data-road]"); if(rb) rb.onclick = () => { d.querySelector(".np-x").click(); setTimeout(() => { const g = $("#roadCard"); g?.closest("details")?.setAttribute("open", ""); g?.scrollIntoView({behavior:"smooth", block:"start"}); }, 300); };
+  }catch(e){ d.querySelector("#amRoad").innerHTML = ""; } }
+}
+/* Full-screen radar loop around the spot: the same RainViewer radar as the Maps tab, the last two hours plus its short nowcast. */
+async function radarView(){
+  const L0 = S.loc; if(!L0) return;
+  const d = document.createElement("div"); d.className = "gp-sheet rv-sheet";
+  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>Radar</b><small id="rvT">Loading…</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
+    <div class="gp-stage"><div id="rvMap" style="position:absolute;inset:0"></div></div>
+    <div class="rv-c"><button class="rv-p" id="rvP" aria-label="Pause">❚❚</button><input type="range" id="rvS" min="0" max="0" value="0" aria-label="Radar time"><span class="rv-k"><i></i>${esc(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""))}</span></div>
+    <div class="gp-f">Radar © RainViewer. The Cascades block part of the radar's view over Central Oregon, so light snow on the peaks can be missed; the forecast and cams fill the gaps.</div>`;
+  let timer = null, m = null;
+  const close = () => { clearInterval(timer); try{ m?.remove(); }catch(e){} d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
+  d.querySelector(".np-x").onclick = () => history.state?.rv? history.back() : close();
+  history.pushState({...(history.state||{}), rv:1}, ""); addEventListener("popstate", close);
+  document.body.appendChild(d); document.body.style.overflow = "hidden";
+  const T = d.querySelector("#rvT");
+  try{
+    await needMap(); const j = await getJSON("https://api.rainviewer.com/public/weather-maps.json");
+    const frames = [...(j.radar?.past||[]), ...(j.radar?.nowcast||[])].slice(-14), nNow = (j.radar?.past||[]).length; if(!frames.length) throw 0;
+    m = L.map(d.querySelector("#rvMap"), {zoomControl:false, attributionControl:true, zoomSnap:0.5}).setView([L0.lat, L0.lon], 7.5); m.attributionControl.setPrefix(false);
+    const light = document.documentElement.dataset.theme === "light";
+    L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${light? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {maxZoom:12, attribution:"Esri"}).addTo(m);
+    L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${light? "Light" : "Dark"}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {maxZoom:12, zIndex:5}).addTo(m);
+    const layers = frames.map(f => L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {opacity:0, maxNativeZoom:7, maxZoom:12, zIndex:3, attribution:"Radar © RainViewer"}).addTo(m));
+    L.circleMarker([L0.lat, L0.lon], {radius:7, color:"#fff", weight:3, fillColor:tk("glacier"), fillOpacity:1}).addTo(m);
+    const sl = d.querySelector("#rvS"); sl.max = frames.length - 1;
+    let k = Math.max(0, nNow - 1);
+    const show = i => { k = i; layers.forEach((l, q) => l.setOpacity(q === k? .75 : 0)); sl.value = k;
+      const t = new Date(frames[k].time*1000), fut = k >= nNow; T.textContent = `${fut? "Nowcast" : "Radar"} · ${t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})}${fut? " (estimate)" : k === nNow - 1? " · latest" : ""}`; };
+    const play = () => { clearInterval(timer); timer = setInterval(() => show((k + 1) % frames.length), 650); d.querySelector("#rvP").textContent = "❚❚"; d.querySelector("#rvP").setAttribute("aria-label","Pause"); };
+    const pause = () => { clearInterval(timer); timer = null; d.querySelector("#rvP").textContent = "▶"; d.querySelector("#rvP").setAttribute("aria-label","Play"); };
+    d.querySelector("#rvP").onclick = () => timer? pause() : play();
+    sl.oninput = () => { pause(); show(+sl.value); };
+    show(0); play(); setTimeout(() => m.invalidateSize(), 250);
+  }catch(e){ T.textContent = "Radar isn't available right now"; }
 }
 function stopRadar(){ clearInterval(radarTimer); radarTimer=null; radarLayers.forEach(l=>l.remove()); radarLayers=[]; const t=$("#radarTime"); if(t) t.textContent=""; }
 async function showAvy(){
@@ -4332,7 +4403,7 @@ function renderAlerts(){
       ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", true))}
       ${sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", true))}
       ${sw("briefTog", "Morning brief", "Around 6am: overnight snow, more today, grooming and the temperature up top", briefOn)}
-      ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 8px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div>` : ""}
+      ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 8px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div><button class="link" id="amPrev" style="margin:0 0 8px;min-height:44px">Preview the morning card ›</button>` : ""}
       <div class="al-row al-band"><div><b>Check snow at</b><div class="muted">The elevation alerts and the brief use at each favorite</div></div></div>
       <div class="seg sm" id="bandAl" style="margin:0 0 8px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","base")===k?"on":""}">${l}</button>`).join("")}</div>
       ${on? `<button class="link" id="pTest" style="padding-left:0;margin-top:8px">Send a test notification</button>` : ""}
@@ -4368,6 +4439,7 @@ function renderAlerts(){
   flip("watchTog", ()=>store.get("watch", true), v=>store.set("watch", v), v=>v? "Storm watch on" : "Storm watch off");
   flip("powderTog", ()=>store.get("powderOn", true), v=>{ store.set("powderOn", v); if(v && !alertRules().some(r=>r.spot==="*favs")) store.set("alerts", [...alertRules(), {spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); checkAlerts(); }, v=>v? "Powder alert on" : "Powder alert off");
   document.querySelectorAll("#bandAl button").forEach(b=>b.onclick=()=>{ store.set("alertBand", b.dataset.k); document.querySelectorAll("#bandAl button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(`Alerts now check snow at ${b.textContent.toLowerCase()} elevation`); });
+  const ap = $("#amPrev"); if(ap) ap.onclick = () => openMorning();
   const bt = $("#briefTog"); if(bt) bt.onclick = () => { store.set("brief", store.get("brief","snow")==="off"? "snow" : "off"); pushSync(); renderAlerts(); toast(store.get("brief")==="off"? "Morning brief off" : "Morning brief on snow days"); };
   const tb = $("#pTest"); if(tb) tb.onclick = async () => { try{ const sub = await pushSub(); const r = await post({action:"test", endpoint:sub?.endpoint}); toast(r.ok? "Test sent" : "Test failed"); }catch(e){ toast("Test failed"); } };
 }
@@ -5000,18 +5072,114 @@ async function tmSave(tm){
 async function tmUnsave(tm){ try{ await (await caches.open(TM_CACHE)).delete(tm.url); }catch(e){} }
 const fmtMB = b => (b/1048576).toFixed(b < 10485760? 1 : 0) + " MB";
 
+/* ---------- Live trail map: Snowline's own drawing of the groomed trails (OpenStreetMap), kept on the phone so it
+   opens with no signal, with your GPS position on it. No map tiles needed, so nothing has to download on the hill. */
+const GPS_AREAS = {
+  "Mt. Bachelor Nordic Center, OR": {key:"mtb", name:"Bachelor Nordic", home:{lat:43.9905, lon:-121.6787, name:"Nordic Lodge"}, src:"/data/mtb-nordic.json"},
+  "Meissner Nordic (Bend), OR": {key:"meis", name:"Meissner", home:{lat:43.9843, lon:-121.5269, name:"Sno-Park"}, q:{lat:44.006, lon:-121.548}},
+};
+async function gpsTrails(A, online = true){
+  const k = "trl:" + A.key, saved = store.get(k, null);
+  if(saved?.runs?.length && (!online || Date.now() - saved.t < 30*864e5)) return saved.runs;
+  if(!online) return null;
+  try{ let runs;
+    if(A.src){ const P = await fetch(A.src).then(r => r.json()); const [la, lo, kk] = P.enc; runs = P.runs.map(r => ({n: r.n || "", p: r.p.map(([a, b]) => [+(la + a/kk).toFixed(5), +(lo - b/kk).toFixed(5)])})); }
+    else { const P = await loadPistes(A.q); runs = (P.runs||[]).filter(r => r.type === "nordic" && r.pts?.length > 1).map(r => ({n: r.name || "", p: r.pts.map(([a, b]) => [+a.toFixed(5), +b.toFixed(5)])})); }
+    runs = (runs||[]).filter(r => r.p.length > 1 && km(r.p[0][0], r.p[0][1], A.home.lat, A.home.lon) < 12);
+    if(runs.length){ store.set(k, {t: Date.now(), runs}); return runs; }
+  }catch(e){}
+  return saved?.runs || null;
+}
+function gpsTileHTML(name){ const A = GPS_AREAS[name]; if(!A) return ""; const ready = !!store.get("trl:" + A.key, null)?.runs?.length;
+  return `<div class="tm-tile"><button class="tm-open gp-open" data-gp="${esc(name)}"><span class="gp-th"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-1 4-6 8-7s5 3 8 2"/><path d="M4 9c4 0 5-4 9-4"/><circle cx="12" cy="13" r="2.4" fill="currentColor" stroke="none"/><circle cx="12" cy="13" r="5.5" opacity=".35"/></svg><small>Where am I?</small></span></button>
+    <div class="tm-cap"><b>Live map · GPS</b><span class="gp-ok ${ready? "on" : ""}">${ready? "✓ Works with no signal" : "Saving for no-signal use…"}</span></div></div>`; }
+async function gpsOpen(name){
+  const A = GPS_AREAS[name]; if(!A) return;
+  const d = document.createElement("div"); d.className = "gp-sheet";
+  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>${esc(A.name)} · live map</b><small>Works with no signal · trails from OpenStreetMap</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
+    <div class="gp-stage"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div><svg class="gp-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="gp-ctl"><button class="gp-me" aria-label="Center on me"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button class="gp-fit" aria-label="Show all trails"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div>
+    <div class="gp-r" aria-live="polite"><b>Finding you…</b><small>Allow location to see yourself on the trails.</small></div>
+    <div class="gp-f">Trail lines are drawn by OpenStreetMap volunteers and may not match today's grooming. In a whiteout, carry a real map.</div>`;
+  let watch = null;
+  const close = () => { if(watch != null) navigator.geolocation?.clearWatch(watch); d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
+  d.querySelector(".np-x").onclick = () => history.state?.gp? history.back() : close();
+  history.pushState({...(history.state||{}), gp:1}, ""); addEventListener("popstate", close);
+  document.body.appendChild(d); document.body.style.overflow = "hidden";
+  const runs = await gpsTrails(A, navigator.onLine !== false), svg = d.querySelector(".gp-svg"), out = d.querySelector(".gp-r");
+  if(!runs?.length){ d.querySelector(".np-ph span").textContent = "Couldn't load the trails. Open this once with signal and it'll be saved for next time."; d.querySelector(".spin")?.remove(); return; }
+  d.querySelector(".gp-stage").classList.add("ok");
+  // flat projection in km around the trailhead (fine over a few km)
+  const H0 = A.home, kx = 111.32*Math.cos(H0.lat*Math.PI/180), ky = 110.57, P = ([la, lo]) => [(lo - H0.lon)*kx, -(la - H0.lat)*ky];
+  const R = runs.map(r => ({n: r.n, xy: r.p.map(P)})), all = R.flatMap(r => r.xy);
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]), b0 = {x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)};
+  const len = xy => xy.reduce((a, p, i) => i? a + Math.hypot(p[0] - xy[i-1][0], p[1] - xy[i-1][1]) : 0, 0);
+  const seen = new Set(), labels = R.filter(r => r.n && len(r.xy) > 0.5).sort((a, b) => len(b.xy) - len(a.xy)).filter(r => !seen.has(r.n) && seen.add(r.n)).slice(0, 40);
+  const path = xy => "M" + xy.map(p => p[0].toFixed(4) + "," + p[1].toFixed(4)).join("L");
+  const hp = P([H0.lat, H0.lon]);
+  svg.innerHTML = `<g class="gp-t">${R.map((r, i) => `<path d="${path(r.xy)}" class="gp-l"/><path d="${path(r.xy)}" class="gp-hit" data-i="${i}"/>`).join("")}</g>
+    <g class="gp-lab">${labels.map(r => { const m = r.xy[Math.floor(r.xy.length/2)]; return `<text x="${m[0].toFixed(3)}" y="${m[1].toFixed(3)}">${esc(r.n)}</text>`; }).join("")}</g>
+    <g class="gp-home"><circle cx="${hp[0]}" cy="${hp[1]}"/><text x="${hp[0]}" y="${hp[1]}">${esc(H0.name)}</text></g>
+    <g class="gp-you" style="display:none"><circle class="gp-acc"/><circle class="gp-dot"/></g>`;
+  let vb = {}, me = null, follow = true, note = null; const rect = () => svg.getBoundingClientRect();
+  const setVB = v => { const r = rect(), asp = r.height/(r.width||1); v.h = v.w*asp; vb = v; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+    const u = v.w/Math.max(1, r.width); svg.style.setProperty("--u", u); svg.querySelector(".gp-lab").setAttribute("font-size", (11*u).toFixed(4)); svg.querySelector(".gp-lab").style.display = v.w > 4.5? "none" : ""; svg.querySelector(".gp-lab").setAttribute("stroke-width", (3*u).toFixed(4));
+    const hc = svg.querySelector(".gp-home circle"); hc.setAttribute("r", 6*u); const ht = svg.querySelector(".gp-home text"); ht.setAttribute("font-size", 11*u); ht.setAttribute("dy", -10*u); ht.setAttribute("stroke-width", 3*u);
+    const dot = svg.querySelector(".gp-dot"); dot.setAttribute("r", 7*u); dot.setAttribute("stroke-width", 3*u); if(me) svg.querySelector(".gp-acc").setAttribute("r", Math.max(me.acc/1000, 9*u)); };
+  const fit = () => { const r = rect(), pad = 0.08*Math.max(b0.w, b0.h), asp = r.height/(r.width||1); let w = b0.w + 2*pad, h = b0.h + 2*pad; if(h/w > asp) w = h/asp; setVB({x: b0.x + b0.w/2 - w/2, y: b0.y + b0.h/2 - w*asp/2, w}); };
+  fit(); addEventListener("resize", fit, {once:true});
+  // pan with one finger, pinch with two, wheel on a computer
+  const pts = new Map(); let moved = false;
+  const zoomAt = (f, cx, cy) => { const r = rect(), w = Math.max(0.15, Math.min(b0.w*3 + 2, vb.w*f)), k = w/vb.w, px = vb.x + (cx - r.left)/r.width*vb.w, py = vb.y + (cy - r.top)/r.height*vb.h; setVB({x: px - (px - vb.x)*k, y: py - (py - vb.y)*k, w}); };
+  svg.addEventListener("pointerdown", e => { pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false; svg.setPointerCapture?.(e.pointerId); });
+  svg.addEventListener("pointermove", e => { if(!pts.has(e.pointerId)) return; const old = pts.get(e.pointerId), r = rect();
+    if(pts.size === 1){ const dx = e.clientX - old[0], dy = e.clientY - old[1]; if(Math.abs(dx) + Math.abs(dy) > 2) moved = true; setVB({x: vb.x - dx/r.width*vb.w, y: vb.y - dy/r.height*vb.h, w: vb.w}); }
+    else if(pts.size === 2){ const [a, b] = [...pts.values()], other = a === old? b : a, d0 = Math.hypot(old[0] - other[0], old[1] - other[1]), d1 = Math.hypot(e.clientX - other[0], e.clientY - other[1]); if(d0 > 0 && d1 > 0){ moved = true; zoomAt(d0/d1, (e.clientX + other[0])/2, (e.clientY + other[1])/2); } }
+    pts.set(e.pointerId, [e.clientX, e.clientY]); follow = false; });
+  const up = e => { pts.delete(e.pointerId); if(!moved && e.target.classList?.contains("gp-hit")){ const r = R[+e.target.dataset.i]; tapNote(r.n || "Unnamed trail"); } };
+  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", e => pts.delete(e.pointerId));
+  svg.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.deltaY > 0? 1.2 : 1/1.2, e.clientX, e.clientY); }, {passive:false});
+  d.querySelector(".gp-fit").onclick = () => { follow = false; fit(); };
+  const tapNote = t => { note = t; render(); clearTimeout(tapNote.t); tapNote.t = setTimeout(() => { note = null; render(); }, 2500); };
+  const segD = (p, a, b) => { const vx = b[0]-a[0], vy = b[1]-a[1], L2 = vx*vx + vy*vy, t = L2? Math.max(0, Math.min(1, ((p[0]-a[0])*vx + (p[1]-a[1])*vy)/L2)) : 0; return Math.hypot(p[0] - a[0] - t*vx, p[1] - a[1] - t*vy); };
+  const dirs = ["north","northeast","east","southeast","south","southwest","west","northwest"];
+  const fmtD = k => imp()? (k < 0.3? Math.round(k*3281/10)*10 + " ft" : (k*0.621371).toFixed(1) + " mi") : (k < 1? Math.round(k*100)*10 + " m" : k.toFixed(1) + " km");
+  const render = () => {
+    if(note){ out.innerHTML = `<b>${esc(note)}</b><small>Tap any trail for its name</small>`; return; }
+    if(!me){ return; }
+    const p = P([me.lat, me.lon]), g = svg.querySelector(".gp-you"); g.style.display = "";
+    svg.querySelector(".gp-dot").setAttribute("cx", p[0]); svg.querySelector(".gp-dot").setAttribute("cy", p[1]);
+    const acc = svg.querySelector(".gp-acc"); acc.setAttribute("cx", p[0]); acc.setAttribute("cy", p[1]); acc.setAttribute("r", Math.max(me.acc/1000, 9*(vb.w/Math.max(1, rect().width))));
+    const home = Math.hypot(p[0] - hp[0], p[1] - hp[1]);
+    if(home > 15){ out.innerHTML = `<b>You're ${fmtD(home)} from ${esc(A.name)}</b><small>The map follows you once you're on the trails.</small>`; return; }
+    let best = null; R.forEach(r => { for(let i = 1; i < r.xy.length; i++){ const dd = segD(p, r.xy[i-1], r.xy[i]); if(!best || dd < best.d) best = {d: dd, n: r.n}; } });
+    const ang = (Math.atan2(hp[0] - p[0], -(hp[1] - p[1]))*180/Math.PI + 360) % 360, dir = dirs[Math.round(ang/45) % 8];
+    const on = best && best.d <= 0.06;
+    out.innerHTML = `<b>${on? `On ${esc(best.n || "a mapped trail")}` : best? `${fmtD(best.d)} from ${esc(best.n || "the nearest trail")}` : "Off the mapped trails"}</b>
+      <small>${esc(H0.name)}: ${fmtD(home)} ${dir} as the crow flies · GPS ±${fmtD(me.acc/1000)}</small>`;
+    if(follow){ setVB({x: p[0] - vb.w/2, y: p[1] - vb.h/2, w: vb.w}); }
+  };
+  d.querySelector(".gp-me").onclick = () => { follow = true; if(me){ const p = P([me.lat, me.lon]); setVB({x: p[0] - 0.9, y: p[1] - 0.9*(vb.h/vb.w), w: 1.8}); render(); } else out.innerHTML = `<b>Finding you…</b><small>Allow location to see yourself on the trails.</small>`; };
+  if(!navigator.geolocation){ out.innerHTML = `<b>Location isn't available on this device</b><small>The trails are still here to read.</small>`; return; }
+  let first = true;
+  watch = navigator.geolocation.watchPosition(pos => { me = {lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy || 30};
+      const p = P([me.lat, me.lon]); if(first){ first = false; follow = Math.hypot(p[0] - hp[0], p[1] - hp[1]) <= 15; if(follow) setVB({x: p[0] - 1, y: p[1] - (vb.h/vb.w), w: 2}); } render(); },
+    err => { out.innerHTML = `<b>${err.code === 1? "Location is off for Snowline" : "Can't find you right now"}</b><small>${err.code === 1? "Turn it on in your phone's settings to see yourself on the map." : "GPS works without signal; step into the open and give it a minute."}</small>`; },
+    {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
+}
 async function renderTrailMaps(){
   const card = $("#tmCard"); if(!card || !S.loc) return; const L0 = S.loc;
-  const maps = TRAIL_MAPS[L0.name] || [], site = RESORT_SITE[L0.name];
-  if(!maps.length && !site){ card.remove(); return; }
+  const maps = TRAIL_MAPS[L0.name] || [], site = RESORT_SITE[L0.name], gpA = GPS_AREAS[L0.name];
+  if(!maps.length && !site && !gpA){ card.remove(); return; }
+  if(gpA && !store.get("trl:" + gpA.key, null)?.runs?.length && !S.gpPre){ S.gpPre = true; gpsTrails(gpA).then(r => { S.gpPre = false; if(r && S.loc === L0) renderTrailMaps(); }); }
   const saved = await Promise.all(maps.map(t=>tmSaved(t.url))); if(S.loc!==L0) return;
   card.innerHTML = `<div class="card-h"><h2>Trail Maps</h2>${maps.length? `<span class="muted">official maps</span>` : ""}</div>
-    ${maps.length? `<div class="tm-row">${maps.map((t,i)=>{ const th = localStorage.getItem(tmThumbKey(t.url));
+    ${maps.length || gpA? `<div class="tm-row">${gpA? gpsTileHTML(L0.name) : ""}${maps.map((t,i)=>{ const th = localStorage.getItem(tmThumbKey(t.url));
       return `<div class="tm-tile"><button class="tm-open" data-i="${i}">${th? `<img src="${th}" alt="">` : `<span class="tm-ph">${ico(ICONS.map,28)}<small>Tap to open</small></span>`}</button>
         <div class="tm-cap"><b>${esc(t.name)}</b><button class="tm-dl ${saved[i]?"on":""}" data-s="${i}">${saved[i]? "✓ Saved offline" : "⤓ Download offline"}</button></div></div>`; }).join("")}</div>`
     : `<a class="cam-resort" href="${site}" target="_blank" rel="noopener"><span class="cam-ic">${ico(ICONS.map,20)}</span><span><b>Trail map on ${siteHost(site)}</b><small>The resort's current lift and trail map</small></span><span style="color:var(--ice)">↗</span></a>`}
     ${maps.length? `<div class="muted" style="font-size:11px;margin-top:8px">From ${[...new Set(maps.map(t=>t.by))].join(", ")}. Downloaded maps open with no signal.</div>` : ""}`;
-  card.querySelectorAll(".tm-open").forEach(b=>b.onclick=()=>tmViewer(maps[+b.dataset.i]));
+  card.querySelectorAll(".tm-open").forEach(b=>b.onclick=()=> b.dataset.gp? gpsOpen(b.dataset.gp) : tmViewer(maps[+b.dataset.i]));
   card.querySelectorAll(".tm-dl").forEach(b=>b.onclick=async()=>{ const t = maps[+b.dataset.s];
     if(b.classList.contains("on")){ if(confirm(`Remove the offline copy of ${t.name}?`)){ await tmUnsave(t); renderTrailMaps(); } return; }
     b.disabled = true; b.textContent = "Downloading…";
@@ -5811,6 +5979,9 @@ function renderStormMini(){
       <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
       ${look || spark? `<div class="sm-lr">${look}${spark}</div>` : ""}
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg></button>`;
+    // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
+    if(a <= 18) el.insertAdjacentHTML("beforeend", `<button class="sm-rad" id="smRad" type="button"><span class="sm-rd"><i></i></span><span>${a <= 1? "Watch it on radar" : "Watch it come in on radar"}</span><em>›</em></button>`);
+    const rb = $("#smRad"); if(rb) rb.onclick = () => radarView();
     $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
     clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);
   }catch(e){ el.innerHTML = ""; }
