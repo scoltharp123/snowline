@@ -25,13 +25,12 @@ await p.waitForTimeout(1500);
 const b3 = await p.evaluate(()=>[...document.querySelectorAll('#favRow .b3')].map(b=>b.dataset.fav));
 if(JSON.stringify(b3) !== JSON.stringify(["Mt. Bachelor, OR","Mt. Bachelor Nordic Center, OR","Meissner Nordic (Bend), OR"])) fail("Big 3 row wrong: "+JSON.stringify(b3));
 const ql = await p.evaluate(()=>[...document.querySelectorAll('.ql a')].map(a=>a.href));
-if(!ql.some(u=>/lift-trail-report/.test(u)) || !ql.some(u=>/tripcheck/.test(u))) fail("Bachelor quick links missing: "+JSON.stringify(ql));
+if(ql.length) fail("quick links should be gone: "+JSON.stringify(ql));
 await p.evaluate(()=>{ const d=document.querySelector('[data-sec="f-notes"]'); if(d) d.open=true; });
-if(!(await p.$('#noteTx'))) fail("notes box missing");
-else { await p.fill('#noteTx','test note'); await p.waitForTimeout(800); const saved = await p.evaluate(()=>store.get(notesKey(),[])[0]?.t); if(saved !== 'test note') fail("note not saved: "+saved); }
+if(await p.$('#noteTx')) fail("notes box should be gone");
 await p.click('#favRow .b3[data-fav="Meissner Nordic (Bend), OR"]'); await p.waitForTimeout(3000);
 const m = await p.evaluate(()=>({name:S.loc.name, ql:[...document.querySelectorAll('.ql a')].map(a=>a.textContent)}));
-if(m.name !== "Meissner Nordic (Bend), OR" || !m.ql.some(t=>/Grooming/.test(t))) fail("Meissner switch or links wrong: "+JSON.stringify(m));
+if(m.name !== "Meissner Nordic (Bend), OR") fail("Meissner switch wrong: "+JSON.stringify(m));
 for(const n of ["Dutchman Flat Sno-Park, OR","Swampy Lakes Sno-Park, OR","Wanoga Sno-Park, OR","Santiam Pass Sno-Park, OR"]){
   const r = await p.evaluate(n=>{ const L = PRESETS.find(x=>x.name===n); return L? JSON.stringify(modesFor(L)) : "missing"; }, n); if(r !== '["bc"]') fail(n+" modes "+r); }
 console.log('errs', errs); await b.close();
