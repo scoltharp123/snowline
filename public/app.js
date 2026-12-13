@@ -3150,7 +3150,11 @@ function favRowRender(){
       <span class="b3-r">${x && isNum(x.sc)? scoreChip(x.sc) : `<span class="sc b3-na">·</span>`}<span class="b3-s">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>3d</small>` : `<small>dry 3d</small>`) : `<small>updating</small>`}</span></span>
       ${best === f.name? `<span class="b3-b">Best ${when}</span>` : ""}</button>`; };
   const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
-  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}</div>${`<div class="b3-more">${rest.map(chip).join("")}<button class="b3-add" data-add aria-label="Find or add a spot">${ico(ICONS.plus || ICONS.search || ICONS.map, 14)} More spots</button></div>`}`;
+  // one line of why, only from what each spot's own forecast already says (its score, surface and best window)
+  const why = (() => { if(!best) return ""; const x = facts[best], y = facts[scored[1].name], nm = n => BIG3_SHORT[n] || dispName(n);
+    const lab = String(x.lab||"").split(/\s*[\/(,]/)[0].trim().toLowerCase(), win = isNum(x.from) && isNum(x.to)? `${hl(x.from)}–${hl(x.to)}` : "";
+    return `<div class="b3-why"><b>${esc(nm(best))}</b> looks best ${x.d && x.d !== todayStr()? "tomorrow" : "today"}${lab? `: ${esc(lab)}` : ""}${win? `, ${win}` : ""} · ${(x.sc - y.sc).toFixed(1)} ahead of ${esc(nm(scored[1].name))}</div>`; })();
+  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}</div>${why}${`<div class="b3-more">${rest.map(chip).join("")}<button class="b3-add" data-add aria-label="Find or add a spot">${ico(ICONS.plus || ICONS.search || ICONS.map, 14)} More spots</button></div>`}`;
   el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
   el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
   const on = el.querySelector(".b3-more .on"); if(on) on.parentElement.scrollTo({left: on.offsetLeft - on.parentElement.clientWidth/2 + on.offsetWidth/2});
@@ -5861,14 +5865,15 @@ S.chgBase = S.chgBase || {};
 function skelHTML(){ return `<div class="card skc"><div class="skel sk-h"></div><div class="sk-bars">${[38,62,20,80,54,30,16,44,70,26,12,34].map(h=>`<i class="skel" style="height:${h}%"></i>`).join("")}</div><div class="skel sk-l"></div></div><div class="card skc"><div class="skel sk-h" style="width:55%"></div><div class="skel sk-l" style="width:40%"></div><div class="sk-strip">${Array.from({length:27},()=>`<i class="skel"></i>`).join("")}</div></div><div class="skel" style="height:190px"></div>`; }
 /* ---------- Top of the page, for stoke: quality strip, storm countdown, trend tag ---------- */
 // Three days of daylight hours (8a–4p) as colored segments: the best window lights up
+/* Conditions through the day: morning, midday and afternoon on the day the answer is about, from the same hour-by-hour
+   surface model as the score ("Firm → Fast → Softening"). Tap for the hour-by-hour chart. */
 function qStripHTML(C, SIM){
-  const now = C.time[C.nowIdx], d0 = +now.slice(11,13) >= 15? dateAdd(now.slice(0,10), 1) : now.slice(0,10);
-  const days = [0,1,2].map(k => dateAdd(d0, k)), ix = idxOf(C);
-  const segs = days.map(d => [8,9,10,11,12,13,14,15,16].map(h => { const i = ix.get(`${d}T${String(h).padStart(2,"0")}:00`); return i==null || i < C.nowIdx? null : scoreOf(SIM[i]); }));
-  if(segs.flat().filter(isNum).length < 6) return "";
-  let best = null; segs.forEach((r,di) => r.forEach((v,h) => { if(isNum(v) && (!best || v > best.v)) best = {di, h, v}; }));
-  return `<button class="qs" id="qStrip" type="button" aria-label="Ski quality, next three days. Opens the hour-by-hour chart">${days.map((d,di) => `<div class="qs-d"><div class="qs-b">${segs[di].map((v,h) => (()=>{ const top = Math.max(...segs[di].filter(isNum)), lit = isNum(v) && v >= 5 && v >= top - 1, b = best && best.di===di && best.h===h && best.v >= 5;
-      return `<span class="qs-s${b? " best" : ""}${lit? " lit" : ""}" style="background:${b? tk("glacier") : lit? tka("glacier", 0.45) : tk("line")}"></span>`; })()).join("")}</div><span>${d===todayStr()? "Today" : d===dateAdd(todayStr(),1)? "Tmrw" : dow(d)}</span></div>`).join("")}</button>`;
+  const now = C.time[C.nowIdx], d0 = +now.slice(11,13) >= 15? dateAdd(now.slice(0,10), 1) : now.slice(0,10), ix = idxOf(C);
+  const parts = [["Morning", 9], ["Midday", 12], ["Afternoon", 15]].map(([k, h]) => { const i = ix.get(`${d0}T${String(h).padStart(2,"0")}:00`); const sim = i==null? null : SIM[i];
+    return {k, h, past: i != null && i < C.nowIdx, sim, sc: sim? scoreOf(sim) : null}; });
+  if(parts.filter(p => p.sim).length < 2) return "";
+  const short = l => String(l||"").split(/\s*[\/(,]/)[0].trim();
+  return `<button class="qs qt" id="qStrip" type="button" aria-label="Conditions through the day. Opens the hour-by-hour chart">${parts.map((p, n) => `${n? `<span class="qt-a" aria-hidden="true">→</span>` : ""}<span class="qt-p${p.past? " past" : ""}"><small>${p.k}</small><b>${p.sim? esc(short(p.sim.label)) : "—"}</b><span class="qt-bar" style="background:${isNum(p.sc)? scoreColor(p.sc) : tk("line")}"></span></span>`).join("")}</button>`;
 }
 // When a real storm is coming: a small running-total chart with the spread, the number, and whether it's growing
 function bigStorm(C){ const st = findStorms(C)[0]; return st && st.a - C.nowIdx <= 24*5 && fxIn(st.tot) >= (imp()? 6 : 15)? st : null; }
