@@ -645,7 +645,7 @@ function render(){
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
-      return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">Updated ${t2}</span>`}</span>`; })()}</div>
+      return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     <div id="lapseHero"></div>
@@ -6094,7 +6094,7 @@ async function renderTrendTag(){
   const R = trendLines(S.ctx.C, J, start, end), pick = i => { const d = R[i].data, L = d.findLastIndex(isNum); return L > 24? [R[0].data[L], d[L]] : null; };
   const c1 = pick(1); if(!c1) return; const dd = c1[0] - c1[1], big = Math.abs(dd) >= Math.max(1, c1[1]*0.15);
   const txt = !big? "→ steady" : `${dd > 0? "↑ +" : "↓ −"}${fxSnowFmt(Math.abs(dd)).replace(/"$/,"″")}`, cls = !big? "st" : dd > 0? "up" : "dn";
-  const t = $("#trendTag"); if(t){ t.className = "tt " + cls; t.textContent = txt; t.title = big? `${dd > 0? "More" : "Less"} snow than yesterday's forecast for the same days. Tap for the trend.` : "About the same as yesterday's forecast."; t.onclick = () => openFX("trend"); }
+  const t = $("#trendTag"); if(t && !big){ t.className = ""; t.textContent = ""; } else if(t){ t.className = "tt " + cls; t.textContent = txt; t.title = big? `${dd > 0? "More" : "Less"} snow than yesterday's forecast for the same days. Tap for the trend.` : "About the same as yesterday's forecast."; t.onclick = () => openFX("trend"); }
   const sm = $("#smTrend"); if(sm && big){ sm.className = "sm-tr " + cls; sm.textContent = dd > 0? "↑ Growing" : "↓ Shrinking"; sm.title = "Compared with yesterday's forecast for the same hours"; }
 }
 function renderChange(C, complete){
@@ -6137,12 +6137,10 @@ function trustRecord(){ const v = extrasFor(S.loc).verify; if(!v) return null;
   const R = v.record; if(R?.storms >= 3) return {w: R.within, n: R.storms, vs: "the snow gauge"};
   return null; }
 function renderTrust(){
-  const el = $("#trustLine"); if(!el || !S.loc) return; const r = trustRecord(), lv = learned();
-  const lead = lv?.best && (lv.wetDays||0) >= 5? MODELS.find(m=>m.id===lv.best)?.name : null;
-  if(!r){ el.innerHTML = lead? `<a class="trust trust-top" href="/accuracy.html">${ico(ICONS.target)} <span><b>${esc(lead)}</b> has led here lately</span> <i>›</i></a>` : ""; return; }
+  const el = $("#trustLine"); if(!el || !S.loc) return; const r = trustRecord(); if(!r){ el.innerHTML = ""; return; }
   const pct = r.w / r.n, ic = ico(pct >= .7? ICONS.target : ICONS.chart);
   const fx = extrasFor(S.loc).verify?.resort?.fix, tuned = S.learnOn && fx && Math.abs(fx-1) >= 0.03? ` · tuned ${fx>1? "+" : "−"}${Math.round(Math.abs(fx-1)*100)}% to match` : "";
-  el.innerHTML = `<button class="trust trust-top" type="button">${ic} <span><b>${r.w} of ${r.n} storms</b> within 2″ of ${esc(r.vs)}${tuned}${lead? ` · ${esc(lead)} leads` : ""}</span> <i>›</i></button>`;
+  el.innerHTML = `<button class="trust trust-top" type="button">${ic} <span><b>${r.w} of ${r.n} storms</b> within 2″ of ${esc(r.vs)}${tuned}</span> <i>›</i></button>`;
   el.querySelector("button").onclick = () => { const d = document.querySelector('details[data-sec="g-acc"]'); if(d){ d.open = true; setTimeout(()=>$("#trackCard")?.scrollIntoView({behavior:"smooth", block:"start"}), 350); } };
 }
 
