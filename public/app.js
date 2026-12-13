@@ -3100,6 +3100,8 @@ function renderHeroPic(){
   const img = new Image(); img.decoding = "async";
   img.onload = () => { if(S.loc !== L0 || !el.isConnected || img.naturalWidth < 320) return;
     el.style.backgroundImage = `url("${img.src}")`; el.href = cam.page || cam.img;
+    // tap: every cam for this spot, full screen, starting on this one (swipe or arrows for the rest)
+    el.onclick = e => { const all = (RESORT_CAMS[L0.name] || []).filter(c => c?.img); if(!all.length) return; e.preventDefault(); camView(all, Math.max(0, all.indexOf(cam))); };
     el.innerHTML = `<span class="vp-l"><i></i>Live · ${esc(cam.name)}</span>`; el.hidden = false;
     // on a storm day the new-snow number sits on the live picture itself: one hero, not two
     const sh = $(".storm-h"); if(sh){ sh.classList.add("on-pic"); el.classList.add("w-storm"); el.appendChild(sh); }
@@ -3652,20 +3654,20 @@ async function renderLapseHero(){
   const F = nightFrames(j), n = j.night?.new || 0, hr = new Date().getHours();
   if(!F || n < 2 || hr < 5 || hr > 15){ el.innerHTML = ""; return; }   // after a real snowy night, in the morning and midday
   el.innerHTML = `<button class="lapse-hero" id="lapseGo" type="button"><span class="lh-play">${ico(ICONS.play,16)}</span>
-    <span><b>Watch last night's ${fmtSnow(n,0)} pile up</b><small>Snow stake, ${F.length} pictures since ${new Date(j.night.from).toLocaleTimeString([], {hour:"numeric"})} · measured at West Village</small></span><img src="${F.at(-1).src}" alt=""></button>`;
+    <span><b>Replay last night at the snow stake</b><small>${F.length} pictures since ${new Date(j.night.from).toLocaleTimeString([], {hour:"numeric"})} · Mt. Bachelor's stake cam</small></span><img src="${F.at(-1).src}" alt=""></button>`;
   el.querySelector("#lapseGo").onclick = () => openLapse(j, F);
 }
 function openLapse(j, F){
   let sh = $("#lapseSheet");
   if(!sh){ sh = document.createElement("div"); sh.className = "sheet"; sh.id = "lapseSheet"; sh.innerHTML = `<div class="sheet-b"><div class="grab"></div><div class="sheet-h"><h2>Last night at the snow stake</h2><button class="link" data-close>Done</button></div><div id="lapseBox"></div></div>`; document.body.appendChild(sh);
     sh.addEventListener("click", e => { if(e.target === sh || e.target.closest("[data-close]")){ clearInterval(sh._t); closeSheet("lapseSheet"); } }); }
-  const box = $("#lapseBox"), total = j.night.new;
-  box.innerHTML = `<div class="lp-stage"><img id="lpImg" alt="Snow stake"><div class="lp-ov"><b id="lpNew">0″</b><span id="lpT"></span></div><div class="lp-bar"><i id="lpFill"></i></div></div>
+  const box = $("#lapseBox");
+  box.innerHTML = `<div class="lp-stage"><img id="lpImg" alt="Snow stake"><div class="lp-ov"><b id="lpT"></b></div><div class="lp-bar"><i id="lpFill"></i></div></div>
     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><button class="btn" id="lpPlay" style="flex:1">Replay</button><button class="btn primary" id="lpShare" style="flex:1">Share clip</button></div>
-    <p class="muted" style="font-size:11px;margin:8px 0 0">Pictures from <a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor's snow stake camera</a>, saved every 30 minutes by Snowline. New snow measured by Bachelor's West Village snow plot (6,300 ft).</p>`;
+    <p class="muted" style="font-size:11px;margin:8px 0 0">Pictures from <a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor's snow stake camera</a>, saved every 30 minutes by Snowline.</p>`;
   F.forEach(f => { const im = new Image(); im.src = f.src; });
   let i = 0; const img = $("#lpImg");
-  const show = k => { i = k; img.src = F[k].src; const v = Math.min(total, newBy(j, F[k].t)); $("#lpNew").textContent = `${fmtSnow(v, v < 1 && v > 0? 1 : 0)} new`; $("#lpT").textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); $("#lpFill").style.width = (100*(k+1)/F.length) + "%"; };
+  const show = k => { i = k; img.src = F[k].src; $("#lpT").textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); $("#lpFill").style.width = (100*(k+1)/F.length) + "%"; };
   const play = () => { clearInterval(sh._t); show(0); sh._t = setInterval(() => { if(i >= F.length-1){ clearInterval(sh._t); return; } show(i+1); }, 280); };
   $("#lpPlay").onclick = play;
   $("#lpShare").onclick = () => shareLapse(j, F);
@@ -3678,9 +3680,9 @@ async function shareLapse(j, F){
     const imgs = await Promise.all(F.map(f => new Promise(res => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = f.src; })));
     const W = 720, H0 = imgs.find(Boolean); if(!H0) throw new Error("no pictures"); const H = Math.round(W * H0.naturalHeight / H0.naturalWidth / 2) * 2;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
-    const draw = k => { const im = imgs[k] || imgs[k-1] || H0; g.drawImage(im, 0, 0, W, H); const v = Math.min(j.night.new, newBy(j, F[k].t));
-      g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, H-92, W, 92); g.fillStyle = "#fff"; g.font = "700 44px system-ui,-apple-system,sans-serif"; g.fillText(`${fmtSnow(v, v<1&&v>0?1:0)} new`, 24, H-40);
-      g.font = "500 22px system-ui,-apple-system,sans-serif"; g.fillStyle = "#cbd5e1"; g.fillText(new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) + " · Mt. Bachelor snow stake", 24, H-12);
+    const draw = k => { const im = imgs[k] || imgs[k-1] || H0; g.drawImage(im, 0, 0, W, H);
+      g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, H-92, W, 92); g.fillStyle = "#fff"; g.font = "700 40px system-ui,-apple-system,sans-serif"; g.fillText(new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}), 24, H-40);
+      g.font = "500 22px system-ui,-apple-system,sans-serif"; g.fillStyle = "#cbd5e1"; g.fillText("Mt. Bachelor snow stake", 24, H-12);
       g.textAlign = "right"; g.fillStyle = "#93c5fd"; g.fillText("Snowline", W-24, H-12); g.textAlign = "left"; };
     const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], type = window.MediaRecorder && types.find(t => MediaRecorder.isTypeSupported(t));
     let file;
@@ -3690,7 +3692,7 @@ async function shareLapse(j, F){
       for(let k = 0; k < F.length; k++){ draw(k); await new Promise(r => setTimeout(r, 220)); } await new Promise(r => setTimeout(r, 900)); rec.stop(); await done;
       const ext = type.includes("mp4")? "mp4" : "webm"; file = new File([new Blob(parts, {type: type.split(";")[0]})], `snowline-overnight.${ext}`, {type: type.split(";")[0]});
     } else { draw(F.length-1); const b = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)); file = new File([b], "snowline-overnight.jpg", {type: "image/jpeg"}); }
-    const link = `${location.origin}/${S.loc?.name?.includes("Nordic")? "nordic" : "bachelor"}`, text = `❄️ ${fmtSnow(j.night.new,0)} overnight at Mt. Bachelor. Watched it pile up on Snowline:`;
+    const link = `${location.origin}/${S.loc?.name?.includes("Nordic")? "nordic" : "bachelor"}`, text = `❄️ Last night at Mt. Bachelor's snow stake, on Snowline:`;
     // Phones only open the share sheet straight from a tap, and making the clip takes several seconds. So the finished clip
     // waits on the button: the next tap shares it at once, with nothing left to build.
     const send = async () => {
@@ -4162,7 +4164,7 @@ function openingOutlook(){
 }
 function renderOpening(){
   const el = $("#openCard"); if(!el) return;
-  if(extrasFor(S.loc).report?.resort?.opening && S.loc.name==="Mt. Bachelor Nordic Center, OR"){ el.remove(); return; }   // the resort has posted its own date (shown with grooming); don't second-guess it
+  if(openingAhead(extrasFor(S.loc).report?.resort) && S.loc.name==="Mt. Bachelor Nordic Center, OR"){ el.remove(); return; }   // the resort has posted its own date (shown with grooming); don't second-guess it
   const o = openingOutlook(); if(!o || (o.hit===0 && o.now >= o.cfg.thr*1.6)){ el.remove(); return; }
   const W=300,H=70, mx=Math.max(o.cfg.thr*1.3, ...o.proj); const x=i=>i*W/(o.proj.length-1), y=v=>H-6-(v/mx)*(H-12);
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}"><line x1="0" x2="${W}" y1="${y(o.cfg.thr)}" y2="${y(o.cfg.thr)}" stroke="${tk("quality-good")}" stroke-dasharray="5 4"/><text x="${W-2}" y="${y(o.cfg.thr)-4}" fill="${tk("quality-good")}" font-size="10" text-anchor="end">groomable ~${fmtSnow(o.cfg.thr,0)}</text><polyline fill="none" stroke="${tk("glacier")}" stroke-width="2.5" points="${o.proj.map((v,i)=>`${x(i)},${y(v)}`).join(" ")}"/>${o.hit? `<circle cx="${x(o.hit)}" cy="${y(o.proj[o.hit])}" r="4" fill="${tk("quality-good")}"/>`:""}</svg>`;
@@ -4170,7 +4172,7 @@ function renderOpening(){
   const sub = o.hit===0 ? `${fmtSnow(o.now,0)} on the ground, above the ~${fmtSnow(o.cfg.thr,0)} groomers usually need.` : o.hit? `Projected depth reaches ~${fmtSnow(o.cfg.thr,0)}, enough for grooming, in about ${o.hit} day${o.hit>1?"s":""}.` : `Needs about ${fmtSnow(o.need,0)} more settled snow; the forecast doesn't get there yet.`;
   el.innerHTML = `<div class="card-h"><h2>Trail opening outlook</h2><span class="muted">${o.cfg.label}</span></div>
     <div class="num" style="font-size:26px;color:${o.hit===0?tk("quality-good"):o.hit?"var(--ice)":"var(--mute)"}">${headline}</div><div class="muted" style="margin:2px 0 8px">${sub}</div>${svg}
-    <div class="muted" style="margin-top:8px">${(R=>R?.opening && closedOn(todayStr())? `<b>Official opening: ${esc(R.opening.replace(/ 0(\d)/," $1"))}.</b> ` : "")(extrasFor(S.loc).report?.resort)}Rule of thumb for when there's enough snow to groom. Uses ${o.ob.name}${/snow plot/.test(o.ob.name)? "" : " SNOTEL"} (${Math.round(o.ob.elevFt).toLocaleString()} ft) plus the forecast at the trailhead, with settling and melt.</div>`;
+    <div class="muted" style="margin-top:8px">${(R=>openingAhead(R) && closedOn(todayStr())? `<b>Official opening: ${esc(R.opening.replace(/ 0(\d)/," $1"))}.</b> ` : "")(extrasFor(S.loc).report?.resort)}Rule of thumb for when there's enough snow to groom. Uses ${o.ob.name}${/snow plot/.test(o.ob.name)? "" : " SNOTEL"} (${Math.round(o.ob.elevFt).toLocaleString()} ft) plus the forecast at the trailhead, with settling and melt.</div>`;
 }
 
 /* ---------- After-work planner + cold exposure ---------- */
@@ -4668,16 +4670,23 @@ function km(a1,o1,a2,o2){ const R=6371, r=Math.PI/180, dA=(a2-a1)*r, dO=(o2-o1)*
 const provChip = (kind, when) => `<span class="pv pv-${kind}">${kind==="rep"? "Reported" : kind==="meas"? "Measured" : "Estimated"}</span>${when? `<span class="pv-t">${when}</span>`:""}`;
 
 // true when the resort hasn't opened yet for day d (no lift calls or crowd guesses for those days)
-function closedOn(d){ const R = extrasFor(S.loc)?.report?.resort; if(!R?.opening || R.status==="Open") return false;
-  if((extrasFor(S.loc).groom?.lifts||[]).some(l=>l.status==="open")) return false;
-  const od = new Date(`${R.opening} ${new Date().getFullYear()}`); if(isNaN(od)) return false; if(od < new Date(Date.now()-60*864e5)) od.setFullYear(od.getFullYear()+1);
-  return new Date(d+"T12:00") < new Date(od.toDateString()); }
+/* The resort's posted opening date, only while it really is ahead: a winter date (Oct–Feb) within ~4 months, and never once
+   lifts are running or the report says Open. A spring or summer date ("May 31") is another season's, not an opening. */
+function openingAhead(R, loc = S.loc){
+  if(!R?.opening || R.status==="Open") return null;
+  if((extrasFor(loc)?.groom?.lifts||[]).some(l=>l.status==="open")) return null;
+  const now = new Date(), od = new Date(`${R.opening} ${now.getFullYear()}`); if(isNaN(od)) return null;
+  if(od < new Date(now.getTime()-60*864e5)) od.setFullYear(od.getFullYear()+1);
+  const m = od.getMonth(); if(m >= 2 && m <= 8) return null;
+  if(od < new Date(now.toDateString()) || od - now > 130*864e5) return null;
+  return od;
+}
+function closedOn(d){ const od = openingAhead(extrasFor(S.loc)?.report?.resort); return !!od && new Date(d+"T12:00") < new Date(od.toDateString()); }
 /* ---------- status pill: Open / Opening Dec 4 / Closed ---------- */
 function statusPill(rep){
   const R = rep?.resort; if(!R) return "";
   if(R.status==="Open") return `<span class="st-pill st-open"><i></i>Open</span>`;
-  if(R.opening){ const d = new Date(`${R.opening} ${new Date().getFullYear()}`); const now = new Date(); if(d < new Date(now.getTime()-60*864e5)) d.setFullYear(d.getFullYear()+1);
-    if(d >= new Date(now.toDateString())) return `<span class="st-pill st-soon"><i></i>Opening ${R.opening.replace(/ 0(\d)/," $1")}</span>`; }
+  if(openingAhead(R)) return `<span class="st-pill st-soon"><i></i>Opening ${R.opening.replace(/ 0(\d)/," $1")}</span>`;
   if(R.status==="Closed") return `<span class="st-pill st-closed"><i></i>Closed</span>`;
   return "";
 }
