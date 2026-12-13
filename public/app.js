@@ -608,7 +608,11 @@ function render(){
       const [lvl, head] = wet? ["skip", `Skip it ${who.toLowerCase()}`] : unGroomed? ["meh", "Wait for the groomers"] : gale? ["meh", `Windy ${who.toLowerCase()}`] : sc>=8? ["go", `Go! ${who} is epic`] : sc>=6.5? ["go", `Worth it ${who.toLowerCase()}`] : sc>=5? ["ok", `Good day ${who.toLowerCase()}`] : sc>=3.5? ["meh", `Fair ${who.toLowerCase()}`] : ["skip", `Skip it ${who.toLowerCase()}`];
       const why = wet? `rain at ${fmtEl(e)}` : unGroomed? `ungroomed new snow is slow going · best ${when}` : gale? `gusts to ${fmtWind(gust)} ${windU()}, ${lab}` : `${lab}, best ${when}`;
       if(wet) callouts = callouts.filter(c => !c.includes('class="callout rain"'));   // the call already says rain
-      verdict = `<div class="verdict v-${lvl}"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${head}</b><em>${why[0].toUpperCase()+why.slice(1)}</em></span><span class="v-sc" data-tip="quality" role="button" aria-label="What the ski score means">${scoreChip(sc)}</span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${!isAlp()? `<div id="grLine"></div>` : ""}</div>`; }
+      // the score moving since your last look (45 min+): a small arrow beside it
+      let dl = ""; try{ const sk = "scLook:" + S.loc.name + "|" + S.mode + "|" + d, now = Date.now(); let o = store.get(sk, null);
+        if(!o) o = {t: now, v: sc}; else if(now - o.t >= 45*60e3) o = {t: now, v: sc, pt: o.t, pv: o.v}; else o.v = sc; store.set(sk, o);
+        if(isNum(o.pv) && Math.abs(sc - o.pv) >= 0.3) dl = `<span class="v-dl ${sc > o.pv? "up" : "dn"}" title="Since you last looked">${sc > o.pv? "↑" : "↓"} ${Math.abs(sc - o.pv).toFixed(1)}</span>`; }catch(err){}
+      verdict = `<div class="verdict v-${lvl}"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${head}</b><em>${why[0].toUpperCase()+why.slice(1)}${dl}</em></span><span class="v-sc" data-tip="quality" role="button" aria-label="What the ski score means">${scoreChip(sc)}</span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${!isAlp()? `<div id="grLine"></div>` : ""}</div>`; }
   }
   if(verdict && bestK>=0 && days7[bestK]!==vDay){ const b = sums[bestK];
     verdict = verdict.replace(/<\/div>$/, `<div class="v-sub"><svg width="12" height="12" viewBox="0 0 24 24" fill="${tk("signal-warn")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="vs-t">Best this week: <b>${(l=>/\d/.test(l)? new Date(days7[bestK]+"T12:00").toLocaleDateString([], {weekday:"short"}) : l)(dayLabel(days7[bestK]))}</b> ${hl(b.best.from)}–${hl(b.best.to)}</span>${scoreChip(b.best.avg)}</div></div>`); bestK = -1; }
@@ -625,6 +629,7 @@ function render(){
   const modelNote = nIn < MODELS.length-2 ? `<div class="callout rain">${ico(ICONS.calendar)} <b>${nIn} of ${MODELS.length} models loaded.</b> ${longIn<3? "The forecast past 2 days is incomplete until more arrive." : "The rest are still coming in."}${S.omLimited && Date.now()-S.omLimited<15*60e3? " Open-Meteo, the free weather service, has hit its hourly limit for this network; it resets within the hour." : ""} ${D.retrying? "Retrying now…" : `<a href="#" id="modelRetry">Try again</a>`}</div>` : "";
   S.shownLoc = S.loc.name;
   const glance = glanceHTML(C, slNow); S.glanceHTML = glance;   /* shown in Right Now, next to the current weather */
+  const freshKey = (S.loc?.name || "") + "|" + S.mode, fresh = S._lastView !== freshKey; S._lastView = freshKey;
   $("#app").innerHTML = `
   ${modelNote}
   ${goodMorningHTML(C, SIM)}
@@ -634,8 +639,8 @@ function render(){
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
   ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
+  <div id="rateStrip"></div>
   <div id="stormMini"></div>
-  <section class="card mv-c" id="mvCard"></section>
   ${(()=>{ try{ return quickLinksHTML(); }catch(err){ return ""; } })()}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <section class="card" id="snowCard">
@@ -655,9 +660,10 @@ function render(){
     </details>
   </section>
   ${verdict? "" : `<div id="ncStrip"></div>`}
-<div id="rateStrip"></div><div id="rcptStrip"></div>${(()=>{ try{ return notesHTML(); }catch(err){ return ""; } })()}
+  <section class="card mv-c" id="mvCard"></section>
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
      return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
+  <div id="rcptStrip"></div>${(()=>{ try{ return notesHTML(); }catch(err){ return ""; } })()}
   ${a2hsHTML()}
   ${isBach() && isAlp()? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
@@ -687,6 +693,7 @@ function render(){
   <div class="promise"><b>Free forever · no ads · no account</b><span>Your favorites and settings stay on your phone.</span><a href="/accuracy">How accurate is Snowline? ›</a><a href="/widget.html">Put Snowline on your Home Screen ›</a><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button></div>
   <div class="muted" style="text-align:center;margin:12px 0 4px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${Object.keys(D.models).length} models${C.ensDays.length? ` · ${C.ensDays.length} ensemble runs` : ""}<br><a href="#" id="aboutLink">How Snowline works</a></div>`;
 
+  if(fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches){ const A = $("#app"); A.classList.remove("fresh"); void A.offsetWidth; A.classList.add("fresh"); clearTimeout(window.__frT); window.__frT = setTimeout(() => A.classList.remove("fresh"), 900); }
   document.querySelectorAll("#snowCard .ss-r").forEach(r=>{ const s = r.querySelector("svg[data-off]"); if(s && +s.dataset.off) r.scrollLeft = +s.dataset.off; });   // open on today; past is a swipe away
   barPeek($("#snowCard .ss-r"), "peekMain"); try{ renderNews(extrasFor(S.loc).groom?.report); }catch(e){}
   const mr=$("#modelRetry"); if(mr) mr.onclick = ev => { ev.preventDefault(); MEM.delete(S.loc.name); load(S.loc); };
@@ -5492,10 +5499,13 @@ function renderMtnView(){
       : ty === "snow"? (slFt != null && slFt > L.base? `Snow above ${fmtEl(slFt/FT)}` : "Snowing top to bottom") + (perHr >= 0.1? ` · ${fmtSnow(perHr, 1)}/hr` : "")
       : ty === "rain"? (slFt != null && slFt < L.top? `Rain below ${fmtEl(slFt/FT)}` : "Rain") : "Rain and snow mixed";
   };
-  draw();
+  let drawn = false, raf = 0; const drawSoon = () => { if(raf) return; raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+  if("IntersectionObserver" in window){ const io = new IntersectionObserver(es => { const v = es[0].isIntersecting; el.classList.toggle("off", !v);
+      if(v && !drawn){ drawn = true; draw(); } if(!v && mvTimer) stop(); if(!el.isConnected) io.disconnect(); }, {rootMargin: "300px"}); io.observe(el); }
+  else { drawn = true; draw(); }
   const PLAY = ico(ICONS.play, 18), PAUSE = ico('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>', 18);
   const sl = $("#mvSlide"), stop = () => { clearInterval(mvTimer); mvTimer = 0; const b = $("#mvPlay"); if(b){ b.classList.remove("on"); b.innerHTML = PLAY; } };
-  sl.oninput = e => { stop(); k = S.mvK = +e.target.value; draw(); };
+  sl.oninput = e => { stop(); k = S.mvK = +e.target.value; drawn = true; drawSoon(); };
   $("#mvNow").onclick = () => { stop(); k = S.mvK = 0; sl.value = 0; draw(); };
   $("#mvPlay").onclick = () => { if(mvTimer){ stop(); return; } if(k >= H) k = 0; $("#mvPlay").classList.add("on"); $("#mvPlay").innerHTML = PAUSE;
     mvTimer = setInterval(() => { if(!el.isConnected){ stop(); return; } k = S.mvK = k + 1; sl.value = k; draw(); if(k >= H) stop(); }, 140); };
