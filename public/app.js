@@ -3289,7 +3289,9 @@ function npOpen(nameOrUrl){
   };
   d.querySelectorAll(".np-ar button").forEach(b => b.onclick = () => { if(b.dataset.n === name) return; name = b.dataset.n; show(); });
   d.querySelectorAll(".np-vw button").forEach(b => b.onclick = () => { if(b.dataset.v === view) return; view = b.dataset.v; store.set("npView", view); show(); });
-  const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
+  const esc_ = e => { if(e.key === "Escape") d.querySelector(".np-x").click(); };
+  const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); removeEventListener("keydown", esc_); };
+  addEventListener("keydown", esc_);
   d.querySelector(".np-x").onclick = () => history.state?.np? history.back() : close();
   history.pushState({...(history.state||{}), np:1}, ""); addEventListener("popstate", close);
   document.body.appendChild(d); document.body.style.overflow = "hidden"; show();

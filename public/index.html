@@ -1111,7 +1111,7 @@ details.gt-more .gt-l{margin-top:6px}
 /* Polish pass (Dec 2026) */
 .answer .v-sc .sc{font-size:24px!important;padding:6px 10px!important;letter-spacing:-.02em}
 .answer .v-main b{font-size:22px;letter-spacing:-.01em}
-.npl{position:relative;margin-top:14px;height:260px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,var(--surface-200),var(--surface-100));cursor:pointer;-webkit-tap-highlight-color:transparent;isolation:isolate}
+.npl{position:relative;margin-top:14px;height:min(42vh,300px);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,var(--surface-200),var(--surface-100));cursor:pointer;-webkit-tap-highlight-color:transparent;isolation:isolate}
 .npl iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .5s}
 .npl.ok iframe{opacity:1}.npl.ok .np-ph{opacity:0}.npl.slow .np-ph span::after{content:" Tap to open it full screen."}
 .npl::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 60%,color-mix(in srgb,var(--surface-100) 55%,transparent))}
@@ -1123,7 +1123,7 @@ details.gt-more .gt-l{margin-top:6px}
 @keyframes npIn{from{transform:translateY(24px);opacity:0}}@keyframes npOut{to{transform:translateY(24px);opacity:0}}
 .np-body{position:relative;flex:1;display:flex}.np-body iframe{flex:1}.np-sheet .np-body .np-ph{top:0}
 .np-sheet .np-ph a{color:var(--precip-snow);pointer-events:auto}
-.np-ar,.np-vw{display:flex;gap:6px;padding:10px 16px 0}.np-vw{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.np-ar,.np-vw{display:flex;gap:6px;padding:8px 16px 0;max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}.np-vw{padding-bottom:10px;border-bottom:1px solid var(--line)}
 .np-ar button,.np-vw button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface-200);color:var(--text-2);font:600 14px var(--font-text)}
 .np-vw button{min-height:36px;border-radius:999px;font-size:13px;position:relative}.np-vw button::after{content:"";position:absolute;inset:-4px 0}
 .np-ar button[aria-selected=true]{background:color-mix(in srgb,var(--glacier) 22%,var(--surface-200));border-color:var(--glacier);color:var(--text)}
