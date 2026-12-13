@@ -1,9 +1,9 @@
 // Snowline service worker: offline app + saved forecasts, and push notifications
-const V = "snowline-v151";
+const V = "snowline-__APPV__";   // stamped at build from the app files, so a new version can never be forgotten
 const TRAILMAPS = "sl-trailmaps";   // official trail maps the user chose to download; kept across app updates
-const SHELL = ["/", "/index.html", "/app.js?v=__APPV__", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest"];
+const SHELL = ["/", "/index.html", "/app.js?v=__APPV__", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest", "/fonts/inter.woff2", "/fonts/space-grotesk.woff2"];
 const WEATHER = /(^|\.)open-meteo\.com$/;
-const STATIC_CDN = /(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
+const STATIC_CDN = /(cdnjs\.cloudflare\.com)$/;
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith("snowline-")).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

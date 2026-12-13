@@ -537,7 +537,7 @@ function foldPreview(g){
   switch(g.dataset.sec){
     case "f-groom": { const x = t.match(/(\d+)\s*of (\d+) trails groomed/); return x? `${x[1]} of ${x[2]} groomed` : ""; }
     case "f-glide": return m(/(Fastest|Fast|Medium glide|Slow|Sticky)[^·]*?\d{1,2}[ap](–\d{1,2}[ap])?/).trim();
-    case "f-mtn": { try{ const L = liftHolds(localToday()).filter(x=>x.p >= 0.35).sort((a,b)=>b.p-a.p); return !L.length? "No wind holds expected" : `${L[0].n}${L.length>1? ` +${L.length-1}` : ""}: ${L[0].p >= 0.65? "likely" : "possible"} hold`; }catch(e){ return ""; } }
+    case "f-mtn": { try{ const L = liftHolds(localToday()).filter(x=>x.p >= 0.35).sort((a,b)=>b.p-a.p); return !L.length? "No wind holds expected · est." : `${L[0].n}${L.length>1? ` +${L.length-1}` : ""}: hold ${L[0].p >= 0.65? "likely" : "possible"} · est.`; }catch(e){ return ""; } }
     case "f-cams": { const n = g.querySelectorAll("#camCard img, #camCard [data-cam]").length; return n? `${n} live` : ""; }
     case "f-hour": { const C = S.ctx?.C; if(!C) return ""; const c = C.cons[C.nowIdx]; return isNum(c?.Te)? `${fmtT(c.Te)} now` : ""; }
     case "f-daily": return "15 days";
@@ -623,7 +623,7 @@ function render(){
   const slNow = C.cons[C.nowIdx]?.sl;
   const LV = learned();
   const sv = { models: LV? `Tuned to ${LV.station.name} · ${MODELS.find(m=>m.id===LV.best)?.name||""} leads` : `${Object.keys(D.models).length} models · ${conf.label}`, elev:`Snow level ${fmtEl(slNow)}`, outlook:"Weeks 1–5 · season · 6 months", avy:S.avyLabel||"", hourly:"5 days", wax:"" };
-  if(!isAlp()){ const w = wax(SIM[C.nowIdx], C.cons[C.nowIdx]); if(w) sv.wax = S.mode==="classic"? w.kick.split(" (")[0] : w.glide.split(" (")[0] + " glide"; }
+  if(!isAlp()){ const w = wax(SIM[C.nowIdx], C.cons[C.nowIdx]); if(w) sv.wax = (S.mode==="classic"? w.kick.split(" (")[0] : w.glide.split(" (")[0] + " glide") + " · estimate"; }
 
   const nIn = Object.keys(D.models).length, longIn = Object.keys(D.models).filter(id=>id!=="hrrr").length;
   const modelNote = nIn < MODELS.length-2 ? `<div class="callout rain">${ico(ICONS.calendar)} <b>${nIn} of ${MODELS.length} models loaded.</b> ${longIn<3? "The forecast past 2 days is incomplete until more arrive." : "The rest are still coming in."}${S.omLimited && Date.now()-S.omLimited<15*60e3? " Open-Meteo, the free weather service, has hit its hourly limit for this network; it resets within the hour." : ""} ${D.retrying? "Retrying now…" : `<a href="#" id="modelRetry">Try again</a>`}</div>` : "";
@@ -732,7 +732,7 @@ function renderSection(id){
     el.innerHTML = `<div class="seg" id="waxTabs" style="margin-bottom:12px">${[["plan","Plan"],["box","My wax box"],["log","Log"]].map(([k,l])=>`<button data-t="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</div><div id="waxPane"></div>`;
     el.querySelectorAll("#waxTabs button").forEach(b=>b.onclick=()=>{ store.set("waxTab", b.dataset.t); renderSection("wax"); });
     const pane = $("#waxPane");
-    if(tab==="plan"){ const k = fromKit(C.cons[C.nowIdx], SIM[C.nowIdx]); pane.innerHTML = (k && (k.glide||k.kick)? `<div class="callout" style="margin:0 0 12px">${ico(ICONS.tool)} <b>From your box right now:</b> ${[k.glide? k.glide.name+" (glide)" : "", k.kick? k.kick.name+" ("+k.kick.type+")" : ""].filter(Boolean).join(" + ")}</div>` : waxKit().length? "" : `<div class="muted" style="margin-bottom:12px">Tip: add your waxes under <b>My wax box</b> and the plan picks from what you own.</div>`) + `<div id="waxList"></div>`; renderWax(C, SIM); }
+    if(tab==="plan"){ const k = fromKit(C.cons[C.nowIdx], SIM[C.nowIdx]); pane.innerHTML = (k && (k.glide||k.kick)? `<div class="callout" style="margin:0 0 12px">${ico(ICONS.tool)} <b>From your box right now (estimate):</b> ${[k.glide? k.glide.name+" (glide)" : "", k.kick? k.kick.name+" ("+k.kick.type+")" : ""].filter(Boolean).join(" + ")}</div>` : waxKit().length? "" : `<div class="muted" style="margin-bottom:12px">Tip: add your waxes under <b>My wax box</b> and the plan picks from what you own.</div>`) + `<div id="waxList"></div>`; renderWax(C, SIM); }
     else if(tab==="box") renderWaxBox(pane); else renderWaxLog(pane); }
   if(id==="models"){
     ["daily","accum","prob"].forEach(k=>{ if(S.charts[k]){ S.charts[k].destroy(); delete S.charts[k]; } });
@@ -875,7 +875,7 @@ async function loadBachLive(L0){
       ${L.map(x => { const big = isNum(x.g) && x.g >= 64; return `<div class="lv-r${big? " lv-hot" : ""}"><span>${esc(x.name)}${isNum(x.depthIn) && P && P.new24 >= 1? ` <small>${fmtSnow(x.depthIn, 0)} deep</small>` : ""}</span><b class="num">${fmtT(x.tC)}</b><span class="num">${isNum(x.depthIn) && !isNum(x.w)? (P && P.new24 >= 1? `+${fmtSnow(P.new24, 0)} <small>in 24 hr</small>` : `${fmtSnow(x.depthIn, 0)} <small>deep</small>`) : isNum(x.w)? `${isNum(x.dir)? `<i class="arr" style="transform:rotate(${x.dir+180}deg)">↑</i>` : ""}${fmtWind(x.w)}${isNum(x.g)? `<small> g${fmtWind(x.g)}</small>` : ""} <small>${windU()}</small>` : "—"}</span></div>`; }).join("")}
       ${pillowRow(o.j)}
       ${P && P.new3 >= 1? `<div class="lv-n lv-sn">❄️ Snow plot up ${fmtSnow(P.new3, 0)} in the last 3 hours. Piling up.</div>` : ""}
-      ${L.some(x => isNum(x.g) && x.g >= 64)? `<div class="lv-n">${ico(ICONS.wind)} Gusts over 40 mph up top. Upper lifts may be on wind hold.</div>` : ""}</div>`;
+      ${L.some(x => isNum(x.g) && x.g >= 64)? `<div class="lv-n">${ico(ICONS.wind)} Gusts over 40 mph up top: wind holds are likely on upper lifts (estimate). <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Lift status ›</a></div>` : ""}</div>`;
     return true;
   }catch(e){ return false; }
 }
@@ -915,8 +915,8 @@ function renderRightNow(C, SIM, e){
     </div>
     <div class="surf-row"><span class="ic">${now.icon}</span><div style="flex:1;min-width:0"><b>${now.label}</b><div class="muted">${descOf(now, !((c.SW||0) > 20))}</div></div><div style="text-align:right"><div class="num" style="font-size:20px;color:${scoreColor(sc)}">${isNum(sc)?sc.toFixed(1):"—"}</div><div class="muted">${MODE_NAME[S.mode]} now</div></div></div>
     <div class="kv kv-now">
-      ${W? `<div><div class="l">Glide</div><div class="v">${W.glide}</div></div>${S.mode==="classic"? `<div><div class="l">Kick</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
-      ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lifts${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
+      ${W? `<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide}</div></div>${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
+      ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
 
     </div>
     ${(()=>{ const more = [
@@ -1015,10 +1015,10 @@ function renderDayDetail(C, SIM, el){
     <div><div class="l">Odds of 6"+</div><div class="v">${memb.length? Math.round(100*memb.filter(v=>v>=6).length/memb.length)+"%" : "—"}</div></div>
     <div><div class="l">Quality</div><div class="v">${ratio? `${ratio>=15?"Light & fluffy":ratio>=11?"Average":"Heavy & dense"} <small class="muted">${Math.round(ratio)}:1</small>${tipI("ratio")}` : "—"}</div></div>
     <div><div class="l">Max gust</div><div class="v">${fmtWind(cd.gmax)} ${windU()}</div></div>
-    ${S.mode==="alpine"? (closedOn(d)? "" : `<div><div class="l">Lifts${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span></div></div>`) : S.mode==="bc"? `<div><div class="l">Snow level</div><div class="v">${fmtEl(c.sl)}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${w?speedColor(w.speed):""}">${w? w.speed : "—"}</div></div>`}
+    ${S.mode==="alpine"? (closedOn(d)? "" : `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span></div></div>`) : S.mode==="bc"? `<div><div class="l">Snow level</div><div class="v">${fmtEl(c.sl)}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${w?speedColor(w.speed):""}">${w? w.speed : "—"}</div></div>`}
     ${x? `<div class="full"><div class="l">Surface · best window</div><div class="v">${x.am?`AM ${x.am.icon} ${x.am.label}`:""}${x.am&&x.pm?" → ":""}${x.pm?`PM ${x.pm.icon} ${x.pm.label}`:""}<br><b>${hl(x.best.from)}–${hl(x.best.to)}</b> ${scoreChip(x.best.avg)} · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
     ${(()=>{ const an=aspectNote(C,d); return an? `<div class="full"><div class="l">${byMode("Slope aspects","Sun vs. shade")}</div><div class="v">${an.line}</div></div>` : ""; })()}
-    ${w? `<div class="full"><div class="l">Wax at 9am</div><div class="v">Glide: ${w.glide}${S.mode==="classic"?`<br>Kick: ${w.kick}`:""}</div></div>`:""}
+    ${w? `<div class="full"><div class="l">Wax estimate, 9am</div><div class="v">Glide: ${w.glide}${S.mode==="classic"?`<br>Kick: ${w.kick}`:""}</div></div>`:""}
   </div>${hourlyChartHTML(C, SIM, d)}</div>`;
   wireHourlyChart(C, SIM, el);
 }
@@ -1058,7 +1058,7 @@ function renderWax(C, SIM){
     const rows = [9,14].map(hh=>{ const x=at(C,SIM,d,hh); if(!x || x.i < C.nowIdx || !x.sim) return ""; const w=wax(x.sim,x.c);
       return `<div class="waxrow"><div class="t">${hl(hh)}</div><div>${x.sim.icon} ${x.sim.label} · ${fmtT(x.c.Te)} · <b style="color:${speedColor(w.speed)}">${w.speed}</b><br><span class="muted">Glide</span> ${w.glide}, ${w.structure}${S.mode==="classic"?`<br><span class="muted">Kick</span> ${w.kick}`:""}</div></div>`; }).join("");
     return rows? `<div class="waxday"><div class="hd"><b>${dayLabel(d)}</b></div>${rows}</div>` : "";
-  }).join("") + `<div class="muted">Calls come from the forecast air temperature and the modeled snow surface. Always test on the snow.</div>`;
+  }).join("") + `<div class="muted">These are estimates from the forecast air temperature and the modeled snow surface: a starting point, not a guarantee. Always test on the snow.</div>`;
 }
 
 function updateSeasonSummary(){
@@ -1796,7 +1796,7 @@ function ridgeWind(raw, e){ // free-air wind interpolated by elevation (850 hPa 
   if(!isNum(b)) return a; if(!isNum(a)) return b;
   const f = clamp((e-1500)/1500, 0, 1); return a + (b-a)*f;
 }
-function liftHold(rw, g){ const v = Math.max(isNum(rw)?rw:0, isNum(g)?g*0.9:0); return v >= 72 ? {k:"lo", label:"Holds likely"} : v >= 50 ? {k:"md", label:"Holds possible"} : {k:"hi", label:"Lifts OK"}; }
+function liftHold(rw, g){ const v = Math.max(isNum(rw)?rw:0, isNum(g)?g*0.9:0); return v >= 72 ? {k:"lo", label:"Wind holds likely"} : v >= 50 ? {k:"md", label:"Wind holds possible"} : {k:"hi", label:"Wind below hold levels"}; }
 
 /* ================= Powder Finder ================= */
 function regionOf(name){
@@ -2136,7 +2136,17 @@ async function refreshView(){ S.freshAsk = Date.now() + 30e3; const v=S.view||"f
 
 /* ================= NEXT-LEVEL: shared ================= */
 const API = "/api";
-async function api(path, opts){ const r = await fetch(API+path, opts); if(!r.ok && r.status!==200) { const e = new Error(r.status); e.status=r.status; try{ e.body = await r.json(); }catch(_){} throw e; } return r.json(); }
+// The same read asked for twice within a minute (often by two redraws) goes out once; each caller gets its own copy,
+// and any write to an endpoint forgets what was saved for it.
+const apiMemo = new Map();
+const apiCopy = j => { try{ return structuredClone(j); }catch(e){ return JSON.parse(JSON.stringify(j)); } };
+async function api(path, opts){
+  if(opts){ const base = path.split("?")[0]; for(const k of apiMemo.keys()) if(k.split("?")[0] === base) apiMemo.delete(k); return apiRaw(path, opts); }
+  const m = apiMemo.get(path); if(m && Date.now() - m.t < 60e3) return m.p.then(apiCopy);
+  const p = apiRaw(path); apiMemo.set(path, {t: Date.now(), p}); p.catch(() => apiMemo.delete(path));
+  return p.then(apiCopy);
+}
+async function apiRaw(path, opts){ const r = await fetch(API+path, opts); if(!r.ok && r.status!==200) { const e = new Error(r.status); e.status=r.status; try{ e.body = await r.json(); }catch(_){} throw e; } return r.json(); }
 S.disc = {}; S.learnOn = store.get("learnOn", true);
 const SNOTEL_MAX_KM = 30;
 
@@ -3218,7 +3228,7 @@ function renderGlide(){
   const all = run.length === G.length;
   const head = all? `${word[best]} glide all day` : best===3? `Fastest ${hl(run[0].h)}–${hl(run[run.length-1].h+1)}` : best===2? `Medium glide at best, ${hl(run[0].h)}–${hl(run[run.length-1].h+1)}` : `Slow all day`;
   el.innerHTML = `<div class="card-h"><h2>Glide${tipI("glide")}</h2><span class="muted">${dayWord(d)} · ${fmtEl(S.ctx.e)}</span></div>
-    <div class="gl-h"><b>${head}</b><span class="muted">${esc(run[0].g.t)}${w? ` · wax: ${esc(w.glide.split(" (")[0].toLowerCase())}` : ""}</span></div>
+    <div class="gl-h"><b>${head}</b><span class="muted">${esc(run[0].g.t)}${w? ` · wax estimate: ${esc(w.glide.split(" (")[0].toLowerCase())}` : ""}</span></div>
     <div class="gl-strip">${G.map(x=>`<div class="gl-c" title="${esc(x.g.t)}"><i style="background:${col[x.g.r]}"></i><span>${hl(x.h)}</span></div>`).join("")}</div>
     <div class="gl-key"><span><i style="background:${tk("quality-great")}"></i>Fast</span><span><i style="background:${tk("quality-fair")}"></i>Medium</span><span><i style="background:${tk("quality-poor")}"></i>Slow / sticky</span></div>`;
 }
@@ -3287,8 +3297,8 @@ const TIPS = {
     <p><b>High:</b> the models are within about a third of each other. <b>Medium:</b> they differ by up to about two-thirds. <b>Low:</b> some models show a lot more or less than others, so the total could change a lot. <b>Dry:</b> less than half an inch expected.</p>
     <p class="muted">Low confidence is common 5+ days out and with storms that could track north or south of you. Check back as it gets closer.</p>`],
   best: () => ["Best day", `<p>The day in the next 7 with the <b>highest ski quality score</b> for ${MODE_NAME[S.mode].toLowerCase()} skiing, and its best 3-hour window between 8am and 5pm.</p><p class="muted">The number is that window's 0–10 score. It's about the snow surface and weather only. Tap any score for how it works.</p>`],
-  lifts: () => ["Lift holds", `<p>Based on the forecast wind at ridgetop and the gusts.</p>
-    <p><b>Lifts OK:</b> under about 30 mph. <b>Holds possible:</b> about 30–45 mph, when upper lifts often slow down or pause. <b>Holds likely:</b> over about 45 mph.</p>
+  lifts: () => ["Lift wind", `<p>An estimate from the forecast wind at ridgetop and the gusts. It isn't the resort's lift status: check <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Mt. Bachelor's lift report</a> for what's running.</p>
+    <p><b>Wind below hold levels:</b> under about 30 mph. <b>Wind holds possible:</b> about 30–45 mph, when upper lifts often slow down or pause. <b>Wind holds likely:</b> over about 45 mph.</p>
     <p class="muted">An estimate from the weather, not the resort's lift status. Each resort decides lift by lift.</p>`],
   snowlevel: () => ["Snow level", `<p><b>The elevation where falling precipitation turns from rain to snow.</b> Above it you get snow; below it, rain or a mix.</p>
     <p>On the chart, <b>each thin line is one weather model</b> and the thick line is Snowline's blend. Where the thin lines fan out, the models disagree, so rain versus snow is still uncertain. Blue shading is snow and green is rain. The bars along the bottom show when it's precipitating, colored snow, mix or rain at your elevation.</p>
@@ -3530,19 +3540,20 @@ async function renderStakeCard(){ return renderCamLapse({card:"stakeCard", p:"st
 async function renderCamLapse(o){
   const card = $("#"+o.card); if(!card) return;
   if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>${o.title}</h2><span class="muted">${o.sub}</span></div><div id="${o.p}Box"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
-  let j; try{ j = await api("/stake" + o.q); }catch(e){ card.remove(); return; }
+  let j; try{ j = o.q? await api("/stake" + o.q) : await stakeData(); }catch(e){ card.remove(); return; }
   const F = j.frames || []; if(F.length < 3){ $("#"+o.p+"Box").innerHTML = `<p class="muted">Snowline saves this camera's picture every 30 minutes. The time-lapse fills in over the first few hours.</p>`; return; }
   let i = F.length-1, timer = null;
   const box = $("#"+o.p+"Box");
-  box.innerHTML = `<div class="stake-img"><img id="${o.p}Img" src="${F[i].src}" alt="${o.alt}"><span id="${o.p}T"></span></div>
+  box.innerHTML = `<div class="stake-img"><img id="${o.p}Img" src="${F[i].src}" alt="${o.alt}" loading="lazy"><span id="${o.p}T"></span></div>
     <div class="tl-row"><button id="${o.p}Play" aria-label="Play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button><input type="range" id="${o.p}Sl" min="0" max="${F.length-1}" value="${i}" aria-label="Time"></div>
     <div class="muted" style="font-size:11px;margin-top:4px">Pictures from <a href="${j.page}" target="_blank" rel="noopener">${o.credit}</a>, saved every 30 minutes.</div>`;
   const img = $("#"+o.p+"Img"), lab = $("#"+o.p+"T"), sl = $("#"+o.p+"Sl"), pl = $("#"+o.p+"Play");
   const show = k => { i = k; img.src = F[k].src; sl.value = k; lab.textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); };
   show(i);
-  F.forEach(f=>{ const im = new Image(); im.src = f.src; });   // warm the cache so playback is smooth
-  sl.oninput = () => { clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; show(+sl.value); };
-  pl.onclick = () => { if(timer){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } if(i >= F.length-1) show(0); pl.innerHTML = PAUSE_SVG;
+  // the other pictures load only once someone plays or scrubs: a closed card costs one picture, not dozens
+  let warm = false; const warmUp = () => { if(warm) return; warm = true; F.forEach(f=>{ const im = new Image(); im.src = f.src; }); };
+  sl.oninput = () => { warmUp(); clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; show(+sl.value); };
+  pl.onclick = () => { warmUp(); if(timer){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } if(i >= F.length-1) show(0); pl.innerHTML = PAUSE_SVG;
     timer = setInterval(()=>{ if(i >= F.length-1){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } show(i+1); }, 350); };
 }
 
