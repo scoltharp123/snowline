@@ -634,6 +634,8 @@ function render(){
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
   ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
+  <div id="stormMini"></div>
+  <section class="card mv-c" id="mvCard"></section>
   ${(()=>{ try{ return quickLinksHTML(); }catch(err){ return ""; } })()}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <section class="card" id="snowCard">
@@ -652,7 +654,6 @@ function render(){
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
     </details>
   </section>
-  <div id="stormMini"></div>
   ${verdict? "" : `<div id="ncStrip"></div>`}
 <div id="rateStrip"></div><div id="rcptStrip"></div>${(()=>{ try{ return notesHTML(); }catch(err){ return ""; } })()}
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
@@ -699,7 +700,7 @@ function render(){
   document.querySelectorAll("details.sec").forEach(d=>d.addEventListener("toggle", ()=>{ const id=d.dataset.sec; if(d.open){ S.open.add(id); renderSection(id); inner(d); } else S.open.delete(id); store.set("open",[...S.open]); }));
 
   { const dt = $("#dtl"); if(dt) dt.addEventListener("toggle", ()=>{ S.dtlOpen = dt.open; }); } { const ma = $("#moreAll"); if(ma) ma.addEventListener("toggle", ()=>{ S.moreOpen = ma.open; }); } try{ renderHeroPic(); }catch(err){} try{ stormHeroAnim(); }catch(err){} renderRightNow(C, SIM, e); renderNowcast(); loadNowcast(); preloadFavs(); fallFromForecast(); usageMark("spots", S.loc?.name); usageMark("modes", S.mode); setTimeout(usageObserve, 300); setTimeout(()=>{ try{ if(!$("#app").classList.contains("stale")) powderBurst(); }catch(err){} }, 400);
-  { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
+  { const L0 = S.loc; loadFlakes(L0).then(()=>{ if(S.loc===L0 && S.ctx){ const r = $("#flkRow"); if(r){ r.innerHTML = flakeHTML(S.ctx.C, S.ctx.e); r.hidden = !r.innerHTML; } } }); } renderStormMini(); try{ renderMtnView(); }catch(err){} (window.requestIdleCallback || setTimeout)(() => { try{ renderXsec(); }catch(e){} }); (window.requestIdleCallback || setTimeout)(() => renderTrendTag()); if(!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => loadFX().catch(()=>{}), {timeout: 6000}); setTimeout(pushFc, 8000); try{ renderChange(C, nIn >= MODELS.length-2); renderTrust(); renderRate(C, SIM); }catch(err){} try{ renderReceipt(); }catch(err){}
   { const go = ()=>{ try{ renderMtn(); renderGlide(); renderElevTable(); }catch(err){ console.warn(err); } }; ("requestIdleCallback" in window)? requestIdleCallback(go, {timeout:600}) : setTimeout(go, 60); }
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
@@ -2540,13 +2541,11 @@ function renderSeasonCard(){
   const el = $("#seasonCard"); if(!el || !S.loc) return; const Z = extrasFor(S.loc).season;
   if(!Z || Z.status!=="ok"){ el.innerHTML = ""; return; }
   const N = Z.now, P = N.med >= 2? N.pct : null, sr = Z.series.filter(r=>r[1]!=null || r[3]!=null);
-  const word = P==null? "" : P>=130? "Way above normal" : P>=110? "Above normal" : P>=90? "About normal" : P>=70? "Below normal" : "Well below normal";
-  const col = P==null? tk("text") : P>=110? tk("precip-snow") : P>=90? tk("quality-good") : P>=70? tk("quality-fair") : tk("quality-poor");
   const PO = plotObs(), depth = PO && isNum(PO.depth) && !(N.depth > PO.depth)? PO.depth : N.depth;
-  el.dataset.sv = P!=null? `${P}% of normal snowpack` : `${fmtSnow(depth||0,0)} on the ground`;
-  // The season in one number, up top in Snow Summary (OpenSnow keeps this on its report page)
-  const gp = $("#glPack"); if(gp && P!=null){ gp.hidden = false; const b = gp.querySelector("b"); b.innerHTML = `${P}%<small>of avg</small>`; b.style.color = col; }
-  // chart: this season's snow water vs the median for each date
+  el.dataset.sv = `${fmtSnow(Z.fallen||0,0)} this season`;
+  // the season up top in Snow Summary: a running total, never a "% below normal"
+  const gp = $("#glPack"); if(gp){ gp.hidden = false; gp.innerHTML = seasonGaugeHTML(Z, true); gp.style.color = ""; }
+// chart: this season's snow water vs the median for each date
   const W = 320, H = 110, n = sr.length, mx = Math.max(1, ...sr.map(r=>Math.max(r[1]||0, r[3]||0)))*1.1;
   const X = i => i/(Math.max(1,n-1))*W, Y = v => H - v/mx*H;
   const line = k => sr.map((r,i)=> r[k]==null? null : `${X(i).toFixed(1)},${Y(r[k]).toFixed(1)}`).filter(Boolean).join(" ");
@@ -2554,12 +2553,12 @@ function renderSeasonCard(){
   const months = sr.map((r,i)=>[r[0],i]).filter(([d])=>d.slice(8)==="01").map(([d,i])=>`<span style="left:${(X(i)/W*100).toFixed(1)}%">${new Date(d+"T12:00:00Z").toLocaleString([], {month:"short", timeZone:"UTC"})}</span>`).join("");
   const unit = imp()? "″" : " cm", sw = v => v==null? "—" : imp()? v.toFixed(1)+"″" : Math.round(v*2.54)+" cm";
   el.innerHTML = `<div class="card-h"><h2>Season so far${tipI("season")}</h2></div>
-    <div class="se-hero">${P!=null? `<div class="se-big num" style="color:${col}">${P}%</div><div><b>${word}</b><br><span class="muted">snowpack for ${new Date(N.date+"T12:00:00Z").toLocaleDateString([], {month:"short", day:"numeric", timeZone:"UTC"})}</span></div>` : `<div><b>Early season</b><br><span class="muted">Too little snow so far, here or in a normal year, for a fair % of normal. It shows once the snowpack builds.</span></div>`}</div>
+    ${seasonGaugeHTML(Z)}
     <div class="fr se-fr"><div><b class="num">${depth!=null? fmtSnow(depth,0) : "—"}</b><small>On the ground${depth!==N.depth? " · Bachelor snow plot" : ""}</small></div><div><b class="num">${fmtSnow(Z.fallen,0)}</b><small>Measured since Oct 1</small></div><div><b class="num">${sw(N.swe)}</b><small>Snow water${N.med!=null? ` · normal ${sw(N.med)}` : ""}</small></div></div>
     <svg viewBox="0 -4 ${W} ${H+4}" width="100%" height="120" preserveAspectRatio="none" class="se-ch"><defs><linearGradient id="seG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tk("quality-great")}" stop-opacity=".45"/><stop offset="1" stop-color="${tk("quality-great")}" stop-opacity="0"/></linearGradient></defs>
       ${area? `<path d="${area}" fill="url(#seG)"/>` : ""}<polyline points="${line(3)}" fill="none" stroke="${tk("text-2")}" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="${line(1)}" fill="none" stroke="${tk("precip-snow")}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg><div class="se-m">${months}</div>
     <div class="qleg" style="margin-top:4px"><span><i style="background:${tk("precip-snow")}"></i>This season</span><span><i style="background:${tk("text-2")}"></i>Normal</span></div>
-    <div class="muted" style="font-size:12px;margin-top:8px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}. Normal is the 1991–2020 median.</div>`;
+    <div class="muted" style="font-size:12px;margin-top:8px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}. Season total adds up each rise in snow depth, so it runs a little low.${P!=null? ` Snowpack ${P}% of the 1991–2020 median.` : ""}</div>`;
 }
 
 /* ---------- Data source status (from the daily health check) ---------- */
@@ -5414,6 +5413,115 @@ function qStripHTML(C, SIM){
 }
 // When a real storm is coming: a small running-total chart with the spread, the number, and whether it's growing
 function bigStorm(C){ const st = findStorms(C)[0]; return st && st.a - C.nowIdx <= 24*5 && fxIn(st.tot) >= (imp()? 6 : 15)? st : null; }
+/* ---------- Mountain view: the day drawn as a picture. Sky by the hour and the clouds, snow cover above the snow level,
+   falling snow or rain at the real rate, temperatures at the top and base. Drag through 48 h, or press play. ---------- */
+let mvTimer = 0;
+function mvBands(){
+  const L = S.loc, C = S.ctx.C, name = L.name, mid = Math.round((L.base + L.top)/2/10)*10, bands = [["Top", L.top], ["Mid", mid], ["Base", L.base]];
+  if(!(S.ctx.xs?.loc === name && S.ctx.xs.C === C)) S.ctx.xs = {loc: name, C, B: bands.map(([,ft]) => liveAdj(computeAt(ft/FT), name))};
+  return {bands, B: S.ctx.xs.B, mid};
+}
+function mvSunHours(d){ try{ const st = sunTimes(d), off = S.data.offset*1000, h = t => { const x = new Date(t.getTime() + off); return x.getUTCHours() + x.getUTCMinutes()/60; };
+  return st.rise && st.set? [h(st.rise), h(st.set)] : [7.5, 16.5]; }catch(e){ return [7.5, 16.5]; } }
+function mvMix(a, b, f){ const p = s => [1,3,5].map(i => parseInt(s.slice(i, i+2), 16)), A = p(a), B = p(b); return "#" + A.map((v,i) => Math.round(v + (B[i]-v)*f).toString(16).padStart(2,"0")).join(""); }
+function mvSky(hr, rise, set, cc, wet){
+  // clear-sky colors by sun angle, then washed toward grey by cloud
+  const night = ["#0b1530","#1a2850"], twi = ["#2b3d6e","#e8916b"], day = ["#3d7fd6","#a9d2f5"];
+  let top, bot; const dawn = (hr - (rise - 1))/1.6, dusk = ((set + 0.8) - hr)/1.6;
+  if(hr < rise - 1 || hr > set + 0.8){ [top, bot] = night; }
+  else if(hr < rise + 0.6){ const f = Math.max(0, Math.min(1, dawn)); top = mvMix(night[0], twi[0], f); bot = mvMix(night[1], twi[1], f); if(hr > rise){ const g = (hr - rise)/0.6; top = mvMix(top, day[0], g); bot = mvMix(bot, day[1], g); } }
+  else if(hr > set - 0.6){ const f = Math.max(0, Math.min(1, dusk)); top = mvMix(night[0], twi[0], f); bot = mvMix(night[1], twi[1], f); if(hr < set){ const g = (set - hr)/0.6; top = mvMix(top, day[0], g); bot = mvMix(bot, day[1], g); } }
+  else { [top, bot] = day; }
+  const grey = hr < rise - 1 || hr > set + 0.8? ["#1b2233","#2a3245"] : ["#7d8796","#b9c0ca"], g = Math.min(1, (isNum(cc)? cc/100 : 0.3)*0.85 + (wet? 0.15 : 0));
+  return [mvMix(top, grey[0], g), mvMix(bot, grey[1], g)];
+}
+function renderMtnView(){
+  const el = $("#mvCard"); clearInterval(mvTimer); mvTimer = 0; if(!el || !S.ctx?.C || !S.loc) return;
+  const L = S.loc, C = S.ctx.C, n0 = C.nowIdx, H = Math.min(48, C.time.length - n0 - 1); if(H < 12){ el.innerHTML = ""; return; }
+  let MB; try{ MB = mvBands(); }catch(e){ el.innerHTML = ""; return; }
+  const {bands, B, mid} = MB; let k = Math.min(S.mvK ?? 0, H);
+  el.innerHTML = `<div class="mv-pic"><svg id="mvSvg" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The mountain over the next two days"></svg>
+      <div class="mv-fx" id="mvFx" aria-hidden="true"></div>
+      <div class="mv-top"><span class="mv-when" id="mvWhen"></span><span class="mv-say" id="mvSay"></span></div>
+      <div class="mv-temps" id="mvTemps"></div></div>
+    <div class="mv-ctl"><button class="mv-play" id="mvPlay" type="button" aria-label="Play the next two days">${ico(ICONS.play, 18)}</button>
+      <input type="range" class="mv-sl" id="mvSlide" min="0" max="${H}" value="${k}" aria-label="Hour"><button class="mv-now" id="mvNow" type="button">Now</button></div>
+    <div class="mv-days" id="mvDays"></div>`;
+  const svg = $("#mvSvg"), fx = $("#mvFx"), sunCache = {};
+  // day ticks under the slider
+  { const ticks = []; for(let j = 0; j <= H; j++){ const t = C.time[n0+j]; if(j === 0 || t.slice(11,13) === "00") ticks.push([j, j === 0? "Now" : dow(t.slice(0,10))]); }
+    $("#mvDays").innerHTML = ticks.map(([j, l]) => `<span style="left:${(j/H*100).toFixed(1)}%">${l}</span>`).join(""); }
+  const lo = L.base - 900, hi = L.top + 700, Y = ft => 214 - (ft - lo)/(hi - lo)*190;
+  // the peak: a broad volcano with the summit a little right of center, shoulders, and a back range
+  const pk = `M-10,${Y(L.base-700)} C40,${Y(L.base-350)} 90,${Y(L.base+150)} 130,${Y(mid-250)} C160,${Y(mid+250)} 190,${Y(L.top-500)} 214,${Y(L.top-60)} L224,${Y(L.top)} L234,${Y(L.top-80)} C258,${Y(L.top-550)} 290,${Y(mid+100)} 318,${Y(L.base+250)} C335,${Y(L.base)} 350,${Y(L.base-300)} 372,${Y(L.base-500)} L372,240 L-10,240 Z`;
+  const back = `M-10,${Y(mid-200)} C40,${Y(mid+200)} 70,${Y(mid+350)} 100,${Y(mid)} C130,${Y(mid-300)} 150,${Y(L.base+300)} 180,${Y(L.base+500)} S300,${Y(mid+300)} 372,${Y(mid-100)} L372,240 L-10,240 Z`;
+  const trees = Array.from({length: 26}, (_, i) => { const x = i*14.5 - 4 + (i%3)*3, h = 16 + (i*7)%12, y = 222 - (i%4)*2; return `M${x},${y} l${h*0.32},-${h} l${h*0.32},${h} Z`; }).join("");
+  const draw = () => {
+    const i = n0 + k, t = C.time[i], d = t.slice(0,10), hr = +t.slice(11,13);
+    const cm = B[1].cons[i] || C.cons[i] || {}, cT = B[0].cons[i] || {}, cB = B[2].cons[i] || {};
+    const [rise, set] = sunCache[d] ||= mvSunHours(d), wet = isNum(cm.P) && cm.P >= 0.1, ty = wet? ptype(cm) : "none";
+    const slFt = isNum(cm.sl)? cm.sl*FT : null, ySL = slFt == null? null : Math.max(-20, Math.min(240, Y(slFt)));
+    const [s0, s1] = mvSky(hr + 0.5, rise, set, cm.CC, wet), isDay = hr + 0.5 > rise && hr + 0.5 < set;
+    // sun or moon riding an arc
+    const f = isDay? (hr + 0.5 - rise)/(set - rise) : ((hr + 0.5 - set + 24) % 24)/(24 - (set - rise)), ax = 30 + f*300, ay = 120 - Math.sin(f*Math.PI)*92;
+    const orb = isDay? `<circle cx="${ax}" cy="${ay}" r="13" fill="#fff4c9" opacity="${1 - Math.min(0.85, (cm.CC||0)/110)}"/><circle cx="${ax}" cy="${ay}" r="26" fill="#fff4c9" opacity="${0.18*(1 - Math.min(1, (cm.CC||0)/90))}"/>`
+      : `<circle cx="${ax}" cy="${ay}" r="9" fill="#e8ecf7" opacity="${0.9 - Math.min(0.8, (cm.CC||0)/110)}"/><circle cx="${ax+4}" cy="${ay-3}" r="8" fill="${s0}" opacity="${0.9 - Math.min(0.8, (cm.CC||0)/110)}"/>`;
+    const stars = !isDay && (cm.CC||0) < 50? Array.from({length: 18}, (_, j) => `<circle cx="${(j*53)%360}" cy="${(j*37)%110}" r="${j%3? 0.7 : 1.1}" fill="#fff" opacity="${0.5*(1 - (cm.CC||0)/50)}"/>`).join("") : "";
+    // cloud deck: base near the snow level when it's wet, higher when it's dry; thickness with cover
+    const cc = isNum(cm.CC)? cm.CC : 0, cBase = wet? Math.max(L.base, Math.min(L.top + 300, (slFt ?? mid) + 600)) : L.top + 900, yc = Y(cBase);
+    const clouds = cc < 12? "" : Array.from({length: 7}, (_, j) => { const x = j*60 - 20 + (k*3 + j*17)%30, r = 22 + (j%3)*9; return `<ellipse cx="${x}" cy="${yc - 6 - (j%2)*10}" rx="${r*1.9}" ry="${r*0.75}"/>`; }).join("");
+    const night = !isDay, snowCol = night? "#c9d3ea" : "#ffffff", rock = night? "#1f2a40" : "#5c6878", rock2 = night? "#16203a" : "#7f8a99";
+    svg.innerHTML = `<defs><linearGradient id="mvS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s0}"/><stop offset="1" stop-color="${s1}"/></linearGradient>
+        <clipPath id="mvC"><path d="${pk}"/></clipPath><linearGradient id="mvSn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${snowCol}"/><stop offset="1" stop-color="${night? "#9fb0d1" : "#dfe8f4"}"/></linearGradient></defs>
+      <rect width="360" height="220" fill="url(#mvS)"/>${stars}${orb}
+      <path d="${back}" fill="${rock2}" opacity=".55"/>
+      <path d="${pk}" fill="${rock}"/>
+      ${ySL != null? `<g clip-path="url(#mvC)"><rect x="-10" y="-10" width="380" height="${Math.max(0, ySL + 10)}" fill="url(#mvSn)"/><path d="M-10,${ySL} ${Array.from({length: 19}, (_, j) => `L${j*21},${ySL + ((j*7)%5) - 2}`).join(" ")} L372,${ySL} L372,${ySL+5} L-10,${ySL+5} Z" fill="${snowCol}" opacity=".55"/></g>
+        <line x1="0" x2="360" y1="${ySL}" y2="${ySL}" stroke="#fff" stroke-opacity=".75" stroke-width="1" stroke-dasharray="3 4"/><text x="8" y="${Math.max(12, ySL - 5)}" class="mv-lab">Snow level ${fmtEl(slFt/FT)}</text>` : ""}
+      ${clouds? `<g fill="${night? "#3a4560" : "#eef2f7"}" opacity="${Math.min(0.92, 0.25 + cc/130)}">${clouds}</g>` : ""}
+      <g clip-path="url(#mvC)"><path d="M224,${Y(L.top)} C232,${Y(mid+400)} 250,${Y(L.base+600)} 262,240 L372,240 L372,${Y(L.base-500)} C340,${Y(L.base)} 300,${Y(mid)} 234,${Y(L.top-80)} Z" fill="#0a1830" opacity="${night? .28 : .16}"/><path d="M214,${Y(L.top-60)} C200,${Y(mid+300)} 180,${Y(mid-100)} 150,${Y(L.base+200)}" fill="none" stroke="#fff" stroke-opacity="${night? .08 : .35}" stroke-width="10" stroke-linecap="round"/></g>
+      <path d="${trees}" fill="${night? "#0b1424" : "#1f3a2e"}" opacity=".9"/>`;
+    // falling snow or rain at the forecast rate
+    const rate = wet? cm.P : 0, n = Math.min(70, Math.round(rate*28)), kind = ty === "rain"? "rn" : ty === "mix"? "mx" : "sn";
+    if(fx.dataset.sig !== kind + n){ fx.dataset.sig = kind + n; fx.innerHTML = Array.from({length: n}, (_, j) => `<i class="${j%2 && kind==="mx"? "rn" : kind==="mx"? "sn" : kind}" style="left:${(j*37)%100}%;animation-delay:${-((j*0.43)%3)}s;animation-duration:${kind==="rn"? 0.7 + (j%3)*0.15 : 3 + (j%4)*0.7}s"></i>`).join(""); }
+    const tTop = isNum(cT.Te)? fmtT(cT.Te) : "—", tBase = isNum(cB.Te)? fmtT(cB.Te) : "—";
+    $("#mvTemps").innerHTML = `<span style="top:${(Y(L.top)/220*100).toFixed(1)}%"><b>${tTop}</b> Top</span><span style="top:${(Y(L.base)/220*100 - 6).toFixed(1)}%"><b>${tBase}</b> Base</span>`;
+    $("#mvWhen").textContent = k === 0? "Now" : `${d === todayStr()? "Today" : dow(d)} ${hl(hr).replace("a","am").replace("p","pm")}`;
+    const perHr = B[1].cons[i]?.snow || 0;
+    $("#mvSay").textContent = !wet? (cc >= 70? "Cloudy" : cc >= 25? "Partly cloudy" : isDay? "Clear" : "Clear night")
+      : ty === "snow"? (slFt != null && slFt > L.base? `Snow above ${fmtEl(slFt/FT)}` : "Snowing top to bottom") + (perHr >= 0.1? ` · ${fmtSnow(perHr, 1)}/hr` : "")
+      : ty === "rain"? (slFt != null && slFt < L.top? `Rain below ${fmtEl(slFt/FT)}` : "Rain") : "Rain and snow mixed";
+  };
+  draw();
+  const PLAY = ico(ICONS.play, 18), PAUSE = ico('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>', 18);
+  const sl = $("#mvSlide"), stop = () => { clearInterval(mvTimer); mvTimer = 0; const b = $("#mvPlay"); if(b){ b.classList.remove("on"); b.innerHTML = PLAY; } };
+  sl.oninput = e => { stop(); k = S.mvK = +e.target.value; draw(); };
+  $("#mvNow").onclick = () => { stop(); k = S.mvK = 0; sl.value = 0; draw(); };
+  $("#mvPlay").onclick = () => { if(mvTimer){ stop(); return; } if(k >= H) k = 0; $("#mvPlay").classList.add("on"); $("#mvPlay").innerHTML = PAUSE;
+    mvTimer = setInterval(() => { if(!el.isConnected){ stop(); return; } k = S.mvK = k + 1; sl.value = k; draw(); if(k >= H) stop(); }, 140); };
+}
+
+/* ---------- Season gauge: the season as a running total that only goes up, with milestones to chase.
+   Never a sad number: "% of normal" appears only when the season is ahead of normal. ---------- */
+const seasonMs = () => imp()? [12, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 800] : [25, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000].map(c => c/2.54);
+function seasonStats(Z){
+  // storms: runs of daily depth rises, a storm counts once it adds 4"+
+  let storms = 0, big = null, run = 0, runStart = null, prev = null;
+  const close = d => { if(run >= 4){ storms++; if(!big || run > big.v) big = {v: run, d: runStart}; } run = 0; runStart = null; };
+  for(const [d, , dp] of Z.series){ if(dp == null) continue; if(prev != null){ const r = dp - prev; if(r >= 1 && r < 40){ if(!run) runStart = d; run += r; } else if(r < 0.5) close(d); } prev = dp; }
+  close(); return {storms, big};
+}
+function seasonGaugeHTML(Z, compact){
+  const tot = Z.fallen || 0, coming = (() => { try{ const C = S.ctx.C, n0 = C.nowIdx; return C.cons.slice(n0, n0 + 120).reduce((a, c) => a + (c?.snow || 0), 0); }catch(e){ return 0; } })();
+  const MS = seasonMs(), ms = MS.find(m => m > tot) || Math.ceil((tot + 1)/100)*100, prevMs = [...MS].reverse().find(m => m <= tot) || 0;
+  const pct = Math.min(100, tot/ms*100), ghost = Math.min(100 - pct, coming/ms*100), P = Z.now?.med >= 2? Z.now.pct : null;
+  const ahead = P != null && P >= 100, {storms, big} = seasonStats(Z);
+  const bar = `<div class="sg-bar" role="img" aria-label="${fmtSnow(tot,0)} so far, next milestone ${fmtSnow(ms,0)}"><i class="sg-f" style="width:${pct.toFixed(1)}%"></i>${ghost >= 1? `<i class="sg-g" style="left:${pct.toFixed(1)}%;width:${ghost.toFixed(1)}%"></i>` : ""}<span class="sg-ms">${fmtSnow(ms,0)}</span></div>`;
+  if(compact) return `<span>Season</span><b class="num">${fmtSnow(tot,0)}<small>so far</small></b>`;
+  const left = ms - tot, willHit = coming >= left;
+  return `<div class="sg"><div class="sg-h"><b class="sg-n num">${fmtSnow(tot,0)}</b><span><b>of snow this season</b><small>${storms? `${storms} storm${storms>1? "s" : ""}${big? ` · biggest ${fmtSnow(big.v,0)} ${new Date(big.d+"T12:00:00Z").toLocaleDateString([], {month:"short", day:"numeric", timeZone:"UTC"})}` : ""}` : "The season is just getting going"}</small></span>${ahead? `<em class="sg-up">↑ ${P}% of normal</em>` : ""}</div>
+    ${bar}<div class="sg-foot">${willHit? `<b>This storm should push it past ${fmtSnow(ms,0)}</b>` : coming >= 1? `<b>+${fmtSnow(coming,0)} on the way</b> · ${fmtSnow(left,0)} to ${fmtSnow(ms,0)}` : `${fmtSnow(left,0)} to the next milestone`}${prevMs? `<span>Passed ${fmtSnow(prevMs,0)} ✓</span>` : ""}</div></div>`;
+}
 /* ---------- Up the mountain: elevation cross-section (Base / Mid / Top vs. the snow level), scrub through time ---------- */
 function renderXsec(){
   const el = $("#xsecCard"); if(!el || !S.ctx?.C || !S.loc) return;
@@ -5480,9 +5588,30 @@ function renderStormMini(){
     const line = T.map((_,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(sTot(k)).toFixed(1)}`).join("");
     const area = band.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v[1]).toFixed(1)}`).join("") + band.map((_,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(band[k][0]).toFixed(1)}`).join("") + "Z";
     const f = v => fxSnowFmt(v).replace(/"$/,"″"), rng = lo !== hi && f(lo) !== f(hi)? `most runs ${f(lo)}–${f(hi)}` : "the runs agree";
-    el.innerHTML = `<button class="card sm-st" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
+    // Storm tracker: a countdown to the first flakes, and how the forecast moved since you last looked
+    const arrIso = T[a], arrMs = Date.parse(arrIso + ":00Z") - S.data.offset*1000, key = "stTrack:" + S.loc.name, now = Date.now();
+    let tr = store.get(key, []).filter(x => now - x.t < 5*86400e3 && isNum(x.v));
+    if(tr.length && Math.abs(Date.parse(tr.at(-1).a + ":00Z") - Date.parse(arrIso + ":00Z")) > 36*3600e3) tr = [];   // a different storm now
+    const prev = [...tr].reverse().find(x => now - x.t >= 45*60e3);
+    if(!tr.length || now - tr.at(-1).t >= 45*60e3) tr.push({t: now, v: +st.tot.toFixed(2), a: arrIso}); else tr[tr.length - 1] = {...tr.at(-1), v: +st.tot.toFixed(2), a: arrIso};
+    tr = tr.slice(-12); store.set(key, tr);
+    const ago = t => { const d = new Date(t), td = new Date(); const same = d.toDateString() === td.toDateString(), y = new Date(td - 86400e3).toDateString() === d.toDateString();
+      return same? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" AM","am").replace(" PM","pm") : y? "yesterday" : d.toLocaleDateString([], {weekday:"short"}); };
+    let look = "";
+    if(prev){ const dd = st.tot - prev.v, big = Math.abs(dd) >= Math.max(1, prev.v*0.1);
+      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : `<span class="sm-lk st">→ Steady since ${ago(prev.t)}</span>`; }
+    const spark = tr.length >= 3? (() => { const v = tr.map(x => x.v), mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1, w = 64, h = 20;
+      const pts = v.map((x, j) => [(j/(v.length - 1))*w, h - 3 - (x - mn)/r*(h - 6)]);
+      return `<svg class="sm-sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="How the forecast changed"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.4" fill="currentColor"/></svg>`; })() : "";
+    const cdTxt = () => { const ms = arrMs - Date.now(); if(ms <= 15*60e3) return null; const m = Math.round(ms/60e3), d = Math.floor(m/1440), h = Math.floor((m%1440)/60), mm = m%60;
+      return d? `${d}d ${h}h` : h? `${h}h ${String(mm).padStart(2,"0")}m` : `${mm}m`; };
+    const cd = cdTxt();
+    el.innerHTML = `<button class="card sm-st" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
+      <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
+      ${look || spark? `<div class="sm-lr">${look}${spark}</div>` : ""}
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg></button>`;
     $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
+    clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);
   }catch(e){ el.innerHTML = ""; }
 }
 // "↑ +5″ since yesterday": same hours, today's forecast vs. yesterday's (main models), fetched quietly once there's snow to talk about
