@@ -5114,6 +5114,34 @@ const GPS_AREAS = {
   "Mt. Bachelor Nordic Center, OR": {key:"mtb", name:"Bachelor Nordic", home:{lat:43.9905, lon:-121.6787, name:"Nordic Lodge"}, src:"/data/mtb-nordic.json"},
   "Meissner Nordic (Bend), OR": {key:"meis", name:"Meissner", home:{lat:43.9843, lon:-121.5269, name:"Sno-Park"}, q:{lat:44.006, lon:-121.548}},
 };
+/* Trailforks' own embeddable widgets (the ones trail clubs put on their sites): the region trail map with difficulty and
+   shelters, and the latest trail reports. Shown full screen, as published; Snowline reads nothing from them. */
+const TF_REGIONS = { "Meissner Nordic (Bend), OR": {rid: 33361, name: "Meissner", page: "https://www.trailforks.com/region/virginia-meissner-snopark-33361/"},
+  "Mt. Bachelor Nordic Center, OR": {rid: 33382, name: "Bachelor Nordic", page: "https://www.trailforks.com/region/mt-bachelor-nordic/"} };
+function tfTileHTML(name){ const T = TF_REGIONS[name]; if(!T) return "";
+  return `<div class="tm-tile"><button class="tm-open" data-tf="${esc(name)}"><span class="gp-th tf-th"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19c4-2 5-9 9-9s4 5 9 3"/><path d="M3 12c3 0 4-5 8-5"/><path d="M16 4l2 3h-4z" fill="currentColor"/></svg><small>Trails &amp; reports</small></span></button>
+    <div class="tm-cap"><b>Trailforks map</b><span class="gp-ok">Difficulty · shelters</span></div></div>`; }
+function tfOpen(name){ const T = TF_REGIONS[name]; if(!T) return;
+  const th = document.documentElement.dataset.theme === "light"? "light" : "dark";
+  embedSheet(`${T.name} · Trailforks`, [
+    ["Map", `https://www.trailforks.com/widgets/region_map/?rid=${T.rid}&activitytype=13&w=100%25&h=${Math.max(400, innerHeight - 130)}&m=region&maptype=trailforks&hide_trails=0&show_pois=1`],
+    ["Reports", `https://www.trailforks.com/widgets/trailreports/?rid=${T.rid}&activitytype=13&count=12&status=[1,2,3,4]&theme=${th}&logo=1`]], T.page, "tfView"); }
+// A full-screen sheet around someone else's official embed, with tabs between its views
+function embedSheet(title, tabs, link, key){
+  let k = Math.max(0, tabs.findIndex(t => t[0] === store.get(key, ""))); 
+  const d = document.createElement("div"); d.className = "np-sheet";
+  d.innerHTML = `<div class="np-bar"><b>${esc(title)}</b><span><a href="${link}" target="_blank" rel="noopener">Open ↗</a><button class="np-x" aria-label="Close">Done</button></span></div>
+    ${tabs.length > 1? `<div class="np-vw" role="tablist">${tabs.map((t, i) => `<button role="tab" data-i="${i}">${esc(t[0])}</button>`).join("")}</div>` : ""}
+    <div class="np-body"><div class="np-ph"><div class="spin"></div><span>Loading…</span></div><iframe title="${esc(title)}"></iframe></div>`;
+  const fr = d.querySelector("iframe");
+  const show = () => { d.classList.remove("ok"); d.querySelectorAll(".np-vw button").forEach(b => b.setAttribute("aria-selected", +b.dataset.i === k)); fr.onload = () => d.classList.add("ok"); fr.src = tabs[k][1]; };
+  d.querySelectorAll(".np-vw button").forEach(b => b.onclick = () => { if(+b.dataset.i === k) return; k = +b.dataset.i; if(key) store.set(key, tabs[k][0]); show(); });
+  const esc_ = e => { if(e.key === "Escape") d.querySelector(".np-x").click(); };
+  const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); removeEventListener("keydown", esc_); };
+  d.querySelector(".np-x").onclick = () => history.state?.es? history.back() : close();
+  history.pushState({...(history.state||{}), es:1}, ""); addEventListener("popstate", close); addEventListener("keydown", esc_);
+  document.body.appendChild(d); document.body.style.overflow = "hidden"; show();
+}
 async function gpsTrails(A, online = true){
   const k = "trl:" + A.key, saved = store.get(k, null);
   if(saved?.runs?.length && (!online || Date.now() - saved.t < 30*864e5)) return saved.runs;
@@ -5205,17 +5233,17 @@ async function gpsOpen(name){
 }
 async function renderTrailMaps(){
   const card = $("#tmCard"); if(!card || !S.loc) return; const L0 = S.loc;
-  const maps = TRAIL_MAPS[L0.name] || [], site = RESORT_SITE[L0.name], gpA = GPS_AREAS[L0.name];
-  if(!maps.length && !site && !gpA){ card.remove(); return; }
+  const maps = TRAIL_MAPS[L0.name] || [], site = RESORT_SITE[L0.name], gpA = GPS_AREAS[L0.name], tfA = TF_REGIONS[L0.name];
+  if(!maps.length && !site && !gpA && !tfA){ card.remove(); return; }
   if(gpA && !store.get("trl:" + gpA.key, null)?.runs?.length && !S.gpPre){ S.gpPre = true; gpsTrails(gpA).then(r => { S.gpPre = false; if(r && S.loc === L0) renderTrailMaps(); }); }
   const saved = await Promise.all(maps.map(t=>tmSaved(t.url))); if(S.loc!==L0) return;
   card.innerHTML = `<div class="card-h"><h2>Trail Maps</h2>${maps.length? `<span class="muted">official maps</span>` : ""}</div>
-    ${maps.length || gpA? `<div class="tm-row">${gpA? gpsTileHTML(L0.name) : ""}${maps.map((t,i)=>{ const th = localStorage.getItem(tmThumbKey(t.url));
+    ${maps.length || gpA || tfA? `<div class="tm-row">${gpA? gpsTileHTML(L0.name) : ""}${tfTileHTML(L0.name)}${maps.map((t,i)=>{ const th = localStorage.getItem(tmThumbKey(t.url));
       return `<div class="tm-tile"><button class="tm-open" data-i="${i}">${th? `<img src="${th}" alt="">` : `<span class="tm-ph">${ico(ICONS.map,28)}<small>Tap to open</small></span>`}</button>
         <div class="tm-cap"><b>${esc(t.name)}</b><button class="tm-dl ${saved[i]?"on":""}" data-s="${i}">${saved[i]? "✓ Saved offline" : "⤓ Download offline"}</button></div></div>`; }).join("")}</div>`
     : `<a class="cam-resort" href="${site}" target="_blank" rel="noopener"><span class="cam-ic">${ico(ICONS.map,20)}</span><span><b>Trail map on ${siteHost(site)}</b><small>The resort's current lift and trail map</small></span><span style="color:var(--ice)">↗</span></a>`}
     ${maps.length? `<div class="muted" style="font-size:11px;margin-top:8px">From ${[...new Set(maps.map(t=>t.by))].join(", ")}</div>` : ""}`;
-  card.querySelectorAll(".tm-open").forEach(b=>b.onclick=()=> b.dataset.gp? gpsOpen(b.dataset.gp) : tmViewer(maps[+b.dataset.i]));
+  card.querySelectorAll(".tm-open").forEach(b=>b.onclick=()=> b.dataset.gp? gpsOpen(b.dataset.gp) : b.dataset.tf? tfOpen(b.dataset.tf) : tmViewer(maps[+b.dataset.i]));
   card.querySelectorAll(".tm-dl").forEach(b=>b.onclick=async()=>{ const t = maps[+b.dataset.s];
     if(b.classList.contains("on")){ if(confirm(`Remove the offline copy of ${t.name}?`)){ await tmUnsave(t); renderTrailMaps(); } return; }
     b.disabled = true; b.textContent = "Downloading…";
