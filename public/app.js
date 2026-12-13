@@ -3476,7 +3476,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-tip]
 const GROOM_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Elk Lake Resort (Nordic), OR", "Methow Valley Trails, WA", "Birkie Trail (Cable, WI)", "Mt. Spokane, WA"];
 // Nordic: grooming one tap from the top. Bachelor's own trail count when it's posted; Nordic Pulse's live map always.
 function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc) return;
-  if(isAlp()){ el.innerHTML = S.mode==="alpine"? liftLineHTML(extrasFor(S.loc).groom?.lifts) : ""; const b = el.querySelector("button"); if(b) b.onclick = () => $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if(isAlp()){ el.innerHTML = S.mode==="alpine"? liftLineHTML(extrasFor(S.loc).groom?.lifts) : ""; const b = el.querySelector("button"); if(b) b.onclick = () => revealCard("groomCard", "details.nb"); return; }
   if(groomTop()){ const D = extrasFor(S.loc).groom?.nordic, bach = S.loc.name.startsWith("Mt. Bachelor");
     const fresh = D?.latest && new Date(D.latest).toDateString() === new Date().toDateString();
     // Bachelor Nordic posts grooming on Nordic Pulse; its own trail feed often isn't updated, so an empty feed means
@@ -3484,12 +3484,12 @@ function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc) return;
     const txt = bach && D?.groomed? `<b>Groomed ${D.latest? grWhen(D.latest) : ""}</b> · ${D.groomed}/${D.total}` : `<b>Live grooming map</b>`;
     if(!txt){ el.innerHTML = ""; return; }
     el.innerHTML = `<button class="v-sub gr-l" type="button"><span class="ico">${ico(ICONS.ski,16)}</span><span class="vs-t">${txt}</span><span class="gr-np">Map ›</span></button>`;
-    el.querySelector("button").onclick = () => { const u = NP_PAGES[S.loc.name]; if(!(bach && D?.groomed) && u) npOpen(u); else $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); }; return; }
+    el.querySelector("button").onclick = () => { const u = NP_PAGES[S.loc.name]; if(!(bach && D?.groomed) && u) npOpen(u); else revealCard("groomCard"); }; return; }
   const np = NP_PAGES[S.loc.name], D = extrasFor(S.loc).groom?.nordic;
   const txt = D?.groomed? `<b>${D.groomed} of ${D.total} groomed</b>${D.latest? ` · ${ago(D.latest)}` : ""}` : np? `<b>Live grooming map</b>` : "";
   if(!txt){ el.innerHTML = ""; return; }
   el.innerHTML = `<button class="v-sub gr-l" type="button"><span class="ico">${ico(ICONS.ski,16)}</span><span class="vs-t">${txt}</span><span class="gr-np">${np? "Nordic Pulse ›" : "›"}</span></button>`;
-  el.querySelector("button").onclick = () => np? npOpen(np) : $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); }
+  el.querySelector("button").onclick = () => np? npOpen(np) : revealCard("groomCard"); }
 /* Grooming first, for the two home Nordic areas: what's groomed (Mt. Bachelor's own trail report) and where the groomers
    went (Nordic Pulse's live map, embedded as they publish it; Snowline never copies Nordic Pulse data). */
 const GROOM_TOP = ["Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR"];
@@ -3596,6 +3596,14 @@ function renderGroom(){
       ${R.text && !fresh? `<p class="muted clamp3" style="margin:8px 0 0;font-size:13px">${esc(R.text)}</p>` : ""}` : ""}
     ${npHere && D.preseason && !shut? "" : `<div class="muted" style="font-size:11px;margin-top:8px">From Mt. Bachelor's own mountain report.</div>`}`;
   wireNP(card);
+}
+// Scroll to a card that may sit inside folded sections: open every fold around it first (and, optionally, a fold inside it).
+function revealCard(id, inner){
+  const c = $("#" + id); if(!c) return; c.hidden = false;
+  for(let p = c.parentElement; p; p = p.parentElement) if(p.tagName === "DETAILS" && !p.open) p.open = true;
+  if(inner){ const d = c.querySelector(inner); if(d && d.tagName === "DETAILS") d.open = true; }
+  const t = (inner && c.querySelector(inner)?.closest(".lf-wrap, details")?.previousElementSibling?.previousElementSibling) || c;
+  requestAnimationFrame(() => setTimeout(() => scrollTo({top: t.getBoundingClientRect().top + scrollY - 84, behavior: "smooth"}), 60));
 }
 /* "4 of 14 lifts spinning": one line under the answer, straight from Mt. Bachelor's lift report. Only while lifts run. */
 function liftLineHTML(L){
