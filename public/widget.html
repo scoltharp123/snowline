@@ -14,9 +14,9 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--surface-100);bor
 </style></head><body><main>
 <a href="/">‹ Snowline</a>
 <h1>Snowline on your Home Screen</h1>
-<p class="sub">A small widget with last night's snow and what's coming, at the base. Free, using the free Scriptable app. About two minutes to set up.</p>
+<p class="sub">Last night's snow, tomorrow's, and the avalanche center's danger rating. Free, using the free Scriptable app. About two minutes to set up.</p>
 
-<div class="card prev"><div class="w"><b>Mt. Bachelor</b><div><div class="n">4″</div><small>last 24 h · snow plot ✓</small></div><small>Today 1″ · Tmrw 3″<br>Next: 3–6″ Thu</small></div>
+<div class="card prev"><div class="w"><b>Mt. Bachelor</b><div><div class="n">4″</div><small>last 24 h · snow plot ✓</small></div><small>Tmrw 3″<br><span style="color:#f7941e">Avy 3 · Considerable</span></small></div>
 <div class="muted">The numbers come from the same forecast the app shows at the base, and the measured snow from Mt. Bachelor's snow plot. It refreshes on its own every so often (iPhone decides exactly when).</div></div>
 
 <div class="card"><h2>1. Pick your spot</h2>
@@ -44,10 +44,9 @@ const big = r.plot ? inch(r.plot.new24) : r.forecast ? inch(r.forecast.v[0]) : "
 const n = w.addText(big); n.font = Font.heavySystemFont(30); n.textColor = Color.white();
 const s = w.addText(r.plot ? "last 24 h · snow plot ✓" : "today at the base"); s.font = Font.systemFont(10.5); s.textColor = new Color("#9fb0cc");
 w.addSpacer(6);
-if (r.forecast) {
-  const f = r.forecast; const a = w.addText((r.plot ? "Today " + inch(f.v[0]) + " · " : "") + "Tmrw " + inch(f.v[1])); a.font = Font.systemFont(11); a.textColor = new Color("#c9d4e3");
-  if (f.storm) { const b = w.addText("Next: " + f.storm); b.font = Font.systemFont(11); b.textColor = new Color("#7dd3fc"); }
-} else { const a = w.addText("Open Snowline to refresh"); a.font = Font.systemFont(10.5); a.textColor = new Color("#9fb0cc"); }
+if (r.forecast) { const a = w.addText("Tmrw " + inch(r.forecast.v[1])); a.font = Font.semiboldSystemFont(12); a.textColor = new Color("#c9d4e3"); }
+if (r.avy && r.avy.level > 0) { const AC = ["#9fb0cc", "#50b848", "#fff200", "#f7941e", "#ed1c24", "#ffffff"]; const b = w.addText("Avy " + r.avy.level + " · " + r.avy.name); b.font = Font.semiboldSystemFont(11); b.textColor = new Color(AC[r.avy.level] || "#9fb0cc"); }
+if (!r.forecast && !r.plot) { const a = w.addText("Open Snowline to refresh"); a.font = Font.systemFont(10.5); a.textColor = new Color("#9fb0cc"); }
 w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
 Script.setWidget(w); Script.complete();`;
 const sel = document.getElementById("spot"), code = document.getElementById("code"), btn = document.getElementById("copy");

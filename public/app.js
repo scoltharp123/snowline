@@ -2048,23 +2048,51 @@ async function openMorning(){
     <div class="am-b">
       ${head? `<div class="am-h"><div><b>${esc(head)}</b><span>${esc(why)}</span></div><span class="v-sc">${chip}</span></div>` : ""}
       <div class="am-l">
-        ${n24? row(ICONS.snow, "Last 24 h", `${fmtSnow(n24[0], 0)} <small>${n24[1]}</small>`) : ""}
+        ${n24? row(ICONS.snow, "Last 24 h", `${fmtSnow(n24[0], 0)} <small>· ${n24[1]}</small>`) : ""}
         ${row(ICONS.thermo, "Temperature", `${fmtT(c.Te)} now${q9?.c? ` → ${fmtT(q9.c.Te)} at 9am` : ""}`)}
-        ${w? row(ICONS.tool, "Wax", `${esc((S.mode==="classic"? w.kick : w.glide).split(" (")[0])}${S.mode==="classic"? "" : " glide"} <small>estimate</small>`) : ""}
+        ${w? row(ICONS.tool, "Wax", `${esc((S.mode==="classic"? w.kick : w.glide).split(" (")[0])}${S.mode==="classic"? "" : " glide"} <small>· estimate</small>`) : ""}
         ${groomV? row(ICONS.ski, nordic? "Grooming" : "Lifts", esc(groomV), nordic && np? `<button class="am-go" data-np="${np}">Live map ›</button>` : "") : ""}
         <div id="amRoad">${DRIVE_SPOTS.includes(L0.name) || OREGON(L0.name)? row(ICONS.car, "Road", `<span class="muted">Checking ODOT…</span>`) : ""}</div>
       </div>
-      <button class="btn am-open" type="button">Open the full forecast</button>
+      <div class="row am-btns"><button class="btn primary am-share" type="button">Share picture</button><button class="btn am-open" type="button">Full forecast</button></div>
     </div>`;
   const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
   d.querySelector(".np-x").onclick = d.querySelector(".am-open").onclick = () => history.state?.am? history.back() : close();
   d.querySelectorAll(".am-go").forEach(b => b.onclick = () => npOpen(b.dataset.np));
+  d.querySelector(".am-share").onclick = () => shareMorning(d, L0, chip);
   history.pushState({...(history.state||{}), am:1}, ""); addEventListener("popstate", close);
   document.body.appendChild(d); document.body.style.overflow = "hidden";
   if(OREGON(L0.name)){ try{ const r = await api(`/roads?spot=${encodeURIComponent(L0.name)}&lat=${L0.lat}&lon=${L0.lon}`); const st = (r?.stations||[])[0], el = d.querySelector("#amRoad"); if(!el) return;
     el.innerHTML = st? row(ICONS.car, "Road", st.restriction? `<b class="am-w">${esc(st.restriction)}</b>` : `${esc(st.comments || "No restrictions")}${isNum(st.tempC)? ` · ${fmtT(st.tempC)}` : ""}`, `<button class="am-go" data-road>Drive ›</button>`) : r?.configured? row(ICONS.car, "Road", "No restrictions reported") : "";
     const rb = el.querySelector("[data-road]"); if(rb) rb.onclick = () => { d.querySelector(".np-x").click(); setTimeout(() => { const g = $("#roadCard"); g?.closest("details")?.setAttribute("open", ""); g?.scrollIntoView({behavior:"smooth", block:"start"}); }, 300); };
   }catch(e){ d.querySelector("#amRoad").innerHTML = ""; } }
+}
+// The morning card as one tall picture for the group text: drawn from the card's own rows, so it says exactly what the card says.
+async function shareMorning(d, L0, chip){
+  const btn = d.querySelector(".am-share"); btn.disabled = true;
+  try{
+    const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#0f1a2b"); bg.addColorStop(1, "#06090f"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const F = (w, s) => `${w} ${s}px Inter, -apple-system, system-ui, sans-serif`, txt = (t, x, y, f, c, al = "left") => { g.font = f; g.fillStyle = c; g.textAlign = al; g.fillText(t, x, y); };
+    const fit = (t, f, max) => { g.font = f; while(t.length > 3 && g.measureText(t).width > max) t = t.slice(0, -2) + "…"; return t; };
+    txt("SNOWLINE", 80, 120, F(700, 30), "#7dd3fc"); txt(new Date().toLocaleDateString([], {weekday:"long", month:"short", day:"numeric"}), W-80, 120, F(500, 30), "#9fb0cc", "right");
+    txt(fit(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""), F(800, 76), W-160), 80, 230, F(800, 76), "#ffffff");
+    const head = d.querySelector(".am-h b")?.textContent || "", why = d.querySelector(".am-h span:not(.v-sc)")?.textContent || "", sc = (chip||"").replace(/<[^>]+>/g, "").trim();
+    let y = 300;
+    if(head){ g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.roundRect(60, y, W-120, 200, 32); g.fill();
+      txt(fit(head, F(700, 54), W-360), 100, y+90, F(700, 54), "#fff"); txt(fit(why, F(500, 34), W-360), 100, y+150, F(500, 34), "#a3aebd");
+      if(sc){ txt(sc.split("/")[0], W-110, y+120, F(800, 88), "#7dd3fc", "right"); } y += 240; }
+    d.querySelectorAll(".am-r").forEach(r => { const k = r.querySelector(".am-k")?.textContent?.trim(), v = r.querySelector(".am-v")?.textContent?.replace(/\s+/g, " ").trim(); if(!k || !v || /Checking/.test(v)) return;
+      g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(80, y, W-160, 2); y += 78; txt(k.toUpperCase(), 80, y, F(600, 26), "#7f8a9b"); txt(fit(v, F(600, 40), W-420), W-80, y, F(600, 40), "#eef2f7", "right"); y += 30; });
+    txt("snowline-forecast.netlify.app", W/2, H-80, F(500, 30), "#64728a", "center");
+    const blob = await new Promise(r => cv.toBlob(r, "image/png")), file = new File([blob], "snowline-morning.png", {type:"image/png"});
+    const send = async () => { try{
+        if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file], text: `${SHORT_NAMES[L0.name] || L0.name} this morning · Snowline`});
+        else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast("Picture saved"); }
+      }catch(e){ if(e?.name !== "AbortError") toast("Couldn't open sharing"); } };
+    await send(); btn.onclick = send;
+  }catch(e){ toast("Couldn't make the picture"); }
+  btn.disabled = false;
 }
 /* Full-screen radar loop around the spot: the same RainViewer radar as the Maps tab, the last two hours plus its short nowcast. */
 async function radarView(){
@@ -4064,6 +4092,7 @@ function renderBC(){
     <p class="muted" style="font-size:12px;margin:8px 0 0">Model estimates for the summit (${fmtEl(L0.top/FT)}), not observations. Wind-loading notes describe where wind moves snow, not where avalanches will or won't happen.</p>
     <div class="grp">Your day · ${dayLabel(F.day)}</div>
     <p style="margin:4px 0 12px;line-height:1.5">${tour.join(" · ")}.</p>
+    ${/^Mt\. Bachelor/.test(L0.name)? `<a class="bc-up" href="https://www.mtbachelor.com/the-mountain/resort-policies-safety/uphill-travel/" target="_blank" rel="noopener"><span><b>Skinning up Bachelor?</b><small>Free Uphill & Common Corridor Pass + armband · designated routes only</small></span><em>Routes ›</em></a>` : ""}
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="bcMap">${ico(ICONS.map)} Slope angle & wind-loading map</button></div>`;
   $("#bcWhy").onclick = () => bcAcknowledge(true);
   $("#bcMap").onclick = () => { ["lySlope","lyWind","lyAvy"].forEach(id=>document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.add("on")); location.hash = "maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([L0.lat, L0.lon], 13); applyLayers(); } }, 400); };
@@ -6102,10 +6131,12 @@ function trustRecord(){ const v = extrasFor(S.loc).verify; if(!v) return null;
   const R = v.record; if(R?.storms >= 3) return {w: R.within, n: R.storms, vs: "the snow gauge"};
   return null; }
 function renderTrust(){
-  const el = $("#trustLine"); if(!el || !S.loc) return; const r = trustRecord(); if(!r){ el.innerHTML = ""; return; }
+  const el = $("#trustLine"); if(!el || !S.loc) return; const r = trustRecord(), lv = learned();
+  const lead = lv?.best && (lv.wetDays||0) >= 5? MODELS.find(m=>m.id===lv.best)?.name : null;
+  if(!r){ el.innerHTML = lead? `<a class="trust trust-top" href="/accuracy.html">${ico(ICONS.target)} <span><b>${esc(lead)}</b> has led here lately</span> <i>›</i></a>` : ""; return; }
   const pct = r.w / r.n, ic = ico(pct >= .7? ICONS.target : ICONS.chart);
   const fx = extrasFor(S.loc).verify?.resort?.fix, tuned = S.learnOn && fx && Math.abs(fx-1) >= 0.03? ` · tuned ${fx>1? "+" : "−"}${Math.round(Math.abs(fx-1)*100)}% to match` : "";
-  el.innerHTML = `<button class="trust trust-top" type="button">${ic} <span><b>${r.w} of ${r.n} storms</b> within 2″ of ${esc(r.vs)}${tuned}</span> <i>›</i></button>`;
+  el.innerHTML = `<button class="trust trust-top" type="button">${ic} <span><b>${r.w} of ${r.n} storms</b> within 2″ of ${esc(r.vs)}${tuned}${lead? ` · ${esc(lead)} leads` : ""}</span> <i>›</i></button>`;
   el.querySelector("button").onclick = () => { const d = document.querySelector('details[data-sec="g-acc"]'); if(d){ d.open = true; setTimeout(()=>$("#trackCard")?.scrollIntoView({behavior:"smooth", block:"start"}), 350); } };
 }
 
