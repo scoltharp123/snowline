@@ -3321,10 +3321,12 @@ const GROOM_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meis
 function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc || isAlp()) return;
   if(groomTop()){ const D = extrasFor(S.loc).groom?.nordic, bach = S.loc.name.startsWith("Mt. Bachelor");
     const fresh = D?.latest && new Date(D.latest).toDateString() === new Date().toDateString();
-    const txt = bach? (D?.groomed? `<b>Groomed ${D.latest? grWhen(D.latest) : ""}</b> · ${D.groomed}/${D.total}` : D? `<b>No trails marked groomed</b>` : "") : `<b>Live grooming map</b>`;
+    // Bachelor Nordic posts grooming on Nordic Pulse; its own trail feed often isn't updated, so an empty feed means
+    // "not posted there", never "not groomed".
+    const txt = bach && D?.groomed? `<b>Groomed ${D.latest? grWhen(D.latest) : ""}</b> · ${D.groomed}/${D.total}` : `<b>Live grooming map</b>`;
     if(!txt){ el.innerHTML = ""; return; }
     el.innerHTML = `<button class="v-sub gr-l" type="button"><span class="ico">${ico(ICONS.ski,16)}</span><span class="vs-t">${txt}</span><span class="gr-np">Map ›</span></button>`;
-    el.querySelector("button").onclick = () => $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    el.querySelector("button").onclick = () => { const u = NP_PAGES[S.loc.name]; if(!(bach && D?.groomed) && u) npOpen(u); else $("#groomCard")?.scrollIntoView({behavior:"smooth", block:"start"}); }; return; }
   const np = NP_PAGES[S.loc.name], D = extrasFor(S.loc).groom?.nordic;
   const txt = D?.groomed? `<b>${D.groomed} of ${D.total} groomed</b>${D.latest? ` · ${ago(D.latest)}` : ""}` : np? `<b>Live grooming map</b>` : "";
   if(!txt){ el.innerHTML = ""; return; }
@@ -3350,7 +3352,8 @@ function renderGroomTop(card, G){
     const row = x => `<div class="gt-r"><span class="gt-t"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}</small></span><span class="gt-w">${x.updated? grWhen(x.updated) : ""}</span></div>`;
     list = `<div class="gt-l">${top.map(row).join("")}</div>${T.length > 5? `<details class="gt-more"><summary>All ${T.length} groomed trails</summary><div class="gt-l">${T.slice(5).map(row).join("")}</div></details>` : ""}`;
   } else if(bach && D && !D.groomed){
-    head = `<p class="muted" style="margin:0">${D.total? "No trails marked groomed in Mt. Bachelor's report right now." : "Mt. Bachelor hasn't posted Nordic grooming yet. It shows here once the Nordic Center is running."}</p>`;
+    // Not "not groomed": Bachelor Nordic reports grooming through Nordic Pulse, and its website trail feed is often left blank.
+    head = `<p class="gt-sub">Bachelor Nordic posts grooming on Nordic Pulse. Its website feed hasn't marked any trails today, which doesn't mean they weren't groomed. Check the live map.</p>`;
   } else if(bach && G?.error){
     head = `<p class="muted" style="margin:0">Couldn't reach Mt. Bachelor's trail report. <a href="${G.link}" target="_blank" rel="noopener">Open it ↗</a></p>`;
   } else if(!bach){
@@ -3358,11 +3361,11 @@ function renderGroomTop(card, G){
   }
   card.innerHTML = `<div class="card-h"><h2>Grooming</h2>${bach && G?.link? `<a class="muted" href="${G.link}" target="_blank" rel="noopener">Mt. Bachelor ↗</a>` : `<a class="muted" href="https://meissnernordic.org/" target="_blank" rel="noopener">Meissner ↗</a>`}</div>
     ${head}${list}
-    ${bach && D?.all?.length? `<div class="grp gt-map">Groomed trails</div><div class="gm-w"><div class="gm" id="grMap"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div></div></div>
+    ${bach && D?.groomed && D?.all?.length? `<div class="grp gt-map">Groomed trails</div><div class="gm-w"><div class="gm" id="grMap"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div></div></div>
       <div class="gm-leg"><span><i class="gm-k now"></i>Today</span><span><i class="gm-k old"></i>Earlier</span><span><i class="gm-k off"></i>Not marked groomed</span></div><div class="gm-last" id="grLast"></div>` : ""}
     ${npEmbed(name)}
-    <div class="muted" style="font-size:11px;margin-top:8px">${bach && D?.all?.length? "Grooming from Mt. Bachelor's own trail report, drawn on OpenStreetMap trails. Live tracks embedded from Nordic Pulse." : "Live tracks embedded from Nordic Pulse, as Meissner Nordic's groomers post them."}</div>`;
-  wireNP(card); if(bach && D?.all?.length) renderGroomMap(D);
+    <div class="muted" style="font-size:11px;margin-top:8px">${bach && D?.groomed? "Grooming from Mt. Bachelor's website trail feed, drawn on OpenStreetMap trails. The live Nordic Pulse map is what the Nordic Center itself posts." : bach? "" : "Live tracks embedded from Nordic Pulse, as Meissner Nordic's groomers post them."}</div>`;
+  wireNP(card); if(bach && D?.groomed && D?.all?.length) renderGroomMap(D);
 }
 /* Snowline's own groomed-trails map for Mt. Bachelor Nordic: each trail line from OpenStreetMap, lit by Mt. Bachelor's
    trail report (groomed today / earlier / not marked). Names are matched loosely ("Woody's Way" = "Woody's Way Loop");
@@ -3420,7 +3423,8 @@ function renderGroom(){
   const kinds = Object.entries(D.kinds||{}).map(([k,n])=>`<span class="chip-s">${esc(k.replace(/ And /g," & "))} · ${n}</span>`).join("");
   const head = D.groomed ? `<div class="gr-big"><b class="num">${D.groomed}</b><span>of ${D.total} ${nordic? "trails" : "runs"} groomed${D.latest? `<br><small>last update ${ago(D.latest)}</small>` : ""}</span></div>`
     : D.preseason ? `<p class="muted" style="margin:4px 0">Mt. Bachelor hasn't posted ${nordic? "Nordic trail" : "run"} grooming yet. It shows here once the mountain opens.</p>`
-    : `<p class="muted" style="margin:4px 0">No ${nordic? "trails" : "runs"} marked groomed right now${D.open? ` · ${D.open} open` : ""}.</p>`;
+    : nordic? `<p class="muted" style="margin:4px 0">Bachelor Nordic posts grooming on Nordic Pulse; its website feed hasn't marked any trails.</p>`
+    : `<p class="muted" style="margin:4px 0">No runs marked groomed right now${D.open? ` · ${D.open} open` : ""}.</p>`;
   const npHere = nordic && NP_PAGES[S.loc.name];
   // Before opening day: one clear line instead of "0 of 12 lifts" and a list of closed lifts.
   const pill = statusPill(extrasFor(S.loc).report), opens = pill.match(/Opening ([^<]+)/)?.[1];
