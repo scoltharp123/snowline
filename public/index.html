@@ -782,7 +782,7 @@ details.sec > summary .ttl{font-size:18px}details.sec > summary .sv{font-size:13
 .np-c{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);margin-top:8px}.np-c a{color:var(--precip-snow);text-decoration:none}
 .np-live{width:7px;height:7px;border-radius:50%;background:var(--quality-good);box-shadow:0 0 0 0 color-mix(in srgb,var(--quality-good) 60%,transparent);animation:npPulse 2s infinite}
 @keyframes npPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--quality-good) 55%,transparent)}70%{box-shadow:0 0 0 7px color-mix(in srgb,var(--quality-good) 0%,transparent)}100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--quality-good) 0%,transparent)}}
-.np-sheet{position:fixed;inset:0;z-index:9999;background:var(--surface-100);display:flex;flex-direction:column;padding-top:var(--sat)}
+.np-sheet{position:fixed;inset:0;z-index:9999;padding-bottom:var(--sab,0px);background:var(--surface-100);display:flex;flex-direction:column;padding-top:var(--sat)}
 .np-sheet iframe{flex:1;width:100%;border:0;opacity:0;transition:opacity .4s}.np-sheet.ok iframe{opacity:1}.np-sheet .np-ph{top:56px}.np-sheet.ok .np-ph{opacity:0}
 .np-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:18px;border-bottom:1px solid var(--line)}.np-bar span{display:flex;gap:16px;align-items:center}.np-bar a{color:var(--precip-snow);font-size:13px;text-decoration:none}
 .np-bar button{background:var(--glacier);color:var(--glacier-ink);border:0;border-radius:999px;padding:8px 16px;font-weight:600;font-size:15px}
@@ -1111,6 +1111,23 @@ details.gt-more .gt-l{margin-top:6px}
 /* Polish pass (Dec 2026) */
 .answer .v-sc .sc{font-size:24px!important;padding:6px 10px!important;letter-spacing:-.02em}
 .answer .v-main b{font-size:22px;letter-spacing:-.01em}
+.npl{position:relative;margin-top:14px;height:260px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,var(--surface-200),var(--surface-100));cursor:pointer;-webkit-tap-highlight-color:transparent;isolation:isolate}
+.npl iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .5s}
+.npl.ok iframe{opacity:1}.npl.ok .np-ph{opacity:0}.npl.slow .np-ph span::after{content:" Tap to open it full screen."}
+.npl::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 60%,color-mix(in srgb,var(--surface-100) 55%,transparent))}
+.npl-b{position:absolute;top:10px;left:10px;z-index:2;display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:color-mix(in srgb,var(--surface-100) 82%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font:600 12px var(--font-text);color:var(--text)}
+.npl .np-tap{z-index:2;font-size:14px;padding:9px 16px}
+.npl:active .np-tap{transform:translateX(-50%) scale(.96)}
+.npl:focus-visible{outline:2px solid var(--glacier);outline-offset:2px}
+.np-sheet{animation:npIn .26s cubic-bezier(.2,.8,.2,1)}.np-sheet.out{animation:npOut .22s ease-in forwards}
+@keyframes npIn{from{transform:translateY(24px);opacity:0}}@keyframes npOut{to{transform:translateY(24px);opacity:0}}
+.np-body{position:relative;flex:1;display:flex}.np-body iframe{flex:1}.np-sheet .np-body .np-ph{top:0}
+.np-sheet .np-ph a{color:var(--precip-snow);pointer-events:auto}
+.np-ar,.np-vw{display:flex;gap:6px;padding:10px 16px 0}.np-vw{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.np-ar button,.np-vw button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface-200);color:var(--text-2);font:600 14px var(--font-text)}
+.np-vw button{min-height:36px;border-radius:999px;font-size:13px;position:relative}.np-vw button::after{content:"";position:absolute;inset:-4px 0}
+.np-ar button[aria-selected=true]{background:color-mix(in srgb,var(--glacier) 22%,var(--surface-200));border-color:var(--glacier);color:var(--text)}
+.np-vw button[aria-selected=true]{background:var(--text);color:var(--surface-100);border-color:var(--text)}
 .np-tile{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:14px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,color-mix(in srgb,var(--glacier) 14%,var(--surface-200)),var(--surface-200));color:var(--text);text-align:left;font:inherit;cursor:pointer}
 .np-tile:active{transform:scale(.99)}
 .np-ic{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--glacier) 22%,transparent);color:var(--glacier)}

@@ -3235,22 +3235,64 @@ function renderGlide(){
 
 /* ---------- Nordic Pulse live grooming, shown as Nordic Pulse's own page inside Snowline (nothing copied or stored) ---------- */
 const NP_PAGES = { "Meissner Nordic (Bend), OR": "https://nordic-pulse.com/ski-areas/US/OR/Meissner-Sno-Park", "Elk Lake Resort (Nordic), OR": "https://nordic-pulse.com/ski-areas/US/OR/Elk-Lake-Resort", "Mt. Bachelor Nordic Center, OR": "https://nordic-pulse.com/ski-areas/US/OR/Mt-Bachelor-Nordic-Center" };
+/* Nordic Pulse's own embed mode (the one ski areas use on their websites: ?embed=true&header=false&footer=false).
+   Snowline only shows their page as they publish it; it never reads or stores anything from it. */
+const NP_BEND = ["Mt. Bachelor Nordic Center, OR", "Meissner Nordic (Bend), OR", "Elk Lake Resort (Nordic), OR"];
+const NP_SHORT = { "Mt. Bachelor Nordic Center, OR": "Bachelor", "Meissner Nordic (Bend), OR": "Meissner", "Elk Lake Resort (Nordic), OR": "Elk Lake" };
+const npDark = () => document.documentElement.dataset.theme !== "light";
+function npUrl(name, view){ const u = NP_PAGES[name]; if(!u) return "";
+  return `${u}${view==="trails"? "/trails" : view==="report"? "" : "/map"}?embed=true&header=false&footer=false${npDark()? "&dark=true" : ""}`; }
+function npName(u){ return Object.keys(NP_PAGES).find(k => NP_PAGES[k] === u || u === k) || null; }
 function npEmbed(name){
-  const u = NP_PAGES[name]; if(!u) return "";
-  // A tile, not an inline frame: on a phone the embedded page opens on Nordic Pulse's photo and cookie banner, not the map.
-  // Tapping opens their live map full screen, exactly as they publish it.
-  return `<button class="np-tile" type="button" data-np="${u}"><span class="np-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><i class="np-live"></i></span><span><b>Live groomer map</b><small>GPS tracks from the groomers · Nordic Pulse</small></span><em>Open ›</em></button>`;
+  if(!NP_PAGES[name]) return "";
+  // A live preview of the groomer map: loads when it scrolls into view, can't trap the page's scroll, tap to explore.
+  return `<div class="npl" data-npn="${esc(name)}" role="button" tabindex="0" aria-label="Open the live groomer map">
+    <div class="np-ph"><div class="spin"></div><span>Loading the live groomer map…</span></div>
+    <iframe data-src="${npUrl(name,"map")}" title="Live groomer map from Nordic Pulse" tabindex="-1" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <span class="npl-b"><i class="np-live"></i>Live groomer map</span>
+    <span class="np-tap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Explore map &amp; trails</span>
+  </div><div class="np-c"><span>GPS tracks from the groomers, shown as <a href="${NP_PAGES[name]}" target="_blank" rel="noopener">Nordic Pulse</a> publishes them</span></div>`;
 }
 let npIO = null;
-function wireNP(root){ root.querySelectorAll(".np-tile").forEach(b => { b.onclick = () => npOpen(b.dataset.np); }); }
-function npOpen(u){
+let npPre = false;
+function wireNP(root){
+  if(!npPre && root.querySelector(".npl")){ npPre = true; const l = document.createElement("link"); l.rel = "preconnect"; l.href = "https://nordic-pulse.com"; document.head.appendChild(l); }
+  root.querySelectorAll(".np-tile").forEach(b => { b.onclick = () => npOpen(b.dataset.np); });
+  root.querySelectorAll(".npl").forEach(el => {
+    const go = () => npOpen(el.dataset.npn); el.onclick = go; el.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
+    const fr = el.querySelector("iframe"), load = () => { if(fr.src) return; fr.src = fr.dataset.src;
+      const t = setTimeout(() => { if(!el.classList.contains("ok")) el.classList.add("slow"); }, 15000);
+      fr.onload = () => { clearTimeout(t); el.classList.remove("slow"); el.classList.add("ok"); }; };
+    if(!("IntersectionObserver" in window)) return load();
+    npIO = npIO || new IntersectionObserver(es => es.forEach(x => { if(x.isIntersecting){ npIO.unobserve(x.target); x.target._npl?.(); } }), {rootMargin:"400px 0px"});
+    el._npl = load; npIO.observe(el);
+  });
+}
+function npOpen(nameOrUrl){
+  let name = npName(nameOrUrl) || nameOrUrl; if(!NP_PAGES[name]) return;
+  let view = store.get("npView", "map"); if(!["map","trails","report"].includes(view)) view = "map";
+  const near = NP_BEND.includes(name)? NP_BEND.filter(n => NP_PAGES[n]) : [name];
   const d = document.createElement("div"); d.className = "np-sheet";
-  d.innerHTML = `<div class="np-bar"><b>Live grooming</b><span><a href="${u}" target="_blank" rel="noopener">Open in Nordic Pulse ↗</a><button aria-label="Close">Done</button></span></div><div class="np-ph"><div class="spin"></div><span>Loading live grooming…</span></div><iframe src="${u}" title="Live grooming map from Nordic Pulse"></iframe>`;
-  const fr = d.querySelector("iframe"); fr.onload = () => d.classList.add("ok");
-  const close = () => { d.remove(); document.body.style.overflow = ""; removeEventListener("popstate", close); };
-  d.querySelector("button").onclick = () => history.state?.np? history.back() : close();
+  d.innerHTML = `<div class="np-bar"><b>Live grooming</b><span><a class="np-ext" target="_blank" rel="noopener">Nordic Pulse ↗</a><button class="np-x" aria-label="Close">Done</button></span></div>
+    ${near.length > 1? `<div class="np-ar" role="tablist" aria-label="Area">${near.map(n => `<button role="tab" data-n="${esc(n)}">${NP_SHORT[n] || esc(n)}</button>`).join("")}</div>` : ""}
+    <div class="np-vw" role="tablist" aria-label="View"><button role="tab" data-v="map">Map</button><button role="tab" data-v="trails">Trails</button><button role="tab" data-v="report">Report</button></div>
+    <div class="np-body"><div class="np-ph"><div class="spin"></div><span>Loading live grooming…</span></div><iframe title="Live grooming from Nordic Pulse"></iframe></div>`;
+  const fr = d.querySelector("iframe"), ph = d.querySelector(".np-ph span");
+  const show = () => {
+    d.classList.remove("ok"); ph.textContent = "Loading live grooming…";
+    d.querySelectorAll(".np-ar button").forEach(b => b.setAttribute("aria-selected", b.dataset.n === name));
+    d.querySelectorAll(".np-vw button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === view));
+    d.querySelector(".np-ext").href = NP_PAGES[name];
+    const t = setTimeout(() => { if(!d.classList.contains("ok")) ph.innerHTML = `Taking a while. <a href="${NP_PAGES[name]}" target="_blank" rel="noopener">Open in Nordic Pulse ↗</a>`; }, 15000);
+    fr.onload = () => { clearTimeout(t); d.classList.add("ok"); };
+    fr.src = npUrl(name, view);
+  };
+  d.querySelectorAll(".np-ar button").forEach(b => b.onclick = () => { if(b.dataset.n === name) return; name = b.dataset.n; show(); });
+  d.querySelectorAll(".np-vw button").forEach(b => b.onclick = () => { if(b.dataset.v === view) return; view = b.dataset.v; store.set("npView", view); show(); });
+  const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
+  d.querySelector(".np-x").onclick = () => history.state?.np? history.back() : close();
   history.pushState({...(history.state||{}), np:1}, ""); addEventListener("popstate", close);
-  document.body.appendChild(d); document.body.style.overflow = "hidden";
+  document.body.appendChild(d); document.body.style.overflow = "hidden"; show();
 }
 /* ---------- Live at Meissner: the club's own station, ODOT's Wanoga Butte station, the parking-lot cam ---------- */
 function mxGroomLine(){ const m = new Date().getMonth(); return (m===11 || m<=2)? "7 days a week through March" : "Daily Dec–Mar, snow permitting"; }
@@ -3364,7 +3406,7 @@ function renderGroomTop(card, G){
     ${bach && D?.groomed && D?.all?.length? `<div class="grp gt-map">Groomed trails</div><div class="gm-w"><div class="gm" id="grMap"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div></div></div>
       <div class="gm-leg"><span><i class="gm-k now"></i>Today</span><span><i class="gm-k old"></i>Earlier</span><span><i class="gm-k off"></i>Not marked groomed</span></div><div class="gm-last" id="grLast"></div>` : ""}
     ${npEmbed(name)}
-    <div class="muted" style="font-size:11px;margin-top:8px">${bach && D?.groomed? "Grooming from Mt. Bachelor's website trail feed, drawn on OpenStreetMap trails. The live Nordic Pulse map is what the Nordic Center itself posts." : bach? "" : "Live tracks embedded from Nordic Pulse, as Meissner Nordic's groomers post them."}</div>`;
+    <div class="muted" style="font-size:11px;margin-top:8px">${bach && D?.groomed? "Grooming from Mt. Bachelor's website trail feed, drawn on OpenStreetMap trails. The live Nordic Pulse map is what the Nordic Center itself posts." : ""}</div>`;
   wireNP(card); if(bach && D?.groomed && D?.all?.length) renderGroomMap(D);
 }
 /* Snowline's own groomed-trails map for Mt. Bachelor Nordic: each trail line from OpenStreetMap, lit by Mt. Bachelor's
