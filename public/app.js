@@ -604,22 +604,22 @@ function render(){
     const hrNow = +C.time[C.nowIdx].slice(11,13), vk = hrNow >= 15 || !(sums[0] && sums[0].best) ? 1 : 0, x = sums[vk], d = days7[vk]; vDay = d;
     if(x){ const sc = x.best.avg, when = `${hl(x.best.from)}–${hl(x.best.to)}`, lab = x.best.sim.label.toLowerCase(), who = vk? "Tomorrow" : "Today";
       let rain = 0, gust = 0; for(let h=8; h<=16; h++){ const q = at(C,SIM,d,h); if(q?.c){ if(q.c.P>0.2 && (q.c.frac??1)<0.5) rain += q.c.P; gust = Math.max(gust, q.c.G||0); } }
-      const wet = rain >= 2 && sc < 6.5, gale = gust >= 72 && sc < 6.5, unGroomed = !isAlp() && /powder|fresh|new snow/.test(lab) && sc < 5 && !wet;
-      const [lvl, head] = wet? ["skip", `Skip it ${who.toLowerCase()}`] : unGroomed? ["meh", "Wait for the groomers"] : gale? ["meh", `Windy ${who.toLowerCase()}`] : sc>=8? ["go", `Go! ${who} is epic`] : sc>=6.5? ["go", `Worth it ${who.toLowerCase()}`] : sc>=5? ["ok", `Good day ${who.toLowerCase()}`] : sc>=3.5? ["meh", `Fair ${who.toLowerCase()}`] : ["skip", `Skip it ${who.toLowerCase()}`];
-      const why = wet? `rain at ${fmtEl(e)}` : unGroomed? `ungroomed new snow is slow going · best ${when}` : gale? `gusts to ${fmtWind(gust)} ${windU()}, ${lab}` : `${lab}, best ${when}`;
-      if(wet) callouts = callouts.filter(c => !c.includes('class="callout rain"'));   // the call already says rain
-      // the score moving since your last look (45 min+): a small arrow beside it
-      let dl = ""; try{ const sk = "scLook:" + S.loc.name + "|" + S.mode + "|" + d, now = Date.now(); let o = store.get(sk, null);
-        if(!o) o = {t: now, v: sc}; else if(now - o.t >= 45*60e3) o = {t: now, v: sc, pt: o.t, pv: o.v}; else o.v = sc; store.set(sk, o);
-        if(isNum(o.pv) && Math.abs(sc - o.pv) >= 0.3) dl = `<span class="v-dl ${sc > o.pv? "up" : "dn"}" title="Since you last looked">${sc > o.pv? "↑" : "↓"} ${Math.abs(sc - o.pv).toFixed(1)}</span>`; }catch(err){}
-      verdict = `<div class="verdict v-${lvl}"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${head}</b><em>${why[0].toUpperCase()+why.slice(1)}${dl}</em></span><span class="v-sc" data-tip="quality" role="button" aria-label="What the ski score means">${scoreChip(sc)}</span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${S.mode!=="bc"? `<div id="grLine"></div>` : ""}</div>`; }
+      // Conditions, not a verdict: what the surface will be, and the facts that shape the day. No score, no "go".
+      const wet = rain >= 2, gale = gust >= 72, cd = C.consDays[C.days.indexOf(d)] || {}, hi = isNum(cd.tmaxD)? cd.tmaxD : null;
+      const cap = t => t? t[0].toUpperCase() + t.slice(1) : t;
+      const head = wet? `Rain at ${fmtEl(e)}` : gale? `Windy ${who.toLowerCase()}` : cap(x.best.sim.label);
+      const facts = [`Forecast ${who.toLowerCase()}`, wet? lab : `best ${when}`, gale? `gusts to ${fmtWind(gust)} ${windU()}` : "", hi!=null? `high ${fmtT(hi)}` : ""].filter(Boolean);
+      const why = facts.join(" · ");
+      if(wet) callouts = callouts.filter(c => !c.includes('class="callout rain"'));   // the headline already says rain
+      verdict = `<div class="verdict v-info"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${esc(head)}</b><em>${why}</em></span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${S.mode!=="bc"? `<div id="grLine"></div>` : ""}</div>`; }
   }
+  // the best window this week when it's on another day: a time to aim for, never a number
   if(verdict && bestK>=0 && days7[bestK]!==vDay){ const b = sums[bestK];
-    verdict = verdict.replace(/<\/div>$/, `<div class="v-sub"><svg width="12" height="12" viewBox="0 0 24 24" fill="${tk("signal-warn")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="vs-t">Best this week: <b>${(l=>/\d/.test(l)? new Date(days7[bestK]+"T12:00").toLocaleDateString([], {weekday:"short"}) : l)(dayLabel(days7[bestK]))}</b> ${hl(b.best.from)}–${hl(b.best.to)}</span>${scoreChip(b.best.avg)}</div></div>`); bestK = -1; }
-  if(bestK>=0 && callouts.length<2 && S.mode!=="bc" && days7[bestK]!==vDay){ /* no "best day" in Tour mode: a snow score is not a reason to enter avalanche terrain */ const b=sums[bestK]; callouts.push(`<div class="callout quiet best"><svg width="15" height="15" viewBox="0 0 24 24" fill="${tk("signal-warn")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="bt"><b>Best day: ${dayLabel(days7[bestK])}</b> · ${hl(b.best.from)}–${hl(b.best.to)} · ${b.best.sim.label.toLowerCase()}</span>${scoreChip(b.best.avg)}${tipI("best")}</div>`); }
+    verdict = verdict.replace(/<\/div>$/, `<div class="v-sub"><svg width="12" height="12" viewBox="0 0 24 24" fill="${tk("glacier")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="vs-t">Best this week: <b>${(l=>/\d/.test(l)? new Date(days7[bestK]+"T12:00").toLocaleDateString([], {weekday:"short"}) : l)(dayLabel(days7[bestK]))} ${hl(b.best.from)}–${hl(b.best.to)}</b> · ${esc(b.best.sim.label.toLowerCase())}</span></div></div>`); }
+  bestK = -1;
   S.bestDay = bestK>=0 ? days7[bestK] : null;
 
-  const quality = C.days.map(d=>{ const x = daySummary(C,SIM,d); return x? x.best.avg : null; });
+  const quality = C.days.map(() => null);   // no quality score on the bars
   const slNow = C.cons[C.nowIdx]?.sl;
   const LV = learned();
   const sv = { models: LV? `Tuned to ${LV.station.name} · ${MODELS.find(m=>m.id===LV.best)?.name||""} leads` : `${Object.keys(D.models).length} models · ${conf.label}`, elev:`Snow level ${fmtEl(slNow)}`, outlook:"Weeks 1–5 · season · 6 months", avy:S.avyLabel||"", hourly:"5 days", wax:"" };
@@ -644,7 +644,7 @@ function render(){
   ${(()=>{ try{ return quickLinksHTML(); }catch(err){ return ""; } })()}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <section class="card" id="snowCard">
-    <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+    <div class="card-h"><h2>Snow Summary</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr"><span id="trendTag"></span>${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
@@ -655,7 +655,6 @@ function render(){
     ${(isAlp() || S.mode==="bc")? (()=>{ try{ return elevStripHTML(); }catch(err){ return ""; } })() : ""}
     ${(()=>{ try{ return D.ensPending? "" : plumeHTML(C, e); }catch(err){ return ""; } })()}
     ${(()=>{ try{ return tuneLine(); }catch(e){ return ""; } })()}
-    <div class="qkey" aria-label="Ski quality colors">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}<span><i style="background:${tk("line")}"></i>Fair or worse</span></div>
     <button class="fx-open" id="fxOpen" type="button" aria-label="Open all model charts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg><span><b>All model charts</b><small>Snow, snow level, temps, wind</small></span><i>›</i></button>
     </details>
   </section>
@@ -939,7 +938,7 @@ function renderHourStrip(C, SIM){
       <div class="hc-p" style="border-color:${pc==null? "transparent" : pc>=20?PT[ty==="none"?"snow":ty]:tk("line")};color:${pc>=20?PT[ty==="none"?"snow":ty]:"var(--mute)"}">${pc==null? "&nbsp;" : pc+"%"}</div>
       <div class="hc-i" style="color:${ty==="none"?tk("text"):PT[ty]}">${wxIcon(c, hr, 24)}</div><div class="hc-v">${fmtT(c.Te)}</div>
       ${c.snow>=0.05? `<div class="hc-s">${fmtSnow(c.snow,1)}</div>`:`<div class="hc-s muted">&nbsp;</div>`}
-      <div class="hc-w">${compass(c.WD)}${fmtWind(c.W)}</div>${(q => isNum(q)? `<div class="hc-q" style="color:${scoreColor(q)};background:${scoreColor(q)}1f">${q.toFixed(1)}</div>` : `<div class="hc-q off"></div>`)(hr >= 7 && hr <= 17 && SIM?.[i]? scoreOf(SIM[i]) : null)}</div>`;
+      <div class="hc-w">${compass(c.WD)}${fmtWind(c.W)}</div>${(q => isNum(q)? `<div class="hc-q" style="color:${scoreColor(q)};background:${scoreColor(q)}1f">${q.toFixed(1)}</div>` : `<div class="hc-q off"></div>`)(null)}</div>`;
   }
   const hs = $("#hourStrip"); hs.innerHTML = h;
   // tap an hour for the short story: surface, score, what's falling, wind
@@ -994,7 +993,7 @@ function renderDailyList(C, SIM){
       <div class="dl-x" id="dx-${d}">${S.selDay===d? "" : ""}</div>`;
   }).join("");
   const nDays = C.days.filter((d,k)=>C.consDays[k].n).length;
-  $("#dailyList").innerHTML = `<div class="dl-h"><span></span><span>High / low</span><span></span><span>Ski</span><span>Snow</span></div>` + rows
+  $("#dailyList").innerHTML = `<div class="dl-h"><span></span><span>High / low</span><span></span><span></span><span>Snow</span></div>` + rows
     + (nDays > 7? `<button class="link dl-all" id="dlAll">${S.allDays? "Show 7 days" : `Show all ${nDays} days`}</button>` : "");
   const da = $("#dlAll"); if(da) da.onclick = () => { S.allDays = !S.allDays; renderDailyList(C, SIM); if(!S.allDays) $("#dailyList").scrollIntoView({block:"nearest"}); };
   document.querySelectorAll("#dailyList .dl-day").forEach(r=>r.onclick=()=>{ const d=r.dataset.d; const was = S.selDay===d; S.selDay = was? null : d;
@@ -1032,7 +1031,7 @@ function renderDayDetail(C, SIM, el){
     <div><div class="l">Quality</div><div class="v">${ratio? `${ratio>=15?"Light & fluffy":ratio>=11?"Average":"Heavy & dense"} <small class="muted">${Math.round(ratio)}:1</small>${tipI("ratio")}` : "—"}</div></div>
     <div><div class="l">Max gust</div><div class="v">${fmtWind(cd.gmax)} ${windU()}</div></div>
     ${S.mode==="alpine"? (closedOn(d)? "" : `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span></div></div>`) : S.mode==="bc"? `<div><div class="l">Snow level</div><div class="v">${fmtEl(c.sl)}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${w?speedColor(w.speed):""}">${w? w.speed : "—"}</div></div>`}
-    ${x? `<div class="full"><div class="l">Surface · best window</div><div class="v">${x.am?`AM ${x.am.icon} ${x.am.label}`:""}${x.am&&x.pm?" → ":""}${x.pm?`PM ${x.pm.icon} ${x.pm.label}`:""}<br><b>${hl(x.best.from)}–${hl(x.best.to)}</b> ${scoreChip(x.best.avg)} · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
+    ${x? `<div class="full"><div class="l">Surface · best window</div><div class="v">${x.am?`AM ${x.am.icon} ${x.am.label}`:""}${x.am&&x.pm?" → ":""}${x.pm?`PM ${x.pm.icon} ${x.pm.label}`:""}<br><b>${hl(x.best.from)}–${hl(x.best.to)}</b> · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
     ${(()=>{ const wet = (cd.day + cd.night) >= 0.1 || (cd.rain||0) >= 1, sp = wet && isNum(sl)? slPlaces(sl) : ""; return sp? `<div class="full"><div class="l">Snow level · ~${fmtEl(sl)}</div><div class="v">${sp}</div></div>` : ""; })()}
     ${(()=>{ const an=aspectNote(C,d); return an? `<div class="full"><div class="l">${byMode("Slope aspects","Sun vs. shade")}</div><div class="v">${an.line}</div></div>` : ""; })()}
     ${w? `<div class="full"><div class="l">Wax estimate, 9am</div><div class="v">Glide: ${w.glide}${S.mode==="classic"?`<br>Kick: ${w.kick}`:""}</div></div>`:""}
@@ -1059,7 +1058,6 @@ function renderDetailedHourly(C, SIM, el){
     [`Wind ${windU()}`, i=> compass(C.cons[i].WD)+fmtWind(C.cons[i].W)],
     [`Gust ${windU()}`, i=> fmtWind(C.cons[i].G)],
     ["Cloud cover %", i=> isNum(C.cons[i].CC)? Math.round(C.cons[i].CC) : "—"],
-    [`${MODE_NAME[S.mode]} score`, i=> scoreChip(scoreOf(SIM[i]))],
     ["Surface", i=> `<span title="${SIM[i].label}">${SIM[i].icon}</span>`],
   ];
   el.innerHTML = `<div class="jump"><span class="muted">Jump to:</span>${days.map((d,j)=>`<button data-j="${d}">${j===0?"Now":dow(d)}</button>`).join("")}</div>
@@ -1126,12 +1124,12 @@ function favGlanceHTML(list, byName){
     const l24 = meas? plot.new24 : own? fc.full.p24 : r0?.last24, m2 = !meas && own && fc.full.p24m;
     const call = own && fc.call && fc.call.d === td? fc.call : null;
     const nc = Object.entries(S.nc || {}).find(([k]) => k.startsWith(sp.name + "|"))?.[1], live = nc? ncAnalyze(nc.m, nc.off)?.state === "now" : false;
-    return { sp, l24, meas: meas || m2, a: v(td), b: v(tm), sc: call?.sc, live };
+    return { sp, l24, meas: meas || m2, a: v(td), b: v(tm), sc: call?.sc, lab: call?.lab, live };
   }).filter(Boolean);
   if(rows.length < 2) return "";
   const n = x => !isNum(x)? "—" : x < 0.5? "0" : String(Math.round(snowNum(x)));
   return `<div class="card fg"><div class="fg-h"><span></span><span>24 h</span><span>Today</span><span>Tmrw</span></div>
-    ${rows.map(r => `<button class="fg-r" data-n="${encodeURIComponent(r.sp.name)}" type="button"><span class="fg-n"><i class="fg-q" style="background:${isNum(r.sc)? scoreColor(r.sc) : tk("line-strong")}" title="${isNum(r.sc)? qWord(r.sc) : ""}"></i><b>${esc(dispName(r.sp.name))}</b>${r.live? `<span class="nc-dot" title="Snowing now"></span>` : ""}${isNum(r.sc)? `<small>${qWord(r.sc)}</small>` : ""}</span>
+    ${rows.map(r => `<button class="fg-r" data-n="${encodeURIComponent(r.sp.name)}" type="button"><span class="fg-n"><i class="fg-q" style="background:${tk("line-strong")}"></i><b>${esc(dispName(r.sp.name))}</b>${r.live? `<span class="nc-dot" title="Snowing now"></span>` : ""}${r.lab? `<small>${esc(String(r.lab).split(/\s*[\/(,]/)[0].trim())}</small>` : ""}</span>
       <span class="num ${r.meas? "fg-m" : ""}">${n(r.l24)}${r.meas? "<sup>✓</sup>" : ""}</span><span class="num ${r.a >= 0.5? "fg-s" : ""}">${n(r.a)}</span><span class="num ${r.b >= 0.5? "fg-s" : ""}">${n(r.b)}</span></button>`).join("")}
     <div class="fg-f">${imp()? "Inches" : "cm"} · days run 6am–6am · ✓ measured at the snow plot</div></div>`;
 }
@@ -1156,7 +1154,7 @@ async function renderFavs(force){
       const r = own? { past: fc.full.past || [], last24: fc.full.p24, days15: fc.full.vals, dates15: fc.full.dates, d5: fc.full.vals.slice(0,5).reduce((s,v)=>s+(v||0),0) } : r0; if(!r) return "";
       const call = own && fc.call && fc.call.d >= todayStr()? fc.call : null;
       const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.base, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Base") : "Base";
-      return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${sp.name===bestFav? `<em>Best pick</em>` : ""}${scoreChip(call.sc)}</div>` : r.d5>=6? `<span class="badge" style="background:${tk("surface-200")};color:${tk("text")}">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
+      return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${call.lab? `<span class="fv-l">${esc(String(call.lab).split(/\s*[\/(,]/)[0].trim())}</span>` : ""}</div>` : r.d5>=6? `<span class="badge" style="background:${tk("surface-200")};color:${tk("text")}">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
         ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || snowSummaryHTML(r.last24, r.days15, r.dates15, {labels:true, h:56, past: r.past || []})}</div>`; }).join("")}
     <div class="muted" style="text-align:center;margin:12px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
   el.querySelectorAll("#wkSeg button").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); S.wkDay = b.dataset.d; renderFavs(); });
@@ -1328,7 +1326,7 @@ function weekHTML(C, SIM){
   // The best day to go: the best 3-hour ski window in the next week, by the same score as the hourly chart
   let best = null;
   if(SIM) for(const x of day){ const ds = daySummary(C, SIM, x.d); if(ds?.best && (!best || ds.best.avg > best.b.avg + 0.2)) best = { x, b: ds.best }; }
-  const bestHTML = best && best.b.avg >= 5 ? `<div class="wk-best"><span class="wk-star">★</span><span><b>Best: ${best.x.k === 0? "Today" : best.x.k === 1? "Tomorrow" : dow(best.x.d)} ${hl(best.b.from)}–${hl(best.b.to)}</b> · ${qWord(best.b.avg)}${best.b.sim?.label? `, ${esc(String(best.b.sim.label).toLowerCase())}` : ""}</span></div>` : "";
+  const bestHTML = best ? `<div class="wk-best"><span class="wk-star">★</span><span><b>Best: ${best.x.k === 0? "Today" : best.x.k === 1? "Tomorrow" : dow(best.x.d)} ${hl(best.b.from)}–${hl(best.b.to)}</b>${best.b.sim?.label? ` · ${esc(String(best.b.sim.label).toLowerCase())}` : ""}</span></div>` : "";
   // beyond the week: one honest line about the pattern
   const lrIdx = C.consDays.slice(N, 15).findIndex(d => d.n && d.day + d.night >= 1);
   const lr = C.consDays.slice(N, 15).reduce((a, d) => a + (d.n? d.day + d.night : 0), 0);
@@ -1657,7 +1655,7 @@ function personalTable(){ const R = store.get("ratings", []), g = {}, add = (k, 
 function scoreColor(v){ if(!isNum(v)) return tk("line"); if(v>=8) return tk("quality-epic"); if(v>=6.5) return tk("quality-great"); if(v>=5) return tk("quality-good"); if(v>=3.5) return tk("quality-fair"); return tk("quality-poor"); }
 /* ---------- One icon set: thin line icons, currentColor, so nothing looks pasted in ---------- */
 
-const scoreChip = v => { const c = scoreColor(v); return `<span class="sc" style="color:${c};background:${c}1f">${isNum(v)?v.toFixed(1):"—"}</span>`; };
+const scoreChip = v => "";   // Snowline shows conditions, not a score: people make their own call
 const hl = h => h===0?"12a":h<12?h+"a":h===12?"12p":(h-12)+"p";
 const todayStr = () => nowKey().slice(0,10);
 const dayLabel = d => d===todayStr()? "Today" : d===dateAdd(todayStr(),1)? "Tomorrow" : dow(d)+" "+md(d);
@@ -2046,7 +2044,7 @@ async function openMorning(){
   const d = document.createElement("div"); d.className = "gp-sheet am-sheet";
   d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>${new Date().getHours() < 12? "Good morning" : "Today"}</b><small>${esc(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""))} · ${new Date().toLocaleDateString([], {weekday:"long", month:"short", day:"numeric"})}</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
     <div class="am-b">
-      ${head? `<div class="am-h"><div><b>${esc(head)}</b><span>${esc(why)}</span></div><span class="v-sc">${chip}</span></div>` : ""}
+      ${head? `<div class="am-h"><div><b>${esc(head)}</b><span>${esc(why)}</span></div></div>` : ""}
       <div class="am-l">
         ${n24? row(ICONS.snow, "Last 24 h", `${fmtSnow(n24[0], 0)} <small>· ${n24[1]}</small>`) : ""}
         ${row(ICONS.thermo, "Temperature", `${fmtT(c.Te)} now${q9?.c? ` → ${fmtT(q9.c.Te)} at 9am` : ""}`)}
@@ -2080,8 +2078,8 @@ async function shareMorning(d, L0, chip){
     const head = d.querySelector(".am-h b")?.textContent || "", why = d.querySelector(".am-h span:not(.v-sc)")?.textContent || "", sc = (chip||"").replace(/<[^>]+>/g, "").trim();
     let y = 300;
     if(head){ g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.roundRect(60, y, W-120, 200, 32); g.fill();
-      txt(fit(head, F(700, 54), W-360), 100, y+90, F(700, 54), "#fff"); txt(fit(why, F(500, 34), W-360), 100, y+150, F(500, 34), "#a3aebd");
-      if(sc){ txt(sc.split("/")[0], W-110, y+120, F(800, 88), "#7dd3fc", "right"); } y += 240; }
+      txt(fit(head, F(700, 54), W-200), 100, y+90, F(700, 54), "#fff"); txt(fit(why, F(500, 34), W-200), 100, y+150, F(500, 34), "#a3aebd");
+      y += 240; }
     d.querySelectorAll(".am-r").forEach(r => { const k = r.querySelector(".am-k")?.textContent?.trim(), v = r.querySelector(".am-v")?.textContent?.replace(/\s+/g, " ").trim(); if(!k || !v || /Checking/.test(v)) return;
       g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(80, y, W-160, 2); y += 78; txt(k.toUpperCase(), 80, y, F(600, 26), "#7f8a9b"); txt(fit(v, F(600, 40), W-420), W-80, y, F(600, 40), "#eef2f7", "right"); y += 30; });
     txt("snowline-forecast.netlify.app", W/2, H-80, F(500, 30), "#64728a", "center");
@@ -2640,7 +2638,7 @@ function trustLineHTML(){
   const b = v.bestByLead || {}, b1 = b[1], b5 = b[5];
   return `<button class="trust" data-open="g-acc"><span>${ico(ICONS.target,18)}</span><span><b>Tuned to ${esc(v.station.name)}</b><small>${b1? `${MNAME(b1)} has been closest 1 day out` : ""}${b5 && b5!==b1? `, ${MNAME(b5)} 5 days out` : ""}${v.basis==="last-season"? " (last winter)" : ""}</small></span></button>`;
 }
-document.addEventListener("click", e=>{ if(e.target.closest("#qStrip")) openFX("q"); else if(e.target.closest("#glSL")) openSL(); else if(e.target.closest("#fxOpen")) openFX("tot"); else if(e.target.closest("#wkShare")) openShareSheet(); });
+document.addEventListener("click", e=>{ if(e.target.closest("#qStrip")){ openSheet("dhSheet"); renderSection("hourly"); } else if(e.target.closest("#glSL")) openSL(); else if(e.target.closest("#fxOpen")) openFX("tot"); else if(e.target.closest("#wkShare")) openShareSheet(); });
 document.addEventListener("click", e=>{ const b = e.target.closest("[data-open]"); if(!b) return; const g = document.querySelector(`details[data-sec="${b.dataset.open}"]`); if(!g) return; g.open = true; setTimeout(()=>g.scrollIntoView({behavior:"smooth", block:"start"}), 50); });
 
 /* ---------- Jump tabs: one tap to each part of the page, and they follow your scroll ---------- */
@@ -2740,15 +2738,15 @@ function rankWeekend(rows, d){
     let s = nordic? 6 + Math.min(fresh,4)*.4 - Math.max(0, fresh-6)*.2 : 4 + Math.min(fresh,14)*.45;
     if(rain) s -= 3; if(windy) s -= nordic? 1.5 : 1; if(hiF < 5) s -= 1; if(hiF > 40) s -= nordic? 1.5 : 1; if(D.cc < 40) s += .4;
     const why = [fresh>=1? `${fmtSnow(fresh,0)} fresh` : "no new snow", `${fmtT(D.hi)}`, rain? "rain" : windy? "windy" : D.cc<40? "sunny" : D.cc>80? "cloudy" : "some sun"];
-    return {r, s: Math.max(0, Math.min(10, s)), why: why.join(" · "), drive: driveMin(r.spot)}; }).filter(Boolean).sort((a,b)=>b.s-a.s || (a.drive??999)-(b.drive??999));
+    return {r, s: Math.max(0, Math.min(10, s)), why: why.join(" · "), drive: driveMin(r.spot)}; }).filter(Boolean).sort((a,b)=>(a.drive??999)-(b.drive??999));   // by drive time, not ranked
 }
 function weekendHTML(list, rows){
   const days = weekendDays(); if(list.length < 2 || !days.length) return "";
   const pick = days.includes(S.wkDay)? S.wkDay : days[0], R = rankWeekend(rows.filter(r=>list.some(s=>s.name===r.spot.name)), pick);
   if(!R.length) return "";
   return `<div class="card wk"><div class="card-h"><h2>This weekend</h2>${days.length>1? `<div class="seg sm" id="wkSeg">${days.map(d=>`<button data-d="${d}" class="${d===pick?"on":""}">${d===todayStr()? "Today" : dow(d)}</button>`).join("")}</div>` : `<span class="muted">${dayLabel(pick)}</span>`}</div>
-    ${R.slice(0,5).map((x,i)=>`<button class="wk-r" data-n="${encodeURIComponent(x.r.spot.name)}"><span class="wk-n ${i===0?"wk-top":""}">${i+1}</span><span class="wk-t"><b>${esc(x.r.spot.name.replace(/, [A-Z]{2}$/,""))}</b><small>${x.why}${x.drive!=null? ` · ${fmtDrive(x.drive)} from ${HOME.name}` : ""}</small></span>${scoreChip(x.s)}</button>`).join("")}
-    <div class="muted" style="font-size:12px;margin-top:8px">Ranked for ${MODE_NAME[S.mode].toLowerCase()} by fresh snow, temperature, wind and rain. Drive times are estimates.</div></div>`;
+    ${R.slice(0,5).map((x,i)=>`<button class="wk-r" data-n="${encodeURIComponent(x.r.spot.name)}"><span class="wk-t"><b>${esc(x.r.spot.name.replace(/, [A-Z]{2}$/,""))}</b><small>${x.why}${x.drive!=null? ` · ${fmtDrive(x.drive)} from ${HOME.name}` : ""}</small></span>${scoreChip(x.s)}</button>`).join("")}
+    <div class="muted" style="font-size:12px;margin-top:8px">Nearest first. Drive times are estimates.</div></div>`;
 }
 
 /* ---------- "Forecast look wrong?" reports: quick taps, saved with what Snowline showed ---------- */
@@ -2991,7 +2989,7 @@ function goodMorningHTML(C, SIM){
     else if(ob && isNum(ob.new24)) parts.push(ob.new24 >= 0.5? `<b>${fmtSnow(ob.new24, 0)}</b> overnight at ${/snow plot/i.test(ob.name)? "the plot" : "the sensor"}` : "no new snow overnight");
     else if(isNum(C.past24) && C.past24 >= 0.5) parts.push(`about ${fmtSnow(C.past24, 0)} overnight (est.)`);
     if(c && isNum(c.Te)) parts.push(fmtT(c.Te));
-    const ds = SIM? daySummary(C, SIM, C.days[0]) : null; if(ds?.best && ds.best.avg >= 5) parts.push(`${qWord(ds.best.avg)} ${hl(ds.best.from)}–${hl(ds.best.to)}`);   /* only worth saying when it's good */
+    const ds = SIM? daySummary(C, SIM, C.days[0]) : null; if(ds?.best) parts.push(`best ${hl(ds.best.from)}–${hl(ds.best.to)}`);   /* only worth saying when it's good */
     if(!parts.length) return "";
     return `<div class="gm" id="gm"><span class="gm-h">Good morning</span><span>${parts.join(" · ")}</span></div>`;
   }catch(e){ return ""; }
@@ -3145,16 +3143,12 @@ function favRowRender(){
   const scored = big.filter(f => isNum(facts[f.name]?.sc)).sort((a,b) => facts[b.name].sc - facts[a.name].sc);
   const best = scored.length >= 2 && facts[scored[0].name].sc - facts[scored[1].name].sc >= 0.5 && facts[scored[0].name].sc >= 5? scored[0].name : null;
   const card = f => { const x = facts[f.name], on = f.name === S.loc?.name, when = x?.d && x.d !== todayStr()? "tmrw" : "today";
-    return `<button class="b3${on? " on" : ""}${best === f.name? " best" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}${x && isNum(x.sc)? `, ${x.sc.toFixed(1)} out of 10 ${when}` : ""}">
+    return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}">
       <span class="b3-n">${BIG3_SHORT[f.name] || esc(dispName(f.name))}</span>
-      <span class="b3-r">${x && isNum(x.sc)? scoreChip(x.sc) : `<span class="sc b3-na">·</span>`}<span class="b3-s">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>3d</small>` : `<small>dry 3d</small>`) : `<small>updating</small>`}</span></span>
-      ${best === f.name? `<span class="b3-b">Best ${when}</span>` : ""}</button>`; };
+      <span class="b3-r">${x?.lab? `<span class="b3-l">${esc(String(x.lab).split(/\s*[\/(,]/)[0].trim())}</span>` : ""}<span class="b3-s">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>3d</small>` : `<small>dry 3d</small>`) : `<small>updating</small>`}</span></span>
+      </button>`; };
   const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
-  // one line of why, only from what each spot's own forecast already says (its score, surface and best window)
-  const why = (() => { if(!best) return ""; const x = facts[best], y = facts[scored[1].name], nm = n => BIG3_SHORT[n] || dispName(n);
-    const lab = String(x.lab||"").split(/\s*[\/(,]/)[0].trim().toLowerCase(), win = isNum(x.from) && isNum(x.to)? `${hl(x.from)}–${hl(x.to)}` : "";
-    return `<div class="b3-why"><b>${esc(nm(best))}</b> looks best ${x.d && x.d !== todayStr()? "tomorrow" : "today"}${lab? `: ${esc(lab)}` : ""}${win? `, ${win}` : ""} · ${(x.sc - y.sc).toFixed(1)} ahead of ${esc(nm(scored[1].name))}</div>`; })();
-  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}</div>${why}${`<div class="b3-more">${rest.map(chip).join("")}<button class="b3-add" data-add aria-label="Find or add a spot">${ico(ICONS.plus || ICONS.search || ICONS.map, 14)} More spots</button></div>`}`;
+  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}</div>${`<div class="b3-more">${rest.map(chip).join("")}<button class="b3-add" data-add aria-label="Find or add a spot">${ico(ICONS.plus || ICONS.search || ICONS.map, 14)} More spots</button></div>`}`;
   el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
   el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
   const on = el.querySelector(".b3-more .on"); if(on) on.parentElement.scrollTo({left: on.offsetLeft - on.parentElement.clientWidth/2 + on.offsetWidth/2});
@@ -3922,7 +3916,7 @@ async function renderAvy(){
 
 
 /* ---------- Forecast explorer: every model / ensemble member, Snowline's blend, drag to read any hour ---------- */
-const FX_TABS = [["tot","Total snow"],["q","Ski quality"],["trend","Trend"],["m","Models"],["s3","Snow (3 hr)"],["slr","Snow ratio"],["sl","Snow level"],["t","Temperature"],["w","Wind"]];
+const FX_TABS = [["tot","Total snow"],["trend","Trend"],["m","Models"],["s3","Snow (3 hr)"],["slr","Snow ratio"],["sl","Snow level"],["t","Temperature"],["w","Wind"]];
 const fxIn = v => imp()? v : v*2.54, fxSnowFmt = v => !isNum(v)? "—" : (v < 1 && v > 0? Math.round(v*10)/10 : Math.round(v)) + (imp()? '"' : " cm");
 // runs from 1–3 days ago, for the same hours (Open-Meteo's previous-runs archive; one request, only when the Trend tab opens)
 const TREND_M = ["ecmwf_ifs025","gfs_seamless","gem_seamless","icon_seamless"];
@@ -4239,7 +4233,7 @@ function renderAfterWork(C, SIM){
       <div><div class="l">Sunset</div><div class="v num">${clock(st.set)}</div></div>
       <div><div class="l">Last light</div><div class="v num">${clock(st.dusk)}</div></div>
       <div><div class="l">Headlamp by</div><div class="v num" style="color:var(--warn)">${clock(headlamp)}</div></div>
-      ${best? `<div class="full"><div class="l">Best hour ${isToday? "left today" : "tomorrow"}</div><div class="v"><b>${hl(best.h)}–${hl(best.h+1)}</b> · ${best.sim.icon} ${best.sim.label} ${scoreChip(best.sc)} · ${fmtT(best.c.Te)}</div></div>`:""}
+      ${best? `<div class="full"><div class="l">Best hour ${isToday? "left today" : "tomorrow"}</div><div class="v"><b>${hl(best.h)}–${hl(best.h+1)}</b> · ${best.sim.icon} ${best.sim.label} · ${fmtT(best.c.Te)}</div></div>`:""}
       ${late?.sim? `<div class="full"><div class="l">At ${hl(Math.max(15,duskH-1))}</div><div class="v">${late.sim.icon} ${late.sim.label} ${scoreChip(scoreOf(late.sim))} · ${fmtT(late.c.Te)}, feels ${fmtT(late.sim.feels)}${late.sim.key==="firm"? " · refreezing, getting fast":""}</div></div>`:""}
     </div>`;
 }
@@ -5874,7 +5868,7 @@ function qStripHTML(C, SIM){
     return {k, h, past: i != null && i < C.nowIdx, sim, sc: sim? scoreOf(sim) : null}; });
   if(parts.filter(p => p.sim).length < 2) return "";
   const short = l => String(l||"").split(/\s*[\/(,]/)[0].trim();
-  return `<button class="qs qt" id="qStrip" type="button" aria-label="Conditions through the day. Opens the hour-by-hour chart">${parts.map((p, n) => `${n? `<span class="qt-a" aria-hidden="true">→</span>` : ""}<span class="qt-p${p.past? " past" : ""}"><small>${p.k}</small><b>${p.sim? esc(short(p.sim.label)) : "—"}</b><span class="qt-bar" style="background:${isNum(p.sc)? scoreColor(p.sc) : tk("line")}"></span></span>`).join("")}</button>`;
+  return `<button class="qs qt" id="qStrip" type="button" aria-label="Conditions through the day. Opens the hour-by-hour chart">${parts.map((p, n) => `${n? `<span class="qt-a" aria-hidden="true">→</span>` : ""}<span class="qt-p${p.past? " past" : ""}"><small>${p.k}</small><b>${p.sim? esc(short(p.sim.label)) : "—"}</b><span class="qt-bar"></span></span>`).join("")}</button>`;
 }
 // When a real storm is coming: a small running-total chart with the spread, the number, and whether it's growing
 function bigStorm(C){ const st = findStorms(C)[0]; return st && st.a - C.nowIdx <= 24*5 && fxIn(st.tot) >= (imp()? 6 : 15)? st : null; }

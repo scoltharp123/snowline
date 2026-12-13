@@ -272,13 +272,10 @@ export async function buildBrief(sub, force, ov) {
     if (parts.length) lines.push(`${short}: ${parts.join(", ")}`);
   }
 
-  // readiness: the best of your spots today, by the app's own score; a great day (7.5+) is worth a nudge on its own
-  const today = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })).toLocaleDateString("en-CA");
-  const bb = bestBet(sub, today);
-  if (bb) { const hl = h => `${h % 12 || 12}${h < 12 ? "a" : "p"}`; lines.unshift(`Best bet: ${shortName(bb.name)} ${bb.c.sc.toFixed(1)}/10${bb.c.lab ? ` · ${bb.c.lab}` : ""}${Number.isFinite(bb.c.from) && Number.isFinite(bb.c.to) ? `, ${hl(bb.c.from)}–${hl(bb.c.to)}` : ""}`); if (bb.c.sc >= 7.5) matters = true; }
+  // No "best bet" or scores: the brief says what's happening at each spot and leaves the choice to you.
   if (!lines.length || (mode === "snow" && !matters && !force)) return null;
-  // tapping it opens the morning card for the best bet (or your first spot): grooming, road, temperature, wax, best window
-  const first = bb?.name || (sub.spots || [])[0]?.name;
+  // tapping it opens the morning card for your first spot: grooming, road, temperature, wax
+  const first = (sub.spots || [])[0]?.name;
   return { title: "☀️ Snowline morning brief", body: lines.join("\n"), url: first ? "/?s=" + encodeURIComponent(first) + "&am=1" : "/#favs", tag: "snowline-daily" };
 }
 
@@ -379,8 +376,8 @@ export async function buildEve(sub) {
   const hr = x => x === 0 ? "midnight" : x < 12 ? x + "a" : x === 12 ? "noon" : (x - 12) + "p";
   const line = x => `${x.name}: ${amt(x)} by ${EVE_END}a${x.after ? ", still snowing then" : x.stops != null && x.stops >= 3 && x.stops <= EVE_END ? `, tapering around ${hr(x.stops)}` : ""}`;
   const top = hits[0], cold = top.t != null && top.t <= -4, solid = top.lo >= min;
-  return { title: `Tomorrow's the call ❄️ ${top.name}`,
-    body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (solid ? (cold ? "\nCold and light. Set the alarm." : "\nSet the alarm.") : "\nCheck the morning numbers before you go."),
+  return { title: `❄️ Snow by morning at ${top.name}`,
+    body: [line(top), ...hits.slice(1, 2).map(line)].join("\n") + (cold ? "\nCold, so likely light snow." : "") + (solid ? "" : "\nThe models differ; check the morning numbers."),
     tag: "eve-" + dayKey, url: "/?s=" + encodeURIComponent(top.full), dayKey,
     log: hits.slice(0, 2).map(h => ({ spot: h.full, from: nowKeyPT().slice(0, 13), to: `${new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}T${String(EVE_END).padStart(2, "0")}`, lo: h.lo, hi: h.hi, v: h.snow, band: sub.prefs?.band || "base" })) };
 }
