@@ -733,11 +733,11 @@ function renderSection(id){
     el.innerHTML = `<div class="seg" id="waxTabs" style="margin-bottom:12px">${[["plan","Plan"],["box","My wax box"],["log","Log"]].map(([k,l])=>`<button data-t="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</div><div id="waxPane"></div>`;
     el.querySelectorAll("#waxTabs button").forEach(b=>b.onclick=()=>{ store.set("waxTab", b.dataset.t); renderSection("wax"); });
     const pane = $("#waxPane");
-    if(tab==="plan"){ const k = fromKit(C.cons[C.nowIdx], SIM[C.nowIdx]); pane.innerHTML = (k && (k.glide||k.kick)? `<div class="callout" style="margin:0 0 12px">${ico(ICONS.tool)} <b>From your box right now (estimate):</b> ${[k.glide? k.glide.name+" (glide)" : "", k.kick? k.kick.name+" ("+k.kick.type+")" : ""].filter(Boolean).join(" + ")}</div>` : waxKit().length? "" : `<div class="muted" style="margin-bottom:12px">Tip: add your waxes under <b>My wax box</b> and the plan picks from what you own.</div>`) + `<div id="waxList"></div>`; renderWax(C, SIM); }
+    if(tab==="plan"){ const k = fromKit(C.cons[C.nowIdx], SIM[C.nowIdx]); pane.innerHTML = (k && (k.glide||k.kick)? `<div class="callout" style="margin:0 0 12px">${ico(ICONS.tool)} <b>From your box right now (estimate):</b> ${[k.glide? k.glide.name+" (glide)" : "", k.kick? k.kick.name+" ("+k.kick.type+")" : ""].filter(Boolean).join(" + ")}</div>` : "") + `<div id="waxList"></div>`; renderWax(C, SIM); }
     else if(tab==="box") renderWaxBox(pane); else renderWaxLog(pane); }
   if(id==="models"){
     ["daily","accum","prob"].forEach(k=>{ if(S.charts[k]){ S.charts[k].destroy(); delete S.charts[k]; } });
-    el.innerHTML = `<h3 style="margin-top:0">Model by model${tipI("models")}</h3><div class="muted" style="margin-bottom:8px">Each weather model's daily snow at ${fmtEl(e)}. Untick one to leave it out of Snowline's forecast.</div><div class="tablewrap"><table id="mTable"></table></div><div class="modelstatus" id="mStatus"></div>
+    el.innerHTML = `<h3 style="margin-top:0">Model by model${tipI("models")}</h3><div class="muted" style="margin-bottom:8px">Daily snow at ${fmtEl(e)}. Untick a model to leave it out.</div><div class="tablewrap"><table id="mTable"></table></div><div class="modelstatus" id="mStatus"></div>
       <h3>Running total${tipI("accum")}</h3><div class="muted" style="margin-bottom:8px" id="accumSay">Snow adding up day by day.</div><div class="chartbox"><canvas id="cAccum"></canvas></div>
       <div class="card-h" style="margin-top:16px"><h3 style="margin:0">Chance of snow${tipI("chance")}</h3>${winSegHTML()}</div><div class="probgrid" id="probs"></div><div class="chartbox" style="height:170px;margin-top:12px"><canvas id="cProb"></canvas></div>`;
     el.insertAdjacentHTML("beforeend", learnedHTML());
@@ -1075,7 +1075,7 @@ function renderWax(C, SIM){
     const rows = [9,14].map(hh=>{ const x=at(C,SIM,d,hh); if(!x || x.i < C.nowIdx || !x.sim) return ""; const w=wax(x.sim,x.c);
       return `<div class="waxrow"><div class="t">${hl(hh)}</div><div>${x.sim.icon} ${x.sim.label} · ${fmtT(x.c.Te)} · <b style="color:${speedColor(w.speed)}">${w.speed}</b><br><span class="muted">Glide</span> ${w.glide}, ${w.structure}${S.mode==="classic"?`<br><span class="muted">Kick</span> ${w.kick}`:""}</div></div>`; }).join("");
     return rows? `<div class="waxday"><div class="hd"><b>${dayLabel(d)}</b></div>${rows}</div>` : "";
-  }).join("") + `<div class="muted">These are estimates from the forecast air temperature and the modeled snow surface: a starting point, not a guarantee. Always test on the snow.</div>`;
+  }).join("") + `<div class="muted">Estimates. Test on the snow.</div>`;
 }
 
 function updateSeasonSummary(){
@@ -1357,7 +1357,7 @@ function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
   const daily = C.consDays.map(d=>d.day+d.night);
   const parts = [];
   if(SIM){ const keys = C.days.slice(0,Math.min(N,7)).map(d=>[at(C,SIM,d,10)?.sim, d]).filter(x=>x[0]);
-    if(keys.length) parts.push(`<p><b>How it'll ski:</b> surfaces are modeled hour by hour from new snow, wind, sun, melt-freeze and rain at ${fmtEl(e)}. ${byMode("Shaded north aspects will stay colder and drier than the model shows, and sunny south aspects will soften sooner.", "Open, sunny stretches will soften sooner than shaded trail in the trees.")}</p>`); }
+    }
   // storm detection
   const storms = []; let cur=null;
   for(let k=0;k<daily.length;k++){ if(daily[k]>=1){ if(!cur) cur={s:k,e:k,tot:0}; cur.e=k; cur.tot+=daily[k]; } else if(cur){ storms.push(cur); cur=null; } }
@@ -1368,7 +1368,7 @@ function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
     parts.push(`<p><b>Dry stretch.</b> Models show little or no snow at ${fmtEl(e)} over the next ${N} days. ${nextStorm? `The next real chance shows up around <b>${dow(C.days[nextStorm.s])} ${md(C.days[nextStorm.s])}</b>, with about ${fmtSnow(nextStorm.tot)} in the consensus. That's far enough out that confidence is low.` : `Nothing significant shows up through the end of the 15-day window.`}</p>`);
   } else {
     const s0 = storms[0];
-    if(s0) parts.push(`<p><b>${s0.e>s0.s? `${dow(C.days[s0.s])}–${dow(C.days[s0.e])}`: dow(C.days[s0.s])+" "+md(C.days[s0.s])}:</b> the consensus brings about <b>${fmtSnow(s0.tot)}</b> to ${fmtEl(e)}. The ${N}-day consensus is ${fmtSnow(winTot)}, with a likely range of ${fmtSnow(lo)}–${fmtSnow(hi)}. ${conf.lvl==="hi"?"The models agree closely, so this is a solid forecast.":conf.lvl==="md"?"The models agree on the overall picture but differ on amounts.":"The models disagree a lot. Expect this forecast to change."}</p>`);
+    if(s0) parts.push(`<p><b>${s0.e>s0.s? `${dow(C.days[s0.s])}–${dow(C.days[s0.e])}`: dow(C.days[s0.s])+" "+md(C.days[s0.s])}:</b> the consensus brings about <b>${fmtSnow(s0.tot)}</b> to ${fmtEl(e)}. The ${N}-day consensus is ${fmtSnow(winTot)}, ${fmtSnow(lo)!==fmtSnow(hi)? `, likely ${fmtSnow(lo)}–${fmtSnow(hi)}` : ""}. ${conf.lvl==="hi"?"The models agree closely, so this is a solid forecast.":conf.lvl==="md"?"The models agree on the overall picture but differ on amounts.":"The models disagree a lot. Expect this forecast to change."}</p>`);
     // model extremes
     const ranked = Object.keys(D.models).filter(id=>S.enabled[id]).map(id=>({id, v:modelWindow(C,id,N)})).filter(x=>isNum(x.v)).sort((a,b)=>b.v-a.v);
     if(ranked.length>=3){ const nm = id=>MODELS.find(m=>m.id===id).name; parts.push(`<p><b>Model check:</b> ${nm(ranked[0].id)} is the most aggressive at ${fmtSnow(ranked[0].v)}; ${nm(ranked.at(-1).id)} is the lightest at ${fmtSnow(ranked.at(-1).v)}. ${D.models.ecmwf && isNum(modelWindow(C,"ecmwf",N))? `The ECMWF, usually the most skillful global model, has ${fmtSnow(modelWindow(C,"ecmwf",N))}.`:""}</p>`); }
@@ -1434,7 +1434,7 @@ function renderAccum(C){
   ds.forEach(d=>{ d.borderWidth = 1.2; d.borderColor = tka("text-2",0.45); d.pointRadius = 0; });
   let s=0; ds.push({label:"Snowline forecast", data:C.cons.slice(start,end).map(c=>{ if(c) s+=c.snow; return snowNum(s); }), borderColor:tk("precip-snow"), borderWidth:3.5, pointRadius:0});
   { const tot = ds[ds.length-1].data.filter(isNum).pop() || 0, u = imp()? '"' : " cm"; let half = null; ds[ds.length-1].data.forEach((v,i)=>{ if(half==null && v >= tot/2 && tot > 0.5) half = i; });
-    const el = $("#accumSay"); if(el) el.textContent = tot < 0.5? "Little or no snow adding up over the next 10 days." : `About ${Math.round(tot*10)/10 >= 3? Math.round(tot) : Math.round(tot*10)/10}${u} over the next 10 days${half!=null && labels[half]!==undefined? `, half of it by ${dow(C.time[start+half].slice(0,10))}` : ""}. Thin gray lines are the individual models.`; }
+    const el = $("#accumSay"); if(el) el.textContent = tot < 0.5? "Little or no snow adding up over the next 10 days." : `About ${Math.round(tot*10)/10 >= 3? Math.round(tot) : Math.round(tot*10)/10}${u} over the next 10 days${half!=null && labels[half]!==undefined? `, half of it by ${dow(C.time[start+half].slice(0,10))}` : ""}.`; }
   const o = chartBase(); o.scales.x.ticks.autoSkip=false; o.scales.x.ticks.maxRotation=0; o.scales.x.grid.display=false; o.plugins.tooltip.enabled=false; o.plugins.legend = {display:false};
   S.charts.accum = new Chart($("#cAccum"), {type:"line", data:{labels, datasets:ds}, options:o});
 }
@@ -2073,7 +2073,7 @@ async function radarView(){
   d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>Radar</b><small id="rvT">Loading…</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
     <div class="gp-stage"><div id="rvMap" style="position:absolute;inset:0"></div></div>
     <div class="rv-c"><button class="rv-p" id="rvP" aria-label="Pause">❚❚</button><input type="range" id="rvS" min="0" max="0" value="0" aria-label="Radar time"><span class="rv-k"><i></i>${esc(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""))}</span></div>
-    <div class="gp-f">Radar © RainViewer. The Cascades block part of the radar's view over Central Oregon, so light snow on the peaks can be missed; the forecast and cams fill the gaps.</div>`;
+    <div class="gp-f">Radar © RainViewer · can miss light snow on the peaks</div>`;
   let timer = null, m = null;
   const close = () => { clearInterval(timer); try{ m?.remove(); }catch(e){} d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
   d.querySelector(".np-x").onclick = () => history.state?.rv? history.back() : close();
@@ -2663,7 +2663,7 @@ function renderSeasonCard(){
       ${area? `<path d="${area}" fill="url(#seG)"/>` : ""}<polyline points="${line(3)}" fill="none" stroke="${tk("text-2")}" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="${line(1)}" fill="none" stroke="${tk("precip-snow")}" stroke-width="2.2" vector-effect="non-scaling-stroke"/><rect class="se-band" x="0" y="-4" width="0" height="${H+4}" fill="${tk("glacier")}" fill-opacity=".16" stroke="${tk("glacier")}" stroke-opacity=".6" vector-effect="non-scaling-stroke"/></svg><div class="se-m">${months}</div>
     <div class="se-sel" aria-live="polite"><span>Drag across the chart to total any stretch of days.</span></div>
     <div class="qleg" style="margin-top:4px"><span><i style="background:${tk("precip-snow")}"></i>This season</span><span><i style="background:${tk("text-2")}"></i>Normal</span></div>
-    <div class="muted" style="font-size:12px;margin-top:8px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}. Season total adds up each rise in snow depth, so it runs a little low.${P!=null? ` Snowpack ${P}% of the 1991–2020 median.` : ""}</div>`;
+    <div class="muted" style="font-size:12px;margin-top:8px">${esc(Z.station.name)} snow gauge, ${fmtEl(Z.station.elevFt/FT)}</div>`;
   seDrag(el, sr, W);
 }
 /* Drag across the season chart to total any stretch: new snow = the rises in measured snow depth, as for the season total. */
@@ -2930,7 +2930,7 @@ function nordicBriefHTML(C){
   if(isNum(lo)) rows.push([late? "Tonight" : "Last night", lo <= -1? `${late? "Freezes" : "Refroze"} · low ${fmtT(lo)}` : lo <= 0.5? `${late? "Barely freezes" : "Barely froze"} · low ${fmtT(lo)}` : `No refreeze · low ${fmtT(lo)}`]);
   if(isNum(peak)) rows.push([late? "Tomorrow" : "Today", peak <= 0? `Stays below freezing · high ${fmtT(peak)}` : thaw != null? `Softens around ${hl(thaw)} · high ${fmtT(peak)}` : `High ${fmtT(peak)}`]);
   if(!rows.length) return "";
-  return `<div class="nb">${rows.map(([k, v]) => `<div class="nb-r"><span>${k}</span><b>${v}</b></div>`).join("")}<div class="nb-n">Air temperature at ${fmtEl(S.ctx?.e)}; the snow surface itself is estimated.</div></div>`;
+  return `<div class="nb">${rows.map(([k, v]) => `<div class="nb-r"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
 }
 
 /* ---------- Tour mode weather timeline: today's daylight hours on the climb ----------
@@ -3300,7 +3300,7 @@ function holdOutlook(d0){
   return `<div class="mt-row"><div class="mt-k">Next days</div><div class="mt-v"><table class="hold3"><tr><th></th>${days.map(d=>`<th>${d===todayStr()? "Today" : dayLabel(d).split(" ")[0]}</th>`).join("")}</tr>
     ${KEY.map(n => `<tr><td>${n}</td>${per.map(L => cell(L.find(x=>x.n===n))).map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>
     <div class="ho-k"><span><span class="ho ho-ok"></span>No hold</span><span><span class="ho ho-md"></span>Possible hold</span><span><span class="ho ho-hi"></span>Likely hold</span></div>
-    <div class="muted" style="font-size:11px;margin-top:4px">${learnedL? `Tipping points learned from ${learnedN} days of Bachelor's lift reports (${learnedL} lift${learnedL>1?"s":""} so far).` : learnedN? `Learning from Bachelor's lift reports: ${learnedN} day${learnedN>1?"s":""} logged, a few windy days needed per lift.` : `Starts learning each lift's tipping point from Bachelor's own lift reports once the mountain opens. Until then, based on how exposed each lift is.`}</div></div></div>`;
+    <div class="muted" style="font-size:11px;margin-top:4px">${learnedL? `Tipping points learned from ${learnedN} days of Bachelor's lift reports (${learnedL} lift${learnedL>1?"s":""} so far).` : learnedN? `Learning from Bachelor's lift reports: ${learnedN} day${learnedN>1?"s":""} logged, a few windy days needed per lift.` : ""}</div></div></div>`;
 }
 function renderMtn(){
   const el = $("#mtnCard"); if(!el || !isBach() || !S.ctx) return;
@@ -3364,7 +3364,7 @@ function npEmbed(name){
     <iframe data-src="${npUrl(name,"map")}" title="Live groomer map from Nordic Pulse" tabindex="-1" referrerpolicy="strict-origin-when-cross-origin"></iframe>
     <span class="npl-b"><i class="np-live"></i>Live groomer map</span>
     <span class="np-tap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Explore map &amp; trails</span>
-  </div><div class="np-c"><span>GPS tracks from the groomers, shown as <a href="${NP_PAGES[name]}" target="_blank" rel="noopener">Nordic Pulse</a> publishes them</span></div>`;
+  </div><div class="np-c"><span>Live from <a href="${NP_PAGES[name]}" target="_blank" rel="noopener">Nordic Pulse</a></span></div>`;
 }
 let npIO = null;
 let npPre = false;
@@ -3427,8 +3427,7 @@ function renderMeissner(){
   const cam = M.cam? `<a class="mx-cam" href="${M.cam.page}" target="_blank" rel="noopener"><img loading="lazy" src="${M.cam.img}?t=${Math.floor(Date.now()/36e5)}" alt="Meissner Sno-Park webcam" onerror="this.closest('a').remove()"><span>Parking lot cam · every 2 hours</span></a>` : "";
   el.innerHTML = `<div class="card-h"><h2>Live at Meissner</h2><a class="muted" href="https://meissnernordic.org/weather/" target="_blank" rel="noopener">Meissner Nordic ↗</a></div>
     <div class="mx-grid">${st}</div>${cam}
-    <div class="mx-links">${(M.links||[]).filter(([l])=>!/grooming map/i.test(l)).map(([l,u])=>`<a class="btn" href="${u}" target="_blank" rel="noopener">${l} ↗</a>`).join("")}</div>
-    <div class="muted" style="font-size:11px;margin-top:8px">Stations: Meissner Nordic, and ODOT via the National Weather Service.</div>`;
+    <div class="mx-links">${(M.links||[]).filter(([l])=>!/grooming map/i.test(l)).map(([l,u])=>`<a class="btn" href="${u}" target="_blank" rel="noopener">${l} ↗</a>`).join("")}</div>`;
   wireNP(el);
 }
 /* ---------- Small ⓘ explainers: one shared sheet, nothing extra on the cards ---------- */
@@ -3511,18 +3510,18 @@ function renderGroomTop(card, G){
     list = `<div class="gt-l">${top.map(row).join("")}</div>${T.length > 5? `<details class="gt-more"><summary>All ${T.length} groomed trails</summary><div class="gt-l">${T.slice(5).map(row).join("")}</div></details>` : ""}`;
   } else if(bach && D && !D.groomed){
     // Not "not groomed": Bachelor Nordic reports grooming through Nordic Pulse, and its website trail feed is often left blank.
-    head = `<p class="gt-sub">Bachelor Nordic posts grooming on Nordic Pulse. Its website feed hasn't marked any trails today, which doesn't mean they weren't groomed. Check the live map.</p>`;
+    head = "";
   } else if(bach && G?.error){
     head = `<p class="muted" style="margin:0">Couldn't reach Mt. Bachelor's trail report. <a href="${G.link}" target="_blank" rel="noopener">Open it ↗</a></p>`;
   } else if(!bach){
-    head = `<p class="gt-sub">Groomed by Meissner Nordic volunteers · ${mxGroomLine()}</p>`;
+    head = "";
   }
   card.innerHTML = `<div class="card-h"><h2>Grooming</h2>${bach && G?.link? `<a class="muted" href="${G.link}" target="_blank" rel="noopener">Mt. Bachelor ↗</a>` : `<a class="muted" href="https://meissnernordic.org/" target="_blank" rel="noopener">Meissner ↗</a>`}</div>
     ${head}${list}
     ${bach && D?.groomed && D?.all?.length? `<div class="grp gt-map">Groomed trails</div><div class="gm-w"><div class="gm" id="grMap"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div></div></div>
       <div class="gm-leg"><span><i class="gm-k now"></i>Today</span><span><i class="gm-k old"></i>Earlier</span><span><i class="gm-k off"></i>Not marked groomed</span></div><div class="gm-last" id="grLast"></div>` : ""}
     ${npEmbed(name)}
-    <div class="muted" style="font-size:11px;margin-top:8px">${bach && D?.groomed? "Grooming from Mt. Bachelor's website trail feed, drawn on OpenStreetMap trails. The live Nordic Pulse map is what the Nordic Center itself posts." : ""}</div>`;
+    `;
   wireNP(card); if(bach && D?.groomed && D?.all?.length) renderGroomMap(D);
 }
 /* Snowline's own groomed-trails map for Mt. Bachelor Nordic: each trail line from OpenStreetMap, lit by Mt. Bachelor's
@@ -3581,7 +3580,7 @@ function renderGroom(){
   const kinds = Object.entries(D.kinds||{}).map(([k,n])=>`<span class="chip-s">${esc(k.replace(/ And /g," & "))} · ${n}</span>`).join("");
   const head = D.groomed ? `<div class="gr-big"><b class="num">${D.groomed}</b><span>of ${D.total} ${nordic? "trails" : "runs"} groomed${D.latest? `<br><small>last update ${ago(D.latest)}</small>` : ""}</span></div>`
     : D.preseason ? `<p class="muted" style="margin:4px 0">Mt. Bachelor hasn't posted ${nordic? "Nordic trail" : "run"} grooming yet. It shows here once the mountain opens.</p>`
-    : nordic? `<p class="muted" style="margin:4px 0">Bachelor Nordic posts grooming on Nordic Pulse; its website feed hasn't marked any trails.</p>`
+    : nordic? ""
     : `<p class="muted" style="margin:4px 0">No runs marked groomed right now${D.open? ` · ${D.open} open` : ""}.</p>`;
   const npHere = nordic && NP_PAGES[S.loc.name];
   // Before opening day: one clear line instead of "0 of 12 lifts" and a list of closed lifts.
@@ -3594,7 +3593,7 @@ function renderGroom(){
     ${D.trails?.length? `<details class="nb" style="margin-top:8px"><summary>See groomed ${nordic? "trails" : "runs"}</summary><div class="list">${D.trails.map(x=>`<div class="li" style="min-height:38px"><span class="nm"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}${x.updated? " · "+ago(x.updated) : ""}</small></span></div>`).join("")}</div></details>` : ""}
     ${R && !nordic? `<div class="grp">Resort snow report</div><div class="fr"><div><b class="num">${R.overnight ?? "—"}″</b><small>Overnight</small></div><div><b class="num">${R.h24 ?? "—"}″</b><small>24 hours</small></div><div><b class="num">${R.base ?? "—"}″</b><small>Base</small></div></div>
       ${R.text && !fresh? `<p class="muted clamp3" style="margin:8px 0 0;font-size:13px">${esc(R.text)}</p>` : ""}` : ""}
-    ${npHere && D.preseason && !shut? "" : `<div class="muted" style="font-size:11px;margin-top:8px">From Mt. Bachelor's own mountain report.</div>`}`;
+`;
   wireNP(card);
 }
 // Scroll to a card that may sit inside folded sections: open every fold around it first (and, optionally, a fold inside it).
@@ -3672,7 +3671,7 @@ function openLapse(j, F){
   const box = $("#lapseBox");
   box.innerHTML = `<div class="lp-stage"><img id="lpImg" alt="Snow stake"><div class="lp-ov"><b id="lpT"></b></div><div class="lp-bar"><i id="lpFill"></i></div></div>
     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><button class="btn" id="lpPlay" style="flex:1">Replay</button><button class="btn primary" id="lpShare" style="flex:1">Share clip</button></div>
-    <p class="muted" style="font-size:11px;margin:8px 0 0">Pictures from <a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor's snow stake camera</a>, saved every 30 minutes by Snowline.</p>`;
+    <p class="muted" style="font-size:11px;margin:8px 0 0"><a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor stake cam</a></p>`;
   F.forEach(f => { const im = new Image(); im.src = f.src; });
   let i = 0; const img = $("#lpImg");
   const show = k => { i = k; img.src = F[k].src; $("#lpT").textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); $("#lpFill").style.width = (100*(k+1)/F.length) + "%"; };
@@ -3726,7 +3725,7 @@ async function renderCamLapse(o){
   const box = $("#"+o.p+"Box");
   box.innerHTML = `<div class="stake-img"><img id="${o.p}Img" src="${F[i].src}" alt="${o.alt}" loading="lazy"><span id="${o.p}T"></span></div>
     <div class="tl-row"><button id="${o.p}Play" aria-label="Play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button><input type="range" id="${o.p}Sl" min="0" max="${F.length-1}" value="${i}" aria-label="Time"></div>
-    <div class="muted" style="font-size:11px;margin-top:4px">Pictures from <a href="${j.page}" target="_blank" rel="noopener">${o.credit}</a>, saved every 30 minutes.</div>`;
+    <div class="muted" style="font-size:11px;margin-top:4px"><a href="${j.page}" target="_blank" rel="noopener">${o.credit}</a></div>`;
   const img = $("#"+o.p+"Img"), lab = $("#"+o.p+"T"), sl = $("#"+o.p+"Sl"), pl = $("#"+o.p+"Play");
   const show = k => { i = k; img.src = F[k].src; sl.value = k; lab.textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); };
   show(i);
@@ -3790,7 +3789,7 @@ function renderElevTable(){
     <div class="et-wrap"><table class="et">${head}${body}
       <tr><td class="et-l">Summit<br><small>~1pm</small></td>${cb.map(v=>`<td>${v!=null && v <= L0.top/FT ? `<span title="In cloud">${ico(ICONS.cloud)}</span><br><small>in cloud</small>` : `<span title="Above the clouds or clear">${ico(ICONS.sun)}</span><br><small>clear</small>`}</td>`).join("")}</tr>
     </table></div>
-    <div class="muted" style="font-size:11px;margin-top:8px">Snow and high/low for each height. Summit shows whether the top is likely in cloud around midday.</div>`;
+`;
 }
 
 /* ---------- Wax log (learns what works for you) ---------- */
@@ -4180,7 +4179,7 @@ function renderOpening(){
   const sub = o.hit===0 ? `${fmtSnow(o.now,0)} on the ground, above the ~${fmtSnow(o.cfg.thr,0)} groomers usually need.` : o.hit? `Projected depth reaches ~${fmtSnow(o.cfg.thr,0)}, enough for grooming, in about ${o.hit} day${o.hit>1?"s":""}.` : `Needs about ${fmtSnow(o.need,0)} more settled snow; the forecast doesn't get there yet.`;
   el.innerHTML = `<div class="card-h"><h2>Trail opening outlook</h2><span class="muted">${o.cfg.label}</span></div>
     <div class="num" style="font-size:26px;color:${o.hit===0?tk("quality-good"):o.hit?"var(--ice)":"var(--mute)"}">${headline}</div><div class="muted" style="margin:2px 0 8px">${sub}</div>${svg}
-    <div class="muted" style="margin-top:8px">${(R=>openingAhead(R) && closedOn(todayStr())? `<b>Official opening: ${esc(R.opening.replace(/ 0(\d)/," $1"))}.</b> ` : "")(extrasFor(S.loc).report?.resort)}Rule of thumb for when there's enough snow to groom. Uses ${o.ob.name}${/snow plot/.test(o.ob.name)? "" : " SNOTEL"} (${Math.round(o.ob.elevFt).toLocaleString()} ft) plus the forecast at the trailhead, with settling and melt.</div>`;
+    <div class="muted" style="margin-top:8px">${(R=>openingAhead(R) && closedOn(todayStr())? `<b>Official opening: ${esc(R.opening.replace(/ 0(\d)/," $1"))}.</b> ` : "")(extrasFor(S.loc).report?.resort)}${o.ob.name}${/snow plot/.test(o.ob.name)? "" : " SNOTEL"} + forecast</div>`;
 }
 
 /* ---------- After-work planner + cold exposure ---------- */
@@ -4238,7 +4237,7 @@ async function renderReports(){
       ${r.note? `<div class="rp-note">${r.note.replace(/</g,"&lt;")}</div>`:""}
       ${r.photo? `<img class="rp-img" loading="lazy" src="/api/trail-reports/photo?id=${r.id}" alt="Trail photo">`:""}
       ${mine[r.id]? `<button class="link" data-del="${r.id}" style="color:${tk("signal-danger")};font-size:13px">Delete my report</button>`:""}
-    </div>`).join("")}</div>` : `<div class="muted">${R.err? "Couldn't load reports right now." : `No reports in the last 3 days. Be the first to check in after your ${byMode("run","ski")}.`}</div>`;
+    </div>`).join("")}</div>` : `<div class="muted">${R.err? "Couldn't load reports right now." : "No reports in the last 3 days."}</div>`;
   $("#repList").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.del, tok=myReports()[id]; try{ await api(`/trail-reports?spot=${encodeURIComponent(L0.name)}`, {method:"DELETE", headers:{"content-type":"application/json"}, body:JSON.stringify({id, token:tok})}); const m=myReports(); delete m[id]; store.set("myReports",m); await loadReports(L0,true); renderReports(); toast("Report deleted"); }catch(e){ toast("Couldn't delete"); } });
 }
 async function shrinkPhoto(file){ const img = await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); });
@@ -4311,7 +4310,7 @@ function roadProfileHTML(P, sts, rc){
     <div class="dv-h"><b>${esc(P.from)} → ${esc(P.to)}</b><span>${Math.round(dist(D))} ${du} · climbs ${climb}</span></div>
     <div class="dv-r" aria-live="polite">${lvTxt? `<span class="dv-k ${lv.kind}"></span>${lvTxt} <small>· ${lv.src==="road"? "from road temps" : "forecast"}</small>` : "Drag along the road for any point"}</div>
     <div class="dv-w">${svg}</div>${notes}
-    <div class="muted dv-f">${stDots.length? "Road temperatures measured by ODOT. " : ""}${lv? (lv.kind==="snow"? "Snow level" : "Freezing level") + (lv.src==="road"? " worked out from those temperatures" : " from Snowline's forecast") + ", an estimate. " : ""}Drag along the road for any point${camPins.length? "; tap a camera for its picture" : ""}.</div>
+    <div class="muted dv-f">${stDots.length? "Road temps: ODOT. " : ""}${lv? (lv.kind==="snow"? "Snow level" : "Freezing level") + " is an estimate." : ""}</div>
   </div>`;
 }
 function wireDrive(el, P, sts){
@@ -4350,7 +4349,7 @@ async function renderRoads(){
         ${x.restriction? `<div style="color:var(--warn);font-size:15px">${ico(ICONS.warn)} ${x.restriction}</div>`:""}${x.comments? `<div style="font-size:15px">${x.comments}</div>`:""}</div>`).join("")}</div>` : ""}
     ${inc.length? `<div class="list">${inc.map(x=>`<div class="li" style="min-height:44px;padding:8px 0;display:block"><div style="font-size:15px">${ico(ICONS.road)} ${x.headline}</div><div class="muted" style="font-size:12px">${x.where} · ${x.mi} mi</div></div>`).join("")}</div>`
       : r?.configured? `<div class="muted" style="margin:8px 0">No incidents reported nearby.</div>` : ""}
-    ${cams.length? `<div class="cams" data-cvl="${encodeURIComponent(JSON.stringify(cams.map(c=>({name:c.name, img:c.img, page:c.page, mi:c.mi, src:"ODOT TripCheck"}))))}">${cams.map((c,k)=>`<figure><a href="${c.page||c.img}" target="_blank" rel="noopener" data-cvi="${k}"><img loading="lazy" src="${c.img}" alt="${c.name}" onerror="this.closest('figure').remove()"></a><figcaption>${c.name} · ${c.mi} mi</figcaption></figure>`).join("")}</div><div class="muted" style="font-size:11px">Road data and cameras courtesy of ODOT TripCheck</div>`:""}
+    ${cams.length? `<div class="cams" data-cvl="${encodeURIComponent(JSON.stringify(cams.map(c=>({name:c.name, img:c.img, page:c.page, mi:c.mi, src:"ODOT TripCheck"}))))}">${cams.map((c,k)=>`<figure><a href="${c.page||c.img}" target="_blank" rel="noopener" data-cvi="${k}"><img loading="lazy" src="${c.img}" alt="${c.name}" onerror="this.closest('figure').remove()"></a><figcaption>${c.name} · ${c.mi} mi</figcaption></figure>`).join("")}</div><div class="muted" style="font-size:11px">ODOT TripCheck</div>`:""}
     ${sno && season? `<div class="callout" style="margin:12px 0 0">🅿️ <b>Sno-Park permit required</b> Nov 1–Apr 30 ($4 day · $9 3-day · $25 season). <a href="${r?.links?.snopark || "https://www.oregon.gov/odot/DMV/Pages/Vehicle/sno_park_permits.aspx"}" target="_blank" rel="noopener">Buy online ↗</a></div>`:""}
     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/" target="_blank" rel="noopener">TripCheck map ↗</a><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="https://www.tripcheck.com/Pages/Chain-Law" target="_blank" rel="noopener">Chain rules ↗</a></div>`; if(prof) wireDrive(el, prof, sts);;
 }
@@ -4889,7 +4888,7 @@ async function renderCamCard(){
     card.innerHTML = `<div class="card-h"><h2>Cams</h2>${cams.length? `<div class="seg sm" id="camSeg">${[["list","List"],["grid","Grid"]].concat(cams.some(c=>isNum(c.lat))? [["map","Map"]] : []).map(([k,l])=>`<button data-cv="${k}" class="${v===k?"on":""}">${l}</button>`).join("")}</div>`:""}</div>
       ${resort}
       ${cams.length? (v==="map"? `<div class="cmap-wrap" id="camWrap"><div id="camMini"></div><button class="cmap-fs" id="camFs" aria-label="Full screen map">⤢</button></div>` : `<div class="cams-${v}">${(S.camAll? cams : cams.slice(0,4)).map((c,k)=>camTile(c, v==="list", k)).join("")}</div>${!S.camAll && cams.length > 4? `<button class="btn cam-more" id="camMore">Show all ${cams.length} cams</button>` : ""}`) : ""}
-      ${cams.length && rc.length? `<div class="muted" style="font-size:11px;margin-top:8px"><a href="${rc[0].page.split("webcam-modal")[0]}" target="_blank" rel="noopener">More ${rc[0].src} cams ↗</a></div>` : ""}`;
+      ${cams.length && rc.length? `<div class="muted" style="font-size:11px;margin-top:8px"><a href="${rc[0].page.split("webcam-modal")[0]}" target="_blank" rel="noopener">More cams ↗</a></div>` : ""}`;
     const more = card.querySelector("#camMore"); if(more) more.onclick = ()=>{ S.camAll = true; draw(); };
     card.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{ store.set("camView", b.dataset.cv); draw(); });
     wireCamStars(card, draw); wireCamView(card, cams);
@@ -5133,11 +5132,11 @@ function gpsTileHTML(name){ const A = GPS_AREAS[name]; if(!A) return ""; const r
 async function gpsOpen(name){
   const A = GPS_AREAS[name]; if(!A) return;
   const d = document.createElement("div"); d.className = "gp-sheet";
-  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>${esc(A.name)} · live map</b><small>Works with no signal · trails from OpenStreetMap</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
+  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>${esc(A.name)} · live map</b><small>Works with no signal</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
     <div class="gp-stage"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div><svg class="gp-svg" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="gp-ctl"><button class="gp-me" aria-label="Center on me"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button class="gp-fit" aria-label="Show all trails"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div>
     <div class="gp-r" aria-live="polite"><b>Finding you…</b><small>Allow location to see yourself on the trails.</small></div>
-    <div class="gp-f">Trail lines are drawn by OpenStreetMap volunteers and may not match today's grooming. In a whiteout, carry a real map.</div>`;
+    <div class="gp-f">Trails © OpenStreetMap · may differ from today's grooming</div>`;
   let watch = null;
   const close = () => { if(watch != null) navigator.geolocation?.clearWatch(watch); d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
   d.querySelector(".np-x").onclick = () => history.state?.gp? history.back() : close();
@@ -5215,7 +5214,7 @@ async function renderTrailMaps(){
       return `<div class="tm-tile"><button class="tm-open" data-i="${i}">${th? `<img src="${th}" alt="">` : `<span class="tm-ph">${ico(ICONS.map,28)}<small>Tap to open</small></span>`}</button>
         <div class="tm-cap"><b>${esc(t.name)}</b><button class="tm-dl ${saved[i]?"on":""}" data-s="${i}">${saved[i]? "✓ Saved offline" : "⤓ Download offline"}</button></div></div>`; }).join("")}</div>`
     : `<a class="cam-resort" href="${site}" target="_blank" rel="noopener"><span class="cam-ic">${ico(ICONS.map,20)}</span><span><b>Trail map on ${siteHost(site)}</b><small>The resort's current lift and trail map</small></span><span style="color:var(--ice)">↗</span></a>`}
-    ${maps.length? `<div class="muted" style="font-size:11px;margin-top:8px">From ${[...new Set(maps.map(t=>t.by))].join(", ")}. Downloaded maps open with no signal.</div>` : ""}`;
+    ${maps.length? `<div class="muted" style="font-size:11px;margin-top:8px">From ${[...new Set(maps.map(t=>t.by))].join(", ")}</div>` : ""}`;
   card.querySelectorAll(".tm-open").forEach(b=>b.onclick=()=> b.dataset.gp? gpsOpen(b.dataset.gp) : tmViewer(maps[+b.dataset.i]));
   card.querySelectorAll(".tm-dl").forEach(b=>b.onclick=async()=>{ const t = maps[+b.dataset.s];
     if(b.classList.contains("on")){ if(confirm(`Remove the offline copy of ${t.name}?`)){ await tmUnsave(t); renderTrailMaps(); } return; }
@@ -6129,7 +6128,7 @@ function notesKey(){ return "notes:" + (S.loc?.name || ""); }
 function notesHTML(){
   if(!S.loc) return ""; const all = store.get(notesKey(), []), td = todayStr(), mine = all.find(n => n.d === td);
   const past = all.filter(n => n.d !== td).slice(0, 5);
-  return grp("f-notes", "Your notes", `<section class="card nt-c"><div class="nt"><label class="muted" for="noteTx" style="font-size:12px">Today at ${esc(dispName(S.loc.name))}, saved only on this phone</label>
+  return grp("f-notes", "Your notes", `<section class="card nt-c"><div class="nt"><label class="muted" for="noteTx" style="font-size:12px">Today at ${esc(dispName(S.loc.name))}</label>
     <textarea id="noteTx" rows="2" maxlength="280" placeholder="Wax, snow, what worked, what to skip">${mine? esc(mine.t) : ""}</textarea>
     ${past.length? `<ul class="nt-l">${past.map(n => `<li><span>${new Date(n.d + "T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"})}</span>${esc(n.t)}</li>`).join("")}</ul>` : ""}</div></section>`);
 }
