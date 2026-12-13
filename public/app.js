@@ -1003,6 +1003,21 @@ function renderDailyList(C, SIM){
   if(S.selDay && $("#dx-"+S.selDay)) renderDayDetail(C, SIM, $("#dx-"+S.selDay));
 }
 
+/* Snow level in places people know: "Snow down to West Village · rain at Bend" (from the day's average snow level). */
+const SL_MARKS = {
+  "Mt. Bachelor, OR": [["the summit", 2763], ["Pine Marten", 2380], ["West Village", 1920], ["Sunrise", 1740]],
+  "Mt. Bachelor Nordic Center, OR": [["West Village", 1920], ["Meissner", 1630], ["Bend", 1104]],
+  "Meissner Nordic (Bend), OR": [["West Village", 1920], ["Meissner", 1630], ["Bend", 1104]],
+};
+function slPlaces(slM, name = S.loc?.name){
+  const M = SL_MARKS[name]; if(!M || !isNum(slM)) return "";
+  const snow = M.filter(m => m[1] >= slM + 100), mix = M.filter(m => Math.abs(m[1] - slM) < 100), rain = M.filter(m => m[1] <= slM - 100);
+  if(!snow.length && !mix.length) return `Rain even at ${M[0][0]}`;
+  const parts = [snow.length? (rain.length || mix.length? `Snow down to ${snow.at(-1)[0]}` : `Snow all the way to ${snow.at(-1)[0]}`) : ""];
+  if(mix.length) parts.push(`wet snow or rain at ${mix.map(m=>m[0]).join(" & ")}`);
+  if(rain.length) parts.push(`rain at ${rain[0][0]}`);
+  return parts.filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase());
+}
 function renderDayDetail(C, SIM, el){
   const d = S.selDay; const k = C.days.indexOf(d); if(!el || !d || k<0) return;
   const cd = C.consDays[k], x = daySummary(C,SIM,d);
@@ -1018,6 +1033,7 @@ function renderDayDetail(C, SIM, el){
     <div><div class="l">Max gust</div><div class="v">${fmtWind(cd.gmax)} ${windU()}</div></div>
     ${S.mode==="alpine"? (closedOn(d)? "" : `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span></div></div>`) : S.mode==="bc"? `<div><div class="l">Snow level</div><div class="v">${fmtEl(c.sl)}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${w?speedColor(w.speed):""}">${w? w.speed : "—"}</div></div>`}
     ${x? `<div class="full"><div class="l">Surface · best window</div><div class="v">${x.am?`AM ${x.am.icon} ${x.am.label}`:""}${x.am&&x.pm?" → ":""}${x.pm?`PM ${x.pm.icon} ${x.pm.label}`:""}<br><b>${hl(x.best.from)}–${hl(x.best.to)}</b> ${scoreChip(x.best.avg)} · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
+    ${(()=>{ const wet = (cd.day + cd.night) >= 0.1 || (cd.rain||0) >= 1, sp = wet && isNum(sl)? slPlaces(sl) : ""; return sp? `<div class="full"><div class="l">Snow level · ~${fmtEl(sl)}</div><div class="v">${sp}</div></div>` : ""; })()}
     ${(()=>{ const an=aspectNote(C,d); return an? `<div class="full"><div class="l">${byMode("Slope aspects","Sun vs. shade")}</div><div class="v">${an.line}</div></div>` : ""; })()}
     ${w? `<div class="full"><div class="l">Wax estimate, 9am</div><div class="v">Glide: ${w.glide}${S.mode==="classic"?`<br>Kick: ${w.kick}`:""}</div></div>`:""}
   </div>${hourlyChartHTML(C, SIM, d)}</div>`;
@@ -3608,7 +3624,11 @@ function avyObsHTML(){
       <div class="ob-h"><b>${esc(o.where||"Field observation")}</b><small>${new Date(o.date+"T12:00:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"})} · ${o.pro? "Professional" : "Public"}${o.org? " · "+esc(o.org) : ""}</small></div>
       <div class="ob-chips">${chip(f.caught, "Someone caught")}${chip(f.triggered, "Avalanche triggered")}${chip(f.avalanchesSeen, "Avalanches seen")}${chip(f.cracking, "Cracking")}${chip(f.collapsing, "Collapsing")}</div>
       ${txt? `<p class="clamp3">${esc(txt)}</p>` : ""}</div></a>`; }).join("");
-  return (items || `<p class="muted">No field observations posted near here in the last 14 days. That does not mean the snowpack is stable.</p>`)
+  // one line on top: what observers reported this fortnight, counted from their own checkboxes (never a safety call)
+  const A = O.obs||[], n = A.length, cnt = k => A.filter(o => o.flags?.[k]).length;
+  const sig = [["avalanchesSeen","saw avalanches"],["triggered","triggered one"],["caught","had someone caught"],["cracking","noted cracking"],["collapsing","noted collapsing (whumpfs)"]].map(([k,t]) => [cnt(k), t]).filter(x => x[0]);
+  const sum = n >= 2? `<div class="ob-sum"><b>${n} report${n>1?"s":""} in 14 days</b>${sig.length? `<span>${sig.map(([c,t]) => `${c} ${t}`).join(" · ")}</span>` : `<span>none marked avalanches, cracking or collapsing</span>`}</div>` : "";
+  return sum + (items || `<p class="muted">No field observations posted near here in the last 14 days. That does not mean the snowpack is stable.</p>`)
     + `<p class="muted" style="font-size:11px;margin:8px 0 0">As reported to the avalanche center by observers${O.total>list.length? ` · <a href="https://coavalanche.org/pages/observations" target="_blank" rel="noopener">see all ${O.total}</a>` : ""}. Snowline doesn't check or rate them.</p>`;
 }
 // "Tuned to Bachelor": shown whenever Snowline is scaling its snow by what the West Village plot (or Bachelor's report) measured
