@@ -1347,8 +1347,10 @@ function weekHTML(C, SIM){
     const mt = (C.ids||[]).map(id => ks.reduce((a, k) => { const y = C.modelDays[id]?.[k]; return a + (y && y.n? y.day + y.night : 0); }, 0)).filter(isNum).sort((x, y) => x - y);
     if(mt.length < 3 || (R7.v < 1 && mt.at(-1) < 2)) return "";
     const mn = mt[0], mx = mt.at(-1), tight = (R7.hi - R7.lo) <= Math.max(2, 0.4*R7.v) && (mx - mn) <= Math.max(3, R7.v);
-    return tight ? `<div class="wk-ag ok"><b>Models agree</b> on ${snowRangeTxt(R7.v, R7.lo, R7.hi).replace(/^about /, "about ")} this week</div>`
-      : ""; })();   // when they split, each day's line says so; no banner
+    // one calm word for how much to trust the week: High, Mixed or Low. Never the scary full spread
+    const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
+    const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
+    return `<div class="wk-ag cf-${cls}"><i></i><b>Confidence: ${lv}</b> · ${why}&nbsp;${tipI("conf")}</div>`; })();
   return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
@@ -1806,7 +1808,7 @@ function showView(){
   if(S.view && S.view !== v){ saveSpot(); S.prevView = S.view; }
   const same = S.view === v; S.view = v; updateTop(); if(v!=="forecast") fallSet(0); else if(!same) fallFromForecast(); if(!same && !restoreSpot(v)) window.scrollTo(0,0);
   const ve = $("#view-"+v); if(ve){ ve.classList.remove("enter"); void ve.offsetWidth; ve.classList.add("enter"); }
-  if(v==="maps"){ initBigMap(); renderFinder(); }
+  if(v==="maps"){ initBigMap(); renderFinder(); mgFocus(); }
   if(v==="favs") renderFavs();
   if(v==="alerts") renderAlerts();
 }
@@ -1922,7 +1924,14 @@ function initBigMap(){
   if(S.loc && (!S.mapFor || S.mapFor !== S.loc)){ bigMap.setView([S.loc.lat, S.loc.lon], 9); S.mapFor = S.loc; drawGrid(); }
   applyLayers();
 }
-function applyLayers(){ setTimeout(renderMapKey);
+// Map layers come in three groups (Snow, Weather, Terrain); one group's layers show at a time, and a dot marks
+// any other group with a layer switched on
+function mgSync(g){ const box = $("#mapLayers"); if(!box) return; if(g) box.dataset.g = g;
+  document.querySelectorAll("#mapGroups button").forEach(b=>{ b.classList.toggle("on", b.dataset.g===box.dataset.g); b.classList.toggle("has", b.dataset.g!==box.dataset.g && !!box.querySelector(`button.on[data-g="${b.dataset.g}"]`)); }); }
+document.querySelectorAll("#mapGroups button").forEach(b=>b.onclick=()=>mgSync(b.dataset.g));
+// arriving on Maps: show the group whose layer was just switched on (the avalanche shortcut, the cams button), else stay put
+function mgFocus(){ const box=$("#mapLayers"); if(!box) return; if(!box.querySelector(`button.on[data-g="${box.dataset.g}"]`)){ const f=box.querySelector("button.on[data-g]"); mgSync(f? f.dataset.g : null); } else mgSync(); }
+function applyLayers(){ setTimeout(renderMapKey); setTimeout(()=>mgSync());
   const on = id => !!document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.contains("on");
   if(gridLayer){ on("lyGrid") ? gridLayer.addTo(bigMap) : gridLayer.remove(); }
   on("lyRadar") ? startRadar() : stopRadar();
@@ -3478,6 +3487,7 @@ function renderMeissner(){
 /* ---------- Small ⓘ explainers: one shared sheet, nothing extra on the cards ---------- */
 const tipI = k => `<button class="tipb" data-tip="${k}" aria-label="What this means">ⓘ</button>`;
 const TIPS = {
+  conf: () => ["Forecast confidence", `<p>Snowline runs several separate weather models and many variations of each. This is how closely they agree on this week's snow.</p><p><b>High:</b> they're telling a similar story, so the numbers are worth planning around.<br><b>Mixed:</b> they agree snow is coming but differ on how much. Plan on the middle of the range.<br><b>Low:</b> they disagree a lot. Expect the forecast to change, and check back.</p><p>Each day's line shows its own range. To see every model side by side, open <b>Forecasters &amp; accuracy</b> further down the page.</p>`],
   best: () => ["Best window this week", `<p>The stretch of hours this week when the snow surface should be at its nicest for ${S.mode==="skate"? "skating" : S.mode==="classic"? "classic skiing" : S.mode==="bc"? "touring" : "skiing"}, and what it should feel like then (firm, packed, fresh, slush and so on).</p><p>It comes from the forecast temperatures, sun, wind and new snow, so it's an <b>estimate</b>, not a promise. Conditions are predictions, and plenty of other days can ski great too.</p>`],
   elevchart: () => ["Snow by height", `<p>How much snow falls at each height on the mountain over the days you pick. Up the side is elevation, across is snow.</p><p>The <b>line</b> is Snowline's forecast. The <b>shaded band</b> is the range between the lowest and highest weather model. <b>Base</b>, <b>Summit</b> and <b>You</b> (the elevation you picked) are marked.</p>`],
   hourly: () => ["Hourly forecast", `<p>Each column is one hour at the elevation shown. Top to bottom: <b>chance of rain or snow</b>, <b>temperature</b>, <b>new snow</b> that hour (blank means none), and <b>wind</b> (direction it's coming from, then speed).</p><p>Swipe sideways for later hours. Tap "Detailed hourly forecast" for gusts, snow level and more.</p>`],
@@ -4113,7 +4123,7 @@ function renderBC(){
     ${/^Mt\. Bachelor/.test(L0.name)? `<a class="bc-up" href="https://www.mtbachelor.com/the-mountain/resort-policies-safety/uphill-travel/" target="_blank" rel="noopener"><span><b>Skinning up Bachelor?</b><small>Free Uphill & Common Corridor Pass + armband · designated routes only</small></span><em>Routes ›</em></a>` : ""}
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="bcMap">${ico(ICONS.map)} Slope angle & wind-loading map</button></div>`;
   $("#bcWhy").onclick = () => bcAcknowledge(true);
-  $("#bcMap").onclick = () => { ["lySlope","lyWind","lyAvy"].forEach(id=>document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.add("on")); location.hash = "maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([L0.lat, L0.lon], 13); applyLayers(); } }, 400); };
+  $("#bcMap").onclick = () => { ["lySlope","lyWind","lyAvy"].forEach(id=>document.querySelector(`#mapLayers [data-l="${id}"]`)?.classList.add("on")); mgSync("ter"); location.hash = "maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([L0.lat, L0.lon], 13); applyLayers(); } }, 400); };
   const more = $("#bcAvyMore"); if(more) more.onclick = () => { const dd = document.querySelector('details[data-sec="avy"]'); if(dd){ dd.open = true; dd.scrollIntoView({behavior:"smooth", block:"start"}); } };
 }
 
@@ -4594,7 +4604,7 @@ const CAM_LINKS = {
 function camLinksHTML(){ const L0=S.loc; const links = CAM_LINKS[L0?.name]||[]; const road = OREGON(L0?.name||"");
   if(!links.length && !road) return "";
   return `<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${links.map(([t,u])=>`<a class="btn" style="text-decoration:none" href="${u}" target="_blank" rel="noopener">${ico(ICONS.camera)} ${t} ↗</a>`).join("")}${road? `<button class="btn" id="camMapBtn">${ico(ICONS.map)} Cameras on map</button>`:""}</div>`; }
-function wireCamLinks(){ const b=$("#camMapBtn"); if(b) b.onclick=()=>{ const ch=document.querySelector('#mapLayers [data-l="lyCams"]'); if(ch && !ch.classList.contains("on")) ch.classList.add("on"); location.hash="maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([S.loc.lat,S.loc.lon],10); applyLayers(); } },350); }; }
+function wireCamLinks(){ const b=$("#camMapBtn"); if(b) b.onclick=()=>{ const ch=document.querySelector('#mapLayers [data-l="lyCams"]'); if(ch && !ch.classList.contains("on")) ch.classList.add("on"); mgSync("wx"); location.hash="maps"; setTimeout(()=>{ if(bigMap){ bigMap.setView([S.loc.lat,S.loc.lon],10); applyLayers(); } },350); }; }
 
 /* ---------- Slope aspect ---------- */
 const ASPECT_COLORS = [["N",[37,99,235]],["NE",[56,189,248]],["E",[52,211,153]],["SE",[250,204,21]],["S",[249,115,22]],["SW",[239,68,68]],["W",[168,85,247]],["NW",[99,102,241]]];

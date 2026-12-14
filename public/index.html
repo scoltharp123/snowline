@@ -870,7 +870,7 @@ section.card.auto-min .card-h::after{content:"Show ›";margin-left:auto;font-si
 .today-blk > #nowCard:only-child{margin:0}
 #nowCard .glance{margin:12px 0 2px;padding-top:12px;border-top:1px solid var(--line)}
 .wk-sb{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--text-2);text-decoration:none}.wk-sb b{color:var(--quality-good)}
-.wk-ag{font-size:13px;margin:0 0 8px;color:var(--text-2);line-height:1.35}.wk-ag b{font-weight:600}.wk-ag.ok b{color:var(--quality-good)}.wk-ag.split b{color:var(--signal-warn)}
+.wk-ag{font-size:13px;margin:0 0 8px;color:var(--text-2);line-height:1.35}.wk-ag i{display:inline-block;vertical-align:1px;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--cf)}.wk-ag[class*="cf-"] b{color:var(--cf)}.wk-ag.cf-hi{--cf:var(--quality-good)}.wk-ag.cf-mx{--cf:var(--glacier)}.wk-ag.cf-lo{--cf:var(--signal-warn)}.wk-ag .tipb{margin-left:4px}.wk-ag b{font-weight:600}.wk-ag.ok b{color:var(--quality-good)}.wk-ag.split b{color:var(--signal-warn)}
 /* ski quality key: one quiet line, same little dashes as under the bars */
 .qkey{display:flex;justify-content:center;gap:12px;margin:8px 16px 0;font-size:11px;letter-spacing:.02em;color:var(--text-2)}
 .qkey span,.qkey span:first-child{display:inline-flex;align-items:center;gap:4px;font-weight:500;color:var(--text-2)}.qkey i{width:12px;height:4px;border-radius:6px;display:inline-block}
@@ -1025,7 +1025,7 @@ canvas{font-variant-numeric:tabular-nums}
 .ts tbody th{text-align:left;font-weight:500;color:var(--text-2)}.ts tbody th small{color:var(--text-3);font-size:11px}
 .ts-hi{color:var(--signal-warn);font-weight:600}
 /* Phase 3: map layer groups and what-kind tags */
-#mapLayers .ml-g{flex:0 0 auto;align-self:center;padding:0 4px 0 10px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+#mapGroups{display:flex;width:100%;margin-bottom:8px}#mapGroups button{flex:1;position:relative}#mapGroups button.has::after{content:"";position:absolute;top:6px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--precip-snow)}#mapLayers[data-g="snow"] button:not([data-g="snow"]),#mapLayers[data-g="wx"] button:not([data-g="wx"]),#mapLayers[data-g="ter"] button:not([data-g="ter"]){display:none}#mapLayers .ml-g{flex:0 0 auto;align-self:center;padding:0 4px 0 10px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
 #mapLayers .ml-g:first-child{padding-left:6px}
 .mk-r .mk-kind{grid-column:1/-1;justify-self:start}
 .mk-kind{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:var(--radius-sm);font-size:10.5px;font-weight:600;vertical-align:1px;background:var(--surface-200);color:var(--text-2)}
@@ -1339,8 +1339,9 @@ details.dtl>summary,details.more-today>summary{min-height:44px;box-sizing:border
   <div id="view-favs" style="display:none"></div>
   <div id="view-maps" style="display:none"><div class="card">
     <div class="card-h"><h2>Snow forecast map</h2><div class="seg sm" id="mapWin"><button data-w="3">3d</button><button data-w="5">5d</button><button data-w="10">10d</button></div></div>
-    <div class="seg sm scroll" id="mapLayers" style="margin-bottom:12px">
-      <span class="ml-g">Snow</span><button data-l="lyGrid" class="on">Snow forecast</button><button data-l="lyPowder">Powder finder</button><button data-l="lySnotel">Measured snow</button><span class="ml-g">Weather</span><button data-l="lyFcRadar">Forecast radar</button><button data-l="lyRadar">Radar</button><button data-l="lySat">Satellite</button><button data-l="lyCams">Cameras</button><span class="ml-g">Terrain</span><button data-l="lyAvy">Avalanche</button><button data-l="lySlope">Slope angle</button><button data-l="lyAspect">Aspect</button><button data-l="lyWind">Wind loading</button>
+    <div class="seg sm mg" id="mapGroups"><button data-g="snow" class="on">Snow</button><button data-g="wx">Weather</button><button data-g="ter">Terrain</button></div>
+    <div class="seg sm scroll" id="mapLayers" data-g="snow" style="margin-bottom:12px">
+      <button data-l="lyGrid" data-g="snow" class="on">Snow forecast</button><button data-l="lyPowder" data-g="snow">Powder finder</button><button data-l="lySnotel" data-g="snow">Measured snow</button><button data-l="lyFcRadar" data-g="wx">Forecast radar</button><button data-l="lyRadar" data-g="wx">Radar</button><button data-l="lySat" data-g="wx">Satellite</button><button data-l="lyCams" data-g="wx">Cameras</button><button data-l="lyAvy" data-g="ter">Avalanche</button><button data-l="lySlope" data-g="ter">Slope angle</button><button data-l="lyAspect" data-g="ter">Aspect</button><button data-l="lyWind" data-g="ter">Wind loading</button>
     </div>
     <div id="mapWrap"><div id="bigmap"></div>
       <div class="tl" id="tlBox"><div class="tl-top"><div id="tlLabel"><b>Forecast total snowfall</b><small><span class="skl-line" style="width:110px"></span></small></div><div class="seg sm" id="tlMode"><button data-m="fc" class="on">Forecast</button><button data-m="past">Last 24h</button></div></div>
