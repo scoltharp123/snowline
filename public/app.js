@@ -5540,10 +5540,16 @@ addEventListener("popstate", ()=>{ const open = [...document.querySelectorAll(".
 
 // Swipe a sheet down to close it (from its top, when it's scrolled to the top). Charts and maps keep their own drags.
 function sheetSwipe(sh, close){
-  const b = sh.querySelector(".sheet-b"); if(!b || b._swipe) return; b._swipe = true; let y0=null, dy=0, t0=0;
-  b.addEventListener("touchstart",e=>{ if(b.scrollTop<=0 && e.touches.length===1 && !e.target.closest("#map,input,select,canvas,.fx-tabs,.seg")){ y0=e.touches[0].clientY; dy=0; t0=Date.now(); b.style.transition="none"; } else y0=null; },{passive:true});
-  b.addEventListener("touchmove",e=>{ if(y0==null) return; dy=Math.max(0,e.touches[0].clientY-y0); b.style.transform=`translateY(${dy}px)`; },{passive:true});
-  b.addEventListener("touchend",()=>{ if(y0==null) return; const fast = dy > 40 && dy/(Date.now()-t0) > 0.6; b.style.transition=""; b.style.transform=""; if(dy > 90 || fast) close(); y0=null; });
+  // The sheet only follows the finger once the drag is clearly downward. Sideways (the hourly table) and upward
+  // (scrolling the sheet) are left entirely to the browser, so nothing fights the scroll.
+  const b = sh.querySelector(".sheet-b"); if(!b || b._swipe) return; b._swipe = true; let y0=null, x0=0, dy=0, t0=0, drag=false;
+  b.addEventListener("touchstart",e=>{ drag=false; if(b.scrollTop<=0 && e.touches.length===1 && !e.target.closest("#map,input,select,canvas,.fx-tabs,.seg")){ y0=e.touches[0].clientY; x0=e.touches[0].clientX; dy=0; t0=Date.now(); } else y0=null; },{passive:true});
+  b.addEventListener("touchmove",e=>{ if(y0==null) return; const p=e.touches[0], ddx=p.clientX-x0, ddy=p.clientY-y0;
+    if(!drag){ if(Math.abs(ddx) < 8 && Math.abs(ddy) < 8) return;
+      if(ddy > 0 && ddy > Math.abs(ddx)*1.5 && b.scrollTop<=0){ drag=true; t0=Date.now(); b.style.transition="none"; } else { y0=null; return; } }
+    dy=Math.max(0,ddy); b.style.transform=`translateY(${dy}px)`; },{passive:true});
+  const end=()=>{ if(!drag){ y0=null; return; } const fast = dy > 40 && dy/(Date.now()-t0) > 0.6; b.style.transition=""; b.style.transform=""; if(dy > 90 || fast) close(); y0=null; drag=false; };
+  b.addEventListener("touchend",end); b.addEventListener("touchcancel",end);
 }
 document.querySelectorAll(".sheet").forEach(sh=>{
   sh.addEventListener("click", e=>{ if(e.target===sh) closeSheet(sh.id); });
