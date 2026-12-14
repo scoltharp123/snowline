@@ -2637,6 +2637,7 @@ function saveScore(loc){
   try{
     const v = S.extras[loc.name]?.verify, st = v?.station; if(!st?.id || !st.elevFt || S.loc!==loc || !S.data) return;
     if(Object.keys(S.data.models).filter(id=>id!=="hrrr").length < 5) return;   // only complete forecasts
+    if(S.usedOld || S.refreshFailed || !S.data.fetched || Date.now() - +S.data.fetched > 2*3600e3) return;   // never a saved copy or an old download
     const D = S.data, C = computeAt(st.elevFt/FT), issued = C.time[C.nowIdx]?.slice(0,10); if(!issued) return;
     const key = `score-${st.id}`; if(store.get(key) === issued) return;
     const tot = {}; C.time.forEach((t,i)=>{ const c = C.cons[i]; if(!c || i < C.nowIdx) return; const d = t.slice(0,10); if(d <= issued) return; const o = tot[d] ||= [0,0,0]; o[0] += c.snow; o[1] += (c.P||0)/25.4; o[2]++; });
