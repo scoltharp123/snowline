@@ -20,6 +20,11 @@ function reading(r) {
   const kmh = x => x == null ? null : x * 1.609;                                      // app works in km/h; feed is mph
   const ok = x => x != null && x >= 0 ? x : null;                                     // dead sensors report negatives
   let W = ok(w?.v ?? null), G = ok(g?.v ?? null); if (!W && !G) W = G = null;             // all-zero = no wind sensor
+  // a glitching anemometer can spit out impossible numbers (a 263 mph "gust" once): past what Bachelor's ridges
+  // realistically see, or a gust wildly out of line with the steady wind, the reading is dropped rather than shown
+  if (W != null && W > 110) W = null;
+  if (G != null && (G > 140 || (W != null && G > Math.max(3 * W, W + 60)))) G = null;
+  if (T != null && (T < -40 || T > 30)) T = null;                                    // °C: −40°F to 86°F
   return { tC: T ?? null, w: kmh(W), g: G && G > (W || 0) ? kmh(G) : null, dir: W ? ok(d?.v ?? null) : null, depthIn: ok(dp?.v ?? null), at };
 }
 

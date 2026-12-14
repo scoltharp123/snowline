@@ -849,6 +849,8 @@ function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bach
   return {name: "Bachelor's snow plot", at: P.at || j.at, new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, cmp, disagree, confirmed: !!cmp?.agree && P.new24 >= 1 && Date.now() - Q.at <= 6*3600e3}; }   /* confirm today's 24 h only when the pillow's window covers 18+ of those hours */
 async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60e3) return o;
   o = LIVE_C.bach = {at: Date.now(), j: await api("/bachlive")};
+  // belt and braces with the server: an impossible wind reading (km/h here) is dropped, never shown
+  (o.j?.lifts||[]).forEach(x => { if(isNum(x.w) && x.w > 177) x.w = null; if(isNum(x.g) && (x.g > 225 || (isNum(x.w) && x.g > Math.max(3*x.w, x.w + 97)))) x.g = null; });
   if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")){ if(S.ctx){ S.ctx.zc = {}; S.ctx.Cbase = S.ctx.Ctop = null; } render(); }          // first reading: redraw with the measured numbers
   return o; }
 // The OSU snow pillow by the Nordic Center (via Synoptic): a second, independent snow measurement next to the snow plot
@@ -1116,14 +1118,16 @@ function favCompareHTML(list, byName){
 }
 // Favorites at a glance: one row per spot. Today's quality, the last 24 h (measured where Snowline has a sensor),
 // snow today and tomorrow (the same 6am–6am numbers as each spot's bars), and a dot when it's snowing right now.
+// One answer for "how much fell in the last 24 hours" everywhere in the app: the snow plot when it has a fresh
+// reading (Bachelor and the Nordic Center), otherwise the model estimate, labeled as one
+function last24For(name, model){ const P = /^Mt\. Bachelor/.test(name||"") && LIVE_C.bach?.j?.plot; return P && isNum(P.new24)? {v: P.new24, meas: true} : {v: model, meas: false}; }
 function favGlanceHTML(list, byName){
   const td = todayStr(), tm = dateAdd(td, 1);
   const rows = list.map(sp => {
     const fc = store.get("fc:" + sp.name, null), own = fc?.full && Date.now() - fc.t < 3*3600e3, r0 = byName.get(sp.name);
     const dates = own? fc.full.dates : r0?.dates15, vals = own? fc.full.vals : r0?.days15; if(!dates || !vals) return null;
     const v = d => { const k = dates.indexOf(d); return k >= 0 && isNum(vals[k])? vals[k] : null; };
-    const plot = /^Mt\. Bachelor/.test(sp.name) && LIVE_C.bach?.j?.plot, meas = plot && isNum(plot.new24);
-    const l24 = meas? plot.new24 : own? fc.full.p24 : r0?.last24, m2 = !meas && own && fc.full.p24m;
+    const L24 = last24For(sp.name, own? fc.full.p24 : r0?.last24), meas = L24.meas, l24 = L24.v, m2 = !meas && own && fc.full.p24m;
     const call = own && fc.call && fc.call.d === td? fc.call : null;
     const nc = Object.entries(S.nc || {}).find(([k]) => k.startsWith(sp.name + "|"))?.[1], live = nc? ncAnalyze(nc.m, nc.off)?.state === "now" : false;
     return { sp, l24, meas: meas || m2, a: v(td), b: v(tm), sc: call?.sc, lab: call?.lab, live };
@@ -1141,6 +1145,7 @@ async function renderFavs(force){
   if(!S.finder || force) el.innerHTML = `<div class="vh"><h1>Favorites</h1></div>${list.map(()=>`<div class="skel" style="height:170px"></div>`).join("")}`;
   let F; try{ F = await loadFinder(force); }catch(e){ el.innerHTML = `<div class="vh"><h1>Favorites</h1></div><div class="card err">Favorites didn't load. Pull down to try again, or give it a minute.</div>`; return; }
   const byName = new Map(F.rows.map(r=>[r.spot.name, r]));
+  if(!LIVE_C.bach && list.some(sp => /^Mt\. Bachelor/.test(sp.name))) bachFeed().then(()=>{ if(S.view==="favs") renderFavs(); }).catch(()=>{});   // so Bachelor's 24 h is the measured one
   const stale = list.filter(sp => { const f = store.get("fc:" + sp.name, null); return !(f?.full && Date.now() - f.t < 3*3600e3); });
   if(stale.length && !S.favWarming){ S.favWarming = true; S.preT = 0; preloadFavs(true); setTimeout(()=>{ S.favWarming = false; }, 60e3); }   // the cards below update as each spot finishes
   el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:16px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
@@ -1157,7 +1162,7 @@ async function renderFavs(force){
       const call = own && fc.call && fc.call.d >= todayStr()? fc.call : null;
       const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.base, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Base") : "Base";
       return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${call.lab? `<span class="fv-l">${esc(surfShort(call.lab))}</span>` : ""}</div>` : r.d5>=6? `<span class="badge" style="background:${tk("surface-200")};color:${tk("text")}">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
-        ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || snowSummaryHTML(r.last24, r.days15, r.dates15, {labels:true, h:56, past: r.past || []})}</div>`; }).join("")}
+        ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || (L => snowSummaryHTML(L.v, r.days15, r.dates15, {labels:true, h:56, past: r.past || [], measured: L.meas? "Bachelor's snow plot" : null, measAt: L.meas? LIVE_C.bach?.j?.plot?.at : null}))(Math.abs(bandFt - PLOT_FT) <= 1500? last24For(sp.name, r.last24) : {v: r.last24, meas: false})}</div>`; }).join("")}
     <div class="muted" style="text-align:center;margin:12px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
   el.querySelectorAll("#wkSeg button").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); S.wkDay = b.dataset.d; renderFavs(); });
   el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(S.favEdit) return; const n=decodeURIComponent(b.dataset.n); const sp=[...S.favs,...PRESETS].find(x=>x.name===n); location.hash="forecast"; load(sp); });
@@ -1874,7 +1879,7 @@ async function renderFinder(force){
   let F; try{ F = await loadFinder(force); }catch(e){ el.innerHTML = `<div class="card"><h2>Powder Finder</h2><div class="err" style="margin-top:8px">Couldn't load the Powder Finder. Pull to refresh in a minute.</div></div>`; return; }
   const reg = S.finderRegion || "All", sortK = S.finderSort || "d5";
   const regions = ["All","Oregon","Washington & BC","Nordic","Backcountry"];
-  const W = {h24:"24h", d3:"3d", d5:"5d", d10:"10d"};
+  const W = {h24:"Next 24h", d3:"3d", d5:"5d", d10:"10d"};
   const rows = F.rows.filter(r=>reg==="All"||r.regions.includes(reg)).sort((a,b)=>b[sortK]-a[sortK]);
   el.innerHTML = `<div class="card">
     <div class="card-h"><h2>Powder Finder</h2><button class="link" id="fRefresh" style="padding:0">Refresh</button></div><div class="muted" style="margin:-4px 0 12px">Sorted by forecast snow only. The line under each spot says what kind of snow and when, so the order is not a verdict.</div>
@@ -1916,7 +1921,11 @@ function initBigMap(){
     bigMap = L.map("bigmap", {zoomControl:true, maxZoom:16}).setView([S.loc?.lat||44, S.loc?.lon||-121.6], 9);
     bigMapChrome();
     $("#gridGo").onclick = () => drawGrid(true);
-    bigMap.on("click", e=>{ openPicker(e.latlng.lat, e.latlng.lng, "Custom spot", null); });
+    // a tap on open map asks first (a small bubble) instead of throwing up the whole pin form; panning taps stay harmless
+    bigMap.on("click", e=>{ const {lat, lng} = e.latlng, box = document.createElement("div");
+      box.innerHTML = `<button type="button" class="link" style="font-weight:600;padding:2px 0">Forecast for this spot ›</button>`;
+      box.querySelector("button").onclick = () => { bigMap.closePopup(); openPicker(lat, lng, "Custom spot", null); };
+      L.popup({closeButton:false, autoPan:false, offset:[0,-2]}).setLatLng(e.latlng).setContent(box).openOn(bigMap); });
     bigMap.on("zoomend", ()=>applyBackcountry()); bigMap.on("moveend", ()=>{ if(document.querySelector('#mapLayers [data-l="lyCams"]')?.classList.contains("on")) showCams(); if(document.querySelector('#mapLayers [data-l="lySnotel"]')?.classList.contains("on")) showSnotel(); });
   }
   setTimeout(()=>bigMap.invalidateSize(), 60);
@@ -4664,7 +4673,7 @@ async function showPowder(){
   const k = "d"+S.win; const mx = Math.max(1, ...F.rows.map(r=>r[k]||0));
   F.rows.forEach(r=>{ const v=r[k]||0; const sz = 26 + 26*Math.sqrt(v/mx);
     const icon=L.divIcon({className:"", html:`<div class="pw-pin" style="width:${sz}px;height:${sz}px;background:${snowColor(v)==="transparent"? tka("text-2",0.6) : snowColor(v)}">${fmtSnow(v,0)}</div>`, iconSize:null});
-    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base<br><small>${esc(finderWhy(r, k))}</small>${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>Last 24h: ${fmtSnow(r.last24||0)}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
+    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base<br><small>${esc(finderWhy(r, k))}</small>${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>${(L => `Last 24 h: ${fmtSnow(L.v||0)} <small>${L.meas? "measured" : "model estimate"}</small>`)(last24For(r.spot.name, r.last24))}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
   powderLayer.addTo(bigMap);
   const best = [...F.rows].sort((a,b)=>(b[k]||0)-(a[k]||0))[0];
   $("#mapStatus").innerHTML = best? `Most forecast snow in ${S.win} days: <b>${best.spot.name.replace(/,\s*[A-Z]{2}$/,"")}</b> · ${fmtSnow(best[k])} · ${esc(finderWhy(best, k))}` : "";
@@ -5558,6 +5567,12 @@ openSheet = function(id){ const was = document.querySelector(".sheet.on"); _open
 closeSheet = function(id, fromPop){ _closeSheet(id); if(!fromPop && history.state?.sheet && !document.querySelector(".sheet.on")) history.back(); };
 addEventListener("popstate", ()=>{ const open = [...document.querySelectorAll(".sheet.on")]; if(open.length && !history.state?.sheet) open.forEach(s=>closeSheet(s.id, true)); });
 
+// Esc closes whatever is on top: a full-screen viewer first (they handle their own Esc), else the top sheet, else the day peek
+addEventListener("keydown", e=>{ if(e.key !== "Escape" || e.defaultPrevented) return;
+  if(document.querySelector(".np-sheet,.cv-sheet")) return;                                   // these close themselves on Esc
+  const gp = [...document.querySelectorAll(".gp-sheet")].at(-1); if(gp){ gp.querySelector(".np-x")?.click(); return; }   // radar, morning card, trail map
+  const open = [...document.querySelectorAll(".sheet.on")]; if(open.length){ closeSheet(open.at(-1).id); return; }
+  if(S.peek){ try{ closePeek(); }catch(_){} } });
 // Swipe a sheet down to close it (from its top, when it's scrolled to the top). Charts and maps keep their own drags.
 function sheetSwipe(sh, close){
   // The sheet only follows the finger once the drag is clearly downward. Sideways (the hourly table) and upward
@@ -5772,7 +5787,7 @@ function seg(id, attr, key, cb){ const el=$(id); el.querySelectorAll("button").f
 seg("#modeSeg","m","mode",()=>{ S.autoBC = false; applyBand(); if(S.mode==="bc") bcAcknowledge(); render(); });
 applyBand();
 $("#ltSub").onclick = e => { const b = e.target.closest("[data-band]"); if(!b) return; const k = b.dataset.band, def = ({skate:"base", classic:"base", alpine:"base", bc:"summit"})[S.mode];
-  store.set("band_"+S.mode, k===def? null : k); applyBand(); render(); }; seg("#bandSeg","b","band",render); seg("#unitSeg","u","units",()=>{ render(); if(location.hash==="#maps") renderFinder(); });
+  store.set("band_"+S.mode, k===def? null : k); applyBand(); render(); }; seg("#bandSeg","b","band",render); seg("#unitSeg","u","units",()=>{ render(); if(location.hash==="#maps") renderFinder(); if(bigMap){ try{ paintField(); applyLayers(); }catch(e){} } });   // the map's legend, pins and labels follow the units too
 seg("#mapWin","w","win",()=>{ render(); tlStop(); S.tl.h = Math.min(S.grid?.maxH||240, S.win*24); if(S.tl.mode!=="fc") setTlMode("fc"); else paintField(); });
 document.querySelectorAll("#mapLayers button").forEach(b=>b.onclick=()=>{ b.classList.toggle("on"); applyLayers(); renderMapKey(); });
 // One compact key on the map for whatever layers are on; tap to collapse it to a single chip

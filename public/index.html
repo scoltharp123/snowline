@@ -1312,6 +1312,17 @@ header.top .ibtn{width:44px;height:44px}
 details.dtl>summary,details.more-today>summary{min-height:44px;box-sizing:border-box}
 .mv-play{width:44px;height:44px}
 .mv-sl{height:44px}
+
+/* Touch screens: every control gets a comfortable finger-sized target (about 40px), mostly through an invisible
+   hit area so nothing looks bigger than before */
+@media (pointer:coarse){
+  .seg.sm button{min-height:36px}
+  button.link,a.link,.fb-link,.tip-l{position:relative}
+  button.link::after,a.link::after,.fb-link::after,.tip-l::after{content:"";position:absolute;inset:-9px -6px}
+  .np-x,.sheet-h [data-close]{min-height:40px;min-width:44px}
+  .leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px}
+  .chip,.qt button,.wk-sh{min-height:36px}
+}
 </style>
 </head>
 <body>

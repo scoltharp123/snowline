@@ -16,7 +16,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--surface-100);bor
 <h1>Snowline on your Home Screen</h1>
 <p class="sub">Last night's snow, tomorrow's, and the avalanche center's danger rating. Free, using the free Scriptable app. About two minutes to set up.</p>
 
-<div class="card prev"><div class="w"><b>Mt. Bachelor</b><div><div class="n">4″</div><small>last 24 h · snow plot ✓</small></div><small>Tmrw 3″<br><span style="color:#f7941e">Avy 3 · Considerable</span></small></div>
+<div class="card prev"><div class="w" id="pv"><b id="pvN">Mt. Bachelor</b><div><div class="n" id="pvB">–</div><small id="pvS">loading…</small></div><small><span id="pvT"></span><br><span id="pvA"></span></small></div><div class="muted" id="pvL" style="margin-top:6px;font-size:12px">Loading today's numbers…</div>
 <div class="muted">The numbers come from the same forecast the app shows at the base, and the measured snow from Mt. Bachelor's snow plot. It refreshes on its own every so often (iPhone decides exactly when).</div></div>
 
 <div class="card"><h2>1. Pick your spot</h2>
@@ -51,6 +51,19 @@ w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
 Script.setWidget(w); Script.complete();`;
 const sel = document.getElementById("spot"), code = document.getElementById("code"), btn = document.getElementById("copy");
 const show = () => { code.textContent = script(sel.value); };
-sel.onchange = show; show();
+// the preview shows the real numbers for the spot you pick, never made-up ones
+const inch = v => v == null ? "–" : (v > 0 && v < 1 ? v.toFixed(1) : Math.round(v)) + "″";
+const AC = ["#9fb0cc", "#50b848", "#c9b800", "#f7941e", "#ed1c24", "#ffffff"];
+async function preview(){ const $ = id => document.getElementById(id), spot = sel.value;
+  $("pvN").textContent = spot.replace(/,\s*[A-Z]{2}$/, ""); $("pvL").textContent = "Loading today's numbers…";
+  try { const r = await (await fetch("/api/widget?s=" + encodeURIComponent(spot))).json(); if (sel.value !== spot) return;
+    if (r.short) $("pvN").textContent = r.short;
+    $("pvB").textContent = r.plot ? inch(r.plot.new24) : r.forecast ? inch(r.forecast.v[0]) : "–";
+    $("pvS").textContent = r.plot ? "last 24 h · snow plot ✓" : "today at the base";
+    $("pvT").textContent = r.forecast ? "Tmrw " + inch(r.forecast.v[1]) : "";
+    $("pvA").textContent = r.avy && r.avy.level > 0 ? "Avy " + r.avy.level + " · " + r.avy.name : ""; $("pvA").style.color = r.avy ? (AC[r.avy.level] || "") : "";
+    $("pvL").textContent = "Live right now for " + spot.replace(/,\s*[A-Z]{2}$/, "") + ".";
+  } catch (e) { $("pvB").textContent = "–"; $("pvS").textContent = ""; $("pvL").textContent = "Couldn't load today's numbers. The widget itself will still work."; } }
+sel.onchange = () => { show(); preview(); }; show(); preview();
 btn.onclick = async () => { try { await navigator.clipboard.writeText(code.textContent); btn.textContent = "Copied ✓"; } catch (e) { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: tap Copy"; } setTimeout(() => btn.textContent = "Copy the script", 2500); };
 </script></body></html>
