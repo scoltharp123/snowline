@@ -3060,7 +3060,14 @@ function peekDay(d, keep){
 function closePeek(){ S.peek = null; $("#dayPeek")?.classList.remove("on"); document.querySelectorAll("#snowCard [data-bd].bd-on").forEach(r=>r.classList.remove("bd-on")); }
 document.addEventListener("click", e=>{
   if(e.target.closest("#dayPeek .dp-x")){ closePeek(); return; }
-  const f = e.target.closest("#dayPeek [data-full]"); if(f){ const row = document.querySelector(`#dailyList .dl-day[data-d="${f.dataset.full}"]`); if(row){ row.scrollIntoView({behavior:"smooth", block:"center"}); row.click?.(); } return; }
+  // "Full day": the Daily list sits in a fold, so open the folds first, then open that day's row and bring it into view
+  const f = e.target.closest("#dayPeek [data-full]"); if(f){ const d = f.dataset.full;
+    const card = $("#dailyCard"); for(let p = card?.parentElement; p; p = p.parentElement) if(p.tagName === "DETAILS" && !p.open) p.open = true;
+    let n = 0; const go = () => { const row = document.querySelector(`#dailyList .dl-day[data-d="${d}"]`);
+      if(!row){ if(++n < 20) return setTimeout(go, 50); return; }
+      if(S.selDay !== d) row.click?.();
+      setTimeout(() => scrollTo({top: row.getBoundingClientRect().top + scrollY - 90, behavior: "smooth"}), 80); };
+    closePeek(); requestAnimationFrame(go); return; }
   const r = e.target.closest("#snowCard [data-bd]"); if(!r || S.scrubbed) return; peekDay(r.dataset.bd);
 });
 // Scrub: hold a finger on the bars for a moment, then slide; a quick swipe still scrolls the past days into view
