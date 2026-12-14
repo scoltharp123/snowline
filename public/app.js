@@ -619,7 +619,8 @@ function render(){
   bestK = -1;
   S.bestDay = bestK>=0 ? days7[bestK] : null;
 
-  const quality = C.days.map(() => null);   // no quality score on the bars
+  // a quiet color under each day: how the snow should ski at its best that day. A color, never a number
+  const quality = C.days.map(d=>{ try{ const x = daySummary(C,SIM,d); return x? x.best.avg : null; }catch(e){ return null; } });
   const slNow = C.cons[C.nowIdx]?.sl;
   const LV = learned();
   const sv = { models: LV? `Tuned to ${LV.station.name} · ${MODELS.find(m=>m.id===LV.best)?.name||""} leads` : `${Object.keys(D.models).length} models · ${conf.label}`, elev:`Snow level ${fmtEl(slNow)}`, outlook:"Weeks 1–5 · season · 6 months", avy:S.avyLabel||"", hourly:"5 days", wax:"" };
@@ -636,10 +637,11 @@ function render(){
   ${(()=>{ try{ return stormHeroHTML(C); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   <section class="card" id="snowCard">
-    <div class="card-h"><h2>Snow Summary</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+    <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
+    ${S.mode==="bc"? "" : `<div class="qkey" aria-label="Snow conditions colors">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}<span><i style="background:${tk("line")}"></i>Fair or worse</span></div>`}
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     <details class="dtl" id="dtl"${S.dtlOpen? " open" : ""}><summary><span>Details</span><small>Longer range · forecasters · elevations · charts</small></summary>
@@ -1346,7 +1348,7 @@ function weekHTML(C, SIM){
     const mn = mt[0], mx = mt.at(-1), tight = (R7.hi - R7.lo) <= Math.max(2, 0.4*R7.v) && (mx - mn) <= Math.max(3, R7.v);
     return tight ? `<div class="wk-ag ok"><b>Models agree</b> on ${snowRangeTxt(R7.v, R7.lo, R7.hi).replace(/^about /, "about ")} this week</div>`
       : ""; })();   // when they split, each day's line says so; no banner
-  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
@@ -2497,10 +2499,10 @@ function qualityExplainHTML(){
   const likes = S.mode==="skate"? "Firm, fast, packed snow scores highest. Fresh unpacked snow, slush and very cold, slow-gliding snow score lower."
     : S.mode==="classic"? "Packed snow and settled new snow with easy grip score highest. Ice, slush and rain score lowest."
     : "Fresh powder scores highest, more so the deeper and newer it is. Packed groomers are good; ice, slush and rain score lowest.";
-  return `<p><b>A 0–10 score for how the snow should ski for ${m}</b>, from the forecast at the elevation you picked. Each color is that day's best 3 hours between 8am and 5pm.</p>
-    <p>Snowline plays the weather forward hour by hour (new snow, settling, melting and refreezing, rain, wind) to guess the surface: powder, packed, corn, crust, slush and so on. Each surface has a starting score for your mode. ${likes}</p>
+  return `<p><b>The little color under each day is how the snow should ski for ${m}</b> during that day's best 3 hours (8am–5pm), from the forecast at the elevation you picked.</p>
+    <p>Snowline plays the weather forward hour by hour (new snow, settling, melting and refreezing, rain, wind) to guess the surface: powder, packed, corn, crust, slush and so on. Some surfaces suit your sport better than others. ${likes.replace(/scores? highest/g, "rates best").replace(/scores? lower/g, "rates lower").replace(/scores? lowest/g, "rates lowest")}</p>
     <p>Then it adjusts for <b>wind</b> (gusts over 30 mph knock it down), <b>light</b> (sun helps, flat light hurts alpine), <b>cold</b> (below about −4°F hurts) and <b>snow falling</b> (slows skating).</p>
-    <p class="muted">Epic 8+ · Great 6.5+ · Good 5+ · Fair 3.5+ · Poor below. It's a forecast of the surface, not a grooming report or a safety rating.${S.mode==="bc"? " <b>It says nothing about avalanche danger.</b>" : ""} Switch Alpine / Skate / Classic to see each sport's score.</p>`;
+    <p class="muted">Epic, Great, Good, then gray for fair or worse. It's an estimate of the surface, and conditions are predictions: a gray day can still be a great day out. It's not a grooming report or a safety rating.${S.mode==="bc"? " <b>It says nothing about avalanche danger.</b>" : ""}</p>`;
 }
 
 
