@@ -635,10 +635,6 @@ function render(){
   <div id="nwsAlerts"></div>
   ${(()=>{ try{ return stormHeroHTML(C); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
-  ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
-  ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
-  <div id="stormMini"></div>
-  ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
@@ -655,9 +651,13 @@ function render(){
     </details>
   </section>
   ${verdict? "" : `<div id="ncStrip"></div>`}
-  <section class="card mv-c" id="mvCard"></section>
+  <div id="stormMini"></div>
+  ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
+  ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
+  ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
      return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
+  <section class="card mv-c" id="mvCard"></section>
   <div id="rateStrip"></div>
   <div id="rcptStrip"></div>
   ${a2hsHTML()}
