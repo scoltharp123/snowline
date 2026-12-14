@@ -898,7 +898,7 @@ async function loadLiveStn(){
       if(cdOK || plot) renderTrend(plot && plot.hist.length >= 6? {label: "West Village snow plot", ft: PLOT_FT, hist: plot.hist} : {label: st.name, ft: st.ft, hist: h}); }
     const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:${tk("precip-snow")}">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>${PLOT_FT.toLocaleString()} ft · <a href="https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" target="_blank" rel="noopener">Mt. Bachelor</a></small></div>` : "";
     if(!cdOK && !plotRow && !PJ) return;
-    const lvSum = plot && isNum(plot.tC)? `West Village ${fmtT(plot.tC)}${PJ?.new24 >= 1? ` · +${fmtSnow(PJ.new24,0)} in 24 hr` : ""}` : cdOK? `${esc(st.name)} ${fmtT(T)}` : "";
+    const lvSum = plot && isNum(plot.tC)? `West Village ${fmtT(plot.tC)}${PJ?.new24 >= 1? ` · +${fmtSnow(PJ.new24,0)} new` : ""}` : cdOK? `${esc(st.name)} ${fmtT(T)}` : "";
     $("#rnLive").innerHTML = `<div class="lv"><details class="lv-f"${lvOpen()}><summary class="lv-h"><span class="np-live"></span><b>Live on the mountain</b><small>${lvSum}</small></summary>` + plotRow + pillowRow(bf?.j) + (!cdOK? "" : `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${plotRow? "" : st.name + " · "}${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`) + `</details></div>`; lvWire();
   }catch(e){}
 }
@@ -913,7 +913,7 @@ function renderRightNow(C, SIM, e){
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}${S.mode==="alpine" && isBach() && isNum(c.RW)? ` · ridge ${fmtWind(c.RW)}` : ""}</div></div>
     </div>
     <div class="kv kv-now">
-      ${W? `<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide}</div></div>${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
+      ${W? `<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide.replace(/\s*\((.*)\)$/, '<small class="wx-r">$1</small>')}</div></div>${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
       ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
 
     </div>
@@ -1298,7 +1298,7 @@ function weekHTML(C, SIM){
       const sl = Math.min(...xs.map(x => x.slMin)), slHi = Math.max(...xs.map(x => x.slMax));
       if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(round500(sl))}` : "";
       if(xs.some(x => x.kind === "mix") && isFinite(slHi) && slHi > L.base/FT) t += nordic? ". Some rain mixed in at times" : `. Rain at times below ${fmtEl(round500(slHi))}`;
-      if(split) t += ". Models split, so low confidence";
+      if(split) t += ". Models split on this one";
       else if(far) t += ". Still a few days out";
       lines.push([when(xs), t, xs.at(-1).k]);
     } else if(g === "rain"){
@@ -1345,8 +1345,8 @@ function weekHTML(C, SIM){
     if(mt.length < 3 || (R7.v < 1 && mt.at(-1) < 2)) return "";
     const mn = mt[0], mx = mt.at(-1), tight = (R7.hi - R7.lo) <= Math.max(2, 0.4*R7.v) && (mx - mn) <= Math.max(3, R7.v);
     return tight ? `<div class="wk-ag ok"><b>Models agree</b> on ${snowRangeTxt(R7.v, R7.lo, R7.hi).replace(/^about /, "about ")} this week</div>`
-      : `<div class="wk-ag split"><b>Models disagree</b> this week: ${n(mn)}${u} to ${n(mx)}${u}. Trust the range, not one number.</div>`; })();
-  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}${bestHTML}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
+      : ""; })();   // when they split, each day's line says so; no banner
+  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
@@ -3299,7 +3299,7 @@ function renderReceipt(){
   if(!end || end < dateAdd(todayStr(), -3) || store.get("rcptHide","")===key){ el.innerHTML = ""; return; }
   const got = R.st.obsSnow, mark = R.nailed? "✓ Nailed it" : R.close? "✓ On target" : got > R.said? "More than forecast" : "Less than forecast";
   el.innerHTML = `<div class="rc"><div class="rc-b"><div class="rc-h">${ico(ICONS.receipt,14)} Storm receipt · ${esc(R.range)}</div>
-      <div class="rc-n"><span>Snowline said <b>${fmtSnow(R.said,0)}</b></span><span>${esc((R.fell||"Measured").replace(" reported",""))} got <b>${fmtSnow(got,0)}</b></span><span class="rc-v ${R.close? "ok" : ""}">${mark}</span>${(r=>r? `<span>Season <b>${r.w}/${r.n}</b> on target</span>` : "")(trustRecord())}</div></div>
+      <div class="rc-n"><span>Snowline said <b>${fmtSnow(R.said,0)}</b></span><span>${(f => /measured$/i.test(f)? f : f + " got")(esc((R.fell||"Measured").replace(" reported","")))} <b>${fmtSnow(got,0)}</b></span><span class="rc-v ${R.close? "ok" : ""}">${mark}</span>${(r=>r? `<span>Season <b>${r.w}/${r.n}</b> on target</span>` : "")(trustRecord())}</div></div>
     ${recapShareable(R)? `<button class="rc-sh" onclick="openRecapSheet()">Share</button>` : `<a class="rc-dt" href="/accuracy.html">Details ›</a>`}<button class="rc-x" aria-label="Hide">✕</button></div>`;
   el.querySelector(".rc-x").onclick = ()=>{ store.set("rcptHide", key); el.innerHTML = ""; };
 }
@@ -6080,7 +6080,7 @@ function renderStormMini(){
       return same? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" AM","am").replace(" PM","pm") : y? "yesterday" : d.toLocaleDateString([], {weekday:"short"}); };
     let look = "";
     if(prev){ const dd = st.tot - prev.v, big = Math.abs(dd) >= Math.max(1, prev.v*0.1);
-      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : `<span class="sm-lk st">→ Steady since ${ago(prev.t)}</span>`; }
+      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : `<span class="sm-lk st">Forecast holding since ${ago(prev.t)}</span>`; }
     const spark = tr.length >= 3? (() => { const v = tr.map(x => x.v), mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1, w = 64, h = 20;
       const pts = v.map((x, j) => [(j/(v.length - 1))*w, h - 3 - (x - mn)/r*(h - 6)]);
       return `<svg class="sm-sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="How the forecast changed"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.4" fill="currentColor"/></svg>`; })() : "";
@@ -6093,7 +6093,7 @@ function renderStormMini(){
     const ratio = slrW? slrA/slrW : 10, facts = [];
     if(st.peak?.v > 0 && fxIn(st.tot) >= (imp()? 2 : 5)) facts.push(`<span>${ico(ICONS.snow || ICONS.spark, 13)}Heaviest ${tLabel(C, st.peak.i)}</span>`);
     if(isFinite(slMin)) facts.push(`<span>Snow to ${fmtEl(slMin)}</span>`);
-    facts.push(st.rainMm > 3? `<span class="wet">Some rain mixed in</span>` : `<span>${ratio >= 15? "Light & dry" : ratio >= 11? "Average density" : "Dense, heavy snow"}</span>`);
+    facts.push(st.rainMm > 3? `<span class="wet">Some rain mixed in</span>` : `<span>${ratio >= 15? "Light & dry" : ratio >= 11? "Medium density" : "Dense & heavy"}</span>`);
     // the days under the chart, so "Wed night" lines up with the climb
     const ticks = T.map((t, k) => +t.slice(11,13) === 0 && k > 0 && k < T.length - 3? k : -1).filter(k => k >= 0);
     const tickSvg = ticks.map(k => `<line x1="${Xp(k).toFixed(1)}" x2="${Xp(k).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.12)}" stroke-dasharray="2 3"/>`).join("");
