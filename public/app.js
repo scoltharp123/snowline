@@ -3078,9 +3078,11 @@ document.addEventListener("click", e=>{
 // Scrub: hold a finger on the bars for a moment, then slide; a quick swipe still scrolls the past days into view
 (function(){ let t = null, on = false, x0 = 0, y0 = 0;
   const dayAt = (x, y) => { const el = document.elementFromPoint(x, y)?.closest?.("#snowCard [data-bd]"); return el?.dataset.bd; };
-  document.addEventListener("touchstart", e=>{ const r = e.target.closest?.("#snowCard .ss-r"); if(!r) return; const p = e.touches[0]; x0 = p.clientX; y0 = p.clientY; S.scrubbed = false;
-    clearTimeout(t); t = setTimeout(()=>{ on = true; S.scrubbed = true; const d = dayAt(x0, y0); if(d) peekDay(d, true); try{ navigator.vibrate?.(8); }catch(_){} }, 260); }, {passive:true});
-  document.addEventListener("touchmove", e=>{ const p = e.touches[0]; if(!on){ if(Math.hypot(p.clientX - x0, p.clientY - y0) > 8) clearTimeout(t); return; }
+  // Every new touch starts clean. If the bars were redrawn under a finger (the forecast refreshing right after the app
+  // opens), that touch's "end" never reaches us; without this reset, scrolling stayed blocked everywhere afterwards.
+  document.addEventListener("touchstart", e=>{ on = false; clearTimeout(t); const r = e.target.closest?.("#snowCard .ss-r"); if(!r) return; const p = e.touches[0]; x0 = p.clientX; y0 = p.clientY; S.scrubbed = false;
+    clearTimeout(t); t = setTimeout(()=>{ if(!r.isConnected) return; on = true; S.scrubbed = true; const d = dayAt(x0, y0); if(d) peekDay(d, true); try{ navigator.vibrate?.(8); }catch(_){} }, 260); }, {passive:true});
+  document.addEventListener("touchmove", e=>{ const p = e.touches[0]; if(on && !document.body.contains(document.querySelector("#snowCard .ss-r"))) on = false; if(!on){ if(Math.hypot(p.clientX - x0, p.clientY - y0) > 8) clearTimeout(t); return; }
     e.preventDefault(); const d = dayAt(p.clientX, y0); if(d && d !== S.peek){ peekDay(d, true); try{ navigator.vibrate?.(4); }catch(_){} } }, {passive:false});
   const end = () => { clearTimeout(t); if(on) setTimeout(()=>{ S.scrubbed = false; }, 50); on = false; };
   document.addEventListener("touchend", end, {passive:true}); document.addEventListener("touchcancel", end, {passive:true});
