@@ -30,7 +30,7 @@ export default async (req) => {
     const j = await fetchFeed();
     try { await logPlot(j); } catch (e) {}                                              // keep the snow plot history going
     const h = plotHours(j), ks = Object.keys(h).sort(), last = ks.at(-1);
-    const plot = last && pacific(last + ":00") && Date.now() - pacific(last + ":00") < 3 * 3600e3 ? { depthIn: h[last], new24: newSnow(ks.map(k => h[k])), new3: newSnow(ks.slice(-4).map(k => h[k])), ft: PLOT_FT } : null;
+    const plot = last && pacific(last + ":00") && Date.now() - pacific(last + ":00") < 3 * 3600e3 ? { depthIn: h[last], at: pacific(last + ":00"), new24: newSnow(ks.map(k => h[k])), new3: newSnow(ks.slice(-4).map(k => h[k])), ft: PLOT_FT } : null;
     if (raw) return json({ keys: Object.keys(j || {}), sample: Object.fromEntries(Object.entries(j || {}).map(([k, v]) => [k, Array.isArray(v) ? v.slice(0, 2) : v])) }, { cache: 60 });
     const lifts = [], seen = new Set();
     for (const [key, v] of Object.entries(j || {})) {

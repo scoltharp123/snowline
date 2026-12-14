@@ -519,7 +519,7 @@ function bucketRanges(C){
   return [0,5,10].map(a=>{ const sums = C.ensDays.filter(m=>m.cnt.slice(a,a+5).every(c=>c>0)).map(m=>m.tot.slice(a,a+5).reduce((x,y)=>x+y,0)); if(sums.length < 10) return null; sums.sort((x,y)=>x-y); return [sums[Math.floor(sums.length*.1)], sums[Math.floor(sums.length*.9)]]; });
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
-  const nowLbl = (()=>{ const d = new Date(); return DOW[d.getDay()]+" "+d.getDate()+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
+  const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); return DOW[d.getDay()]+" "+d.getDate()+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
   return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
 }
@@ -640,7 +640,7 @@ function render(){
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
-    ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
+    ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     ${S.mode==="bc"? "" : `<div class="qkey" aria-label="Snow conditions colors">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}<span><i style="background:${tk("line")}"></i>Fair or worse</span></div>`}
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
@@ -846,7 +846,7 @@ function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bach
   // Two sensors a few hundred yards apart should read about the same; when they don't (wind drifting snow onto one,
   // ice on a sensor), neither number is trustworthy as "measured"
   const disagree = !!cmp?.disagree;
-  return {name: "Bachelor's snow plot", new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, cmp, disagree, confirmed: !!cmp?.agree && P.new24 >= 1 && Date.now() - Q.at <= 6*3600e3}; }   /* confirm today's 24 h only when the pillow's window covers 18+ of those hours */
+  return {name: "Bachelor's snow plot", at: P.at || j.at, new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, cmp, disagree, confirmed: !!cmp?.agree && P.new24 >= 1 && Date.now() - Q.at <= 6*3600e3}; }   /* confirm today's 24 h only when the pillow's window covers 18+ of those hours */
 async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60e3) return o;
   o = LIVE_C.bach = {at: Date.now(), j: await api("/bachlive")};
   if(o.j?.plot && /^Mt\. Bachelor/.test(S.loc?.name||"")){ if(S.ctx){ S.ctx.zc = {}; S.ctx.Cbase = S.ctx.Ctop = null; } render(); }          // first reading: redraw with the measured numbers
@@ -911,7 +911,7 @@ function renderRightNow(C, SIM, e){
   const lh = liftHold(c.RW, c.G); const W = !isAlp() ? wax(now, c) : null;
   el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2><span class="muted">${fmtEl(e)}</span></div>
     <div class="rn">
-      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return `<div class="rn-cal" title="${Math.abs(b) >= 1? `The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models (${fmtT(raw)}), so this temperature leans toward the stations` : "Checked against the mountain's own weather stations"}">✓ Station-checked</div>`; })() : ""}</div></div>
+      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return `<div class="rn-cal" title="${Math.abs(b) >= 1? `The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models (${fmtT(raw)}), so this temperature leans toward the stations` : "Checked against the mountain's own weather stations"}">✓ Station-checked</div>`; })() : `<div class="rn-cal fc">Forecast for this hour</div>`}</div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}${S.mode==="alpine" && isBach() && isNum(c.RW)? ` · ridge ${fmtWind(c.RW)}` : ""}</div></div>
     </div>
     <div class="kv kv-now">
@@ -1139,7 +1139,7 @@ async function renderFavs(force){
   const el = $("#view-favs");
   const list = S.favs.length ? S.favs : DEFAULT_FAVS.map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean);
   if(!S.finder || force) el.innerHTML = `<div class="vh"><h1>Favorites</h1></div>${list.map(()=>`<div class="skel" style="height:170px"></div>`).join("")}`;
-  let F; try{ F = await loadFinder(force); }catch(e){ el.innerHTML = `<div class="vh"><h1>Favorites</h1></div><div class="card err">Couldn't load forecasts. Try again in a minute.</div>`; return; }
+  let F; try{ F = await loadFinder(force); }catch(e){ el.innerHTML = `<div class="vh"><h1>Favorites</h1></div><div class="card err">Favorites didn't load. Pull down to try again, or give it a minute.</div>`; return; }
   const byName = new Map(F.rows.map(r=>[r.spot.name, r]));
   const stale = list.filter(sp => { const f = store.get("fc:" + sp.name, null); return !(f?.full && Date.now() - f.t < 3*3600e3); });
   if(stale.length && !S.favWarming){ S.favWarming = true; S.preT = 0; preloadFavs(true); setTimeout(()=>{ S.favWarming = false; }, 60e3); }   // the cards below update as each spot finishes
@@ -1980,7 +1980,8 @@ function fieldImage(G, valOf){
       const v = (a*(1-tx)+b*tx)*(1-ty) + (c*(1-tx)+d*tx)*ty; const col = snowRGBA(v); if(!col) continue; const o=(y*W+x)*4; D[o]=col[0]; D[o+1]=col[1]; D[o+2]=col[2]; D[o+3]=col[3]; } }
   g.putImageData(img,0,0); return cv.toDataURL("image/png");
 }
-function tlTotals(G, h){ return G.pts.map((_,i)=>{ const s=G.snow[i]; if(S.tl.mode==="past"){ let t=0; for(let k=Math.max(0,G.i0-24);k<G.i0;k++) t+=s[k]||0; return t; } let t=0; for(let k=G.i0;k<G.i0+h && k<s.length;k++) t+=s[k]||0; return t; }); }
+function tlTotals(G, h){ return G.pts.map((_,i)=>{ const s=G.snow?.[i] || [];   // a grid point whose batch didn't come back counts as no data, not a crash
+ if(S.tl.mode==="past"){ let t=0; for(let k=Math.max(0,G.i0-24);k<G.i0;k++) t+=s[k]||0; return t; } let t=0; for(let k=G.i0;k<G.i0+h && k<s.length;k++) t+=s[k]||0; return t; }); }
 function paintField(){
   const G = S.grid; if(!G || !bigMap) return; const tot = tlTotals(G, S.tl.h);
   const url = fieldImage(G, i=>tot[i]);
@@ -2030,7 +2031,7 @@ async function drawGrid(){
     paintField(); wireTimeline();
     $("#mapStatus").textContent = "Each point is modeled at its real elevation. Move the map, then tap Model this view.";
     applyLayers();
-  }catch(e){ console.warn("snow map", e); $("#mapStatus").textContent = S.omLimited? "The free weather service has hit its hourly limit for this network. Try the snow map again later." : "Couldn't load the snow map."; }
+  }catch(e){ console.warn("snow map", e); $("#mapStatus").textContent = S.omLimited? "The free weather service has hit its hourly limit for this network. Try the snow map again later." : "The snow map didn't load. Pull down to try again."; }
 }
 
 async function startRadar(){
@@ -2042,7 +2043,7 @@ async function startRadar(){
     radarLayers = frames.map(f=>L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {opacity:0, maxNativeZoom:7, maxZoom:16, attribution:"Radar © RainViewer"}).addTo(bigMap));
     let k = 0;
     radarTimer = setInterval(()=>{ radarLayers.forEach((l,i)=>l.setOpacity(i===k? .7 : 0)); const t = new Date(frames[k].time*1000); $("#radarTime").textContent = "Radar " + t.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); k = (k+1) % radarLayers.length; }, 600);
-  }catch(e){ $("#radarTime").textContent = "Radar unavailable"; }
+  }catch(e){ $("#radarTime").textContent = "Radar isn't loading right now. It usually comes back within a few minutes."; }
 }
 /* ---------- Morning card: what the 6am brief opens. The whole morning on one card, all from what the page already
    shows: the call and best window, overnight snow, temperature, wax (estimate), grooming and the road. */
@@ -2103,9 +2104,9 @@ async function shareMorning(d, L0, chip){
     const send = async () => { try{
         if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file], text: `${SHORT_NAMES[L0.name] || L0.name} this morning · Snowline`});
         else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast("Picture saved"); }
-      }catch(e){ if(e?.name !== "AbortError") toast("Couldn't open sharing"); } };
+      }catch(e){ if(e?.name !== "AbortError") toast("Sharing didn't open. Try again."); } };
     await send(); btn.onclick = send;
-  }catch(e){ toast("Couldn't make the picture"); }
+  }catch(e){ toast("Couldn't make the picture. Try again."); }
   btn.disabled = false;
 }
 /* Full-screen radar loop around the spot: the same RainViewer radar as the Maps tab, the last two hours plus its short nowcast. */
@@ -2419,7 +2420,12 @@ function loadExtras(loc){
   if(GROOM_SPOTS.includes(loc.name)) api(`/groom?spot=${encodeURIComponent(loc.name)}`).then(r=>{ X.groom=r; if(S.loc===loc){ renderGroom(); renderNews(r?.report); } }).catch(()=>{});
   if(loc.bc || PRESETS.find(p=>p.name===loc.name)?.bc || S.mode==="bc") loadAvyObs(loc);
 }
-function nearObs(){ const X = S.loc && S.extras[S.loc.name]; const st = X?.obs?.stations?.[0]; return st && st.km <= SNOTEL_MAX_KM ? st : null; }
+// The nearest SNOTEL gauge. Stations do go quiet for days; an old reading is never passed off as today's:
+// past 6 hours its "new snow" numbers drop out (the summary falls back to an estimate), past 2 days the station is skipped.
+function nearObs(){ const X = S.loc && S.extras[S.loc.name]; const st = X?.obs?.stations?.[0]; if(!st || st.km > SNOTEL_MAX_KM) return null;
+  const at = st.updated? Date.parse(String(st.updated).replace(" ", "T")) : NaN, age = isNum(at)? Date.now() - at : Infinity;
+  if(age > 48*3600e3) return null;
+  return age > 6*3600e3? {...st, at, stale: true, new12: null, new24: null, new72: null, density: null} : {...st, at}; }
 function learned(){ const X = S.loc && S.extras[S.loc.name]; const v = X?.verify; return v && v.status==="ok" ? v : null; }
 function learnedW(id, L=1){ const v = learned(); return S.learnOn && v ? (v.wLead?.[L]?.[id] ?? v.weights?.[id] ?? 1) : 1; }
 
@@ -2738,7 +2744,7 @@ async function openStatus(){
     $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 12px">Checked ${new Date(r.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}</p>
       <div class="list">${r.results.map(x=>`<div class="li" style="min-height:44px"><span class="nm"><b>${esc(x.name)}</b>${x.ok? "" : `<small style="color:${tk("quality-poor")}">${esc(x.error||"failing")}</small>`}</span><span style="color:${x.ok? tk("quality-good") : tk("quality-poor")};font-weight:600">${x.ok? "OK" : "Down"}</span></div>`).join("")}</div>`;
     try{ const f = await api("/feedback"); if(f.items?.length) $("#tipBox").insertAdjacentHTML("beforeend", `<div class="grp">Forecast reports from users</div><div class="list">${f.items.slice(0,25).map(x=>`<div class="li" style="min-height:44px"><span class="nm"><b>${esc(x.spot)} · ${esc(x.kind)}</b><small>${new Date(x.at).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}${x.fc?.next24!=null? ` · showed ${x.fc.next24}″ next 24h` : ""}${x.note? ` · “${esc(x.note)}”` : ""}</small></span></div>`).join("")}</div>`); }catch(e){}
-  }catch(e){ $("#tipBox").innerHTML = `<p>Couldn't run the check right now.</p>`; }
+  }catch(e){ $("#tipBox").innerHTML = `<p>The check didn't finish. Try again in a minute.</p>`; }
 }
 if(location.hash==="#status"){ history.replaceState(null, "", location.pathname + location.search + "#forecast"); setTimeout(openStatus, 1200); }
 
@@ -4028,7 +4034,8 @@ function fxData(C, tab, start, end){
 const APPV = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || "";
 let FXP = null;
 function loadFX(){ return FXP ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/fx.js?v=" + APPV; s.onload = ok; s.onerror = () => { FXP = null; no(); }; document.head.appendChild(s); }); }
-async function openFX(tab){ try{ await loadFX(); fxOpenReal(tab); }catch(e){ toast("Couldn't open the chart. Check your connection and try again."); } }
+// a tap always answers: if the chart code is still on its way (slow signal), say so instead of looking dead
+async function openFX(tab){ const slow = setTimeout(()=>toast("Opening the chart…"), 300); try{ await loadFX(); clearTimeout(slow); fxOpenReal(tab); }catch(e){ clearTimeout(slow); toast("The chart didn't open. Check your connection and try again."); } }
 const openSL = () => openFX("sl");
 /* ================= Backcountry (Tour mode) =================
    Snowline only shows weather facts and the avalanche center's own forecast. It never rates avalanche danger,
@@ -4298,7 +4305,7 @@ async function renderReports(){
       ${r.photo? `<img class="rp-img" loading="lazy" src="/api/trail-reports/photo?id=${r.id}" alt="Trail photo">`:""}
       ${mine[r.id]? `<button class="link" data-del="${r.id}" style="color:${tk("signal-danger")};font-size:13px">Delete my report</button>`:""}
     </div>`).join("")}</div>` : `<div class="muted">${R.err? "Couldn't load reports right now." : "No reports in the last 3 days."}</div>`;
-  $("#repList").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.del, tok=myReports()[id]; try{ await api(`/trail-reports?spot=${encodeURIComponent(L0.name)}`, {method:"DELETE", headers:{"content-type":"application/json"}, body:JSON.stringify({id, token:tok})}); const m=myReports(); delete m[id]; store.set("myReports",m); await loadReports(L0,true); renderReports(); toast("Report deleted"); }catch(e){ toast("Couldn't delete"); } });
+  $("#repList").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.del, tok=myReports()[id]; try{ await api(`/trail-reports?spot=${encodeURIComponent(L0.name)}`, {method:"DELETE", headers:{"content-type":"application/json"}, body:JSON.stringify({id, token:tok})}); const m=myReports(); delete m[id]; store.set("myReports",m); await loadReports(L0,true); renderReports(); toast("Report deleted"); }catch(e){ toast("Couldn't delete that. Try again in a moment."); } });
 }
 async function shrinkPhoto(file){ const img = await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); });
   const sc = Math.min(1, 1280/Math.max(img.width,img.height)); const cv=document.createElement("canvas"); cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc); cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
@@ -4571,7 +4578,7 @@ let snotelLayer = null, snotelFor = null;
 async function showSnotel(){
   if(!bigMap) return; const c = bigMap.getCenter(); const k = `${Math.round(c.lat*2)/2},${Math.round(c.lng*2)/2}`;
   if(snotelLayer && snotelFor===k){ snotelLayer.addTo(bigMap); return; }
-  let j; try{ j = await api(`/snowmap?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}`); }catch(e){ toast("Couldn't load SNOTEL stations"); return; }
+  let j; try{ j = await api(`/snowmap?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}`); }catch(e){ toast("Measured-snow stations didn't load. Try again in a minute."); return; }
   if(!document.querySelector('#mapLayers [data-l="lySnotel"]')?.classList.contains("on")) return;
   if(snotelLayer) snotelLayer.remove(); snotelLayer = L.layerGroup(); snotelFor = k;
   const col = d => d>=60? tk("quality-epic") : d>=36? tk("glacier") : d>=18? tk("quality-great") : d>=6? tk("quality-good") : d>0? tk("quality-fair") : tk("text-3");
@@ -4631,7 +4638,7 @@ async function startFcRadar(){
   stopFcRadar(true); const lab=$("#fcrTime"); if(lab) lab.textContent="Loading forecast radar…";
   const N=14, dLat=0.13, dLon=0.18, pts=[];
   for(let a=0;a<N;a++) for(let b=0;b<N;b++) pts.push([c.lat+(a-(N-1)/2)*dLat, c.lng+(b-(N-1)/2)*dLon]);
-  let j; try{ j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p=>p[0].toFixed(3)).join(",")}&longitude=${pts.map(p=>p[1].toFixed(3)).join(",")}&hourly=precipitation,temperature_2m&forecast_hours=24&timezone=auto`); }catch(e){ if(lab) lab.textContent="Forecast radar unavailable"; return; }
+  let j; try{ j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p=>p[0].toFixed(3)).join(",")}&longitude=${pts.map(p=>p[1].toFixed(3)).join(",")}&hourly=precipitation,temperature_2m&forecast_hours=24&timezone=auto`); }catch(e){ if(lab) lab.textContent="Forecast radar didn't load. Pull down to try again."; return; }
   if(!document.querySelector('#mapLayers [data-l="lyFcRadar"]')?.classList.contains("on")) return;
   if(!Array.isArray(j)) j=[j];
   const g=L.layerGroup(); const rects=pts.map((p,i)=>L.rectangle([[p[0]-dLat/2,p[1]-dLon/2],[p[0]+dLat/2,p[1]+dLon/2]],{stroke:false, fillOpacity:0, interactive:false}).addTo(g));
@@ -4651,7 +4658,7 @@ function stopFcRadar(keep){ clearInterval(fcrTimer); fcrTimer=null; if(fcrLayer)
 /* ---------- Powder finder map ---------- */
 let powderLayer=null;
 async function showPowder(){
-  if(!bigMap) return; let F; try{ F = await loadFinder(); }catch(e){ toast("Couldn't load the powder finder"); return; }
+  if(!bigMap) return; let F; try{ F = await loadFinder(); }catch(e){ toast("Powder Finder didn't load. Try again in a minute."); return; }
   if(!document.querySelector('#mapLayers [data-l="lyPowder"]')?.classList.contains("on")) return;
   if(powderLayer) powderLayer.remove(); powderLayer=L.layerGroup();
   const k = "d"+S.win; const mx = Math.max(1, ...F.rows.map(r=>r[k]||0));
@@ -4829,7 +4836,7 @@ async function drawMiniMap(){
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:13, pane:"labels"}).addTo(miniMap);
   L.marker([L0.lat,L0.lon],{icon:L.divIcon({className:"mm-pin", html:"<i></i>", iconSize:[18,18]}), pane:"labels"}).addTo(miniMap);
   const N=9, step=0.075, pts=[]; for(let a=0;a<N;a++) for(let b=0;b<N;b++) pts.push([L0.lat+(a-(N-1)/2)*step, L0.lon+(b-(N-1)/2)*step*1.35]);
-  let j; try{ j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p=>p[0].toFixed(3)).join(",")}&longitude=${pts.map(p=>p[1].toFixed(3)).join(",")}&hourly=temperature_2m,precipitation,freezing_level_height&timezone=auto&forecast_days=8`); }catch(e){ $("#mmLbl").textContent="Snow map unavailable"; return; }
+  let j; try{ j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p=>p[0].toFixed(3)).join(",")}&longitude=${pts.map(p=>p[1].toFixed(3)).join(",")}&hourly=temperature_2m,precipitation,freezing_level_height&timezone=auto&forecast_days=8`); }catch(e){ $("#mmLbl").textContent="Snow map didn't load. Try again in a minute."; return; }
   if(S.loc!==L0) return; if(!Array.isArray(j)) j=[j];
   const days = [...Array(7)].map((_,k)=>dateAdd(todayStr(),k));
   const cum = j.map(r=>{ const H=r.hourly, ref=r.elevation; const nk=new Date(Date.now()+r.utc_offset_seconds*1000).toISOString().slice(0,13)+":00"; const i0=Math.max(0,H.time.findIndex(t=>t>=nk)); const per=days.map(()=>0);
@@ -5022,7 +5029,7 @@ async function openMtnSnow(){
     <div class="ms-row ms-op"><span class="muted">Opacity</span><input type="range" id="msOp" min="20" max="100" value="${S.msOp||80}"><span class="muted" id="msHi"></span></div></div>`;
   const close = ()=>{ d.remove(); document.body.style.overflow = ""; };
   d.querySelector(".np-bar button").onclick = close; document.body.appendChild(d); document.body.style.overflow = "hidden";
-  try{ await needMap(); }catch(e){ d.querySelector("#msMap").innerHTML = `<div class="muted" style="padding:32px">Couldn't load the map.</div>`; return; }
+  try{ await needMap(); }catch(e){ d.querySelector("#msMap").innerHTML = `<div class="muted" style="padding:32px">The map didn't load. Check your connection and try again.</div>`; return; }
   let j; try{ j = await api(`/mtnsnow?lat=${L0.lat.toFixed(3)}&lon=${L0.lon.toFixed(3)}`); }catch(e){}
   const box = d.querySelector("#msMap"); if(!document.body.contains(d)) return;
   if(!j?.grids){ box.innerHTML = `<div class="muted" style="padding:32px">Couldn't get the mountain forecast right now. Try again in a minute.</div>`; return; }
@@ -5307,7 +5314,7 @@ async function renderTrailMaps(){
   card.querySelectorAll(".tm-dl").forEach(b=>b.onclick=async()=>{ const t = maps[+b.dataset.s];
     if(b.classList.contains("on")){ if(confirm(`Remove the offline copy of ${t.name}?`)){ await tmUnsave(t); renderTrailMaps(); } return; }
     b.disabled = true; b.textContent = "Downloading…";
-    try{ const n = await tmSave(t); toast(`${t.name} saved for offline (${fmtMB(n)})`); }catch(e){ toast(e.message || "Download failed"); }
+    try{ const n = await tmSave(t); toast(`${t.name} saved for offline (${fmtMB(n)})`); }catch(e){ toast(e.message || "The download didn't finish. Try again with better signal."); }
     renderTrailMaps(); });
 }
 async function tmViewer(tm){
@@ -5320,7 +5327,7 @@ async function tmViewer(tm){
   const close = () => { v.classList.remove("on"); document.body.style.overflow = ""; if(m) m.remove(); if(url) URL.revokeObjectURL(url); v.innerHTML = ""; renderTrailMaps(); };
   $("#tvX").onclick = close;
   const setDl = async () => { const b = $("#tvDl"); if(!b) return; const on = await tmSaved(tm.url); b.textContent = on? "✓ Saved offline" : "⤓ Download offline"; b.disabled = on;
-    b.onclick = async () => { b.disabled = true; b.textContent = "Saving…"; try{ const n = await tmSave(tm); toast(`Saved for offline (${fmtMB(n)})`); }catch(e){ toast(e.message||"Download failed"); } setDl(); }; };
+    b.onclick = async () => { b.disabled = true; b.textContent = "Saving…"; try{ const n = await tmSave(tm); toast(`Saved for offline (${fmtMB(n)})`); }catch(e){ toast(e.message||"The download didn't finish. Try again with better signal."); } setDl(); }; };
   setDl();
   const msg = t => { const el = $("#tvMsg"); if(el) el.textContent = t; };
   try{
@@ -5744,7 +5751,7 @@ async function setPin(lat, lon, name, elFt){
   $("#pBase").value = el; $("#pTop").value = el + 1500;
 }
 function openPicker(lat, lon, name, elFt){
-  if(!(window.L && window.L.map)){ openSheet("mapModal"); needMap().then(()=>openPicker(lat, lon, name, elFt), ()=>toast("Couldn't load the map.")); return; }
+  if(!(window.L && window.L.map)){ openSheet("mapModal"); needMap().then(()=>openPicker(lat, lon, name, elFt), ()=>toast("The map didn't load. Check your connection and try again.")); return; }
   openSheet("mapModal");
   setTimeout(()=>{
     if(!map){ map = L.map("map").setView([lat??44,lon??-121.5], lat? 10 : 6);
