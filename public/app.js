@@ -5887,6 +5887,8 @@ function qStripHTML(C, SIM){
   return `<button class="qs qt" id="qStrip" type="button" aria-label="Conditions through the day. Opens the hour-by-hour chart">${parts.map((p, n) => `${n? `<span class="qt-a" aria-hidden="true">→</span>` : ""}<span class="qt-p${p.past? " past" : ""}"><small>${p.k}</small><b>${p.sim? esc(short(p.sim.label)) : "—"}</b><span class="qt-bar"></span></span>`).join("")}</button>`;
 }
 // When a real storm is coming: a small running-total chart with the spread, the number, and whether it's growing
+// The next storm worth looking forward to: an inch or more, in the next 10 days
+function nextStorm(C){ return findStorms(C).find(s => s.a - C.nowIdx <= 24*10 && fxIn(s.tot) >= (imp()? 1 : 2.5)) || null; }
 function bigStorm(C){ const st = findStorms(C)[0]; return st && st.a - C.nowIdx <= 24*5 && fxIn(st.tot) >= (imp()? 6 : 15)? st : null; }
 /* ---------- Mountain view: the day drawn as a picture. Sky by the hour and the clouds, snow cover above the snow level,
    falling snow or rain at the real rate, temperatures at the top and base. Drag through 48 h, or press play. ---------- */
@@ -6049,17 +6051,18 @@ function renderXsec(){
   el.querySelectorAll("#xsChips button").forEach(b => b.onclick = () => { const w = wins[+b.dataset.i]; k = S.xsK = Math.min(H, w.a + Math.floor((w.b - w.a)/2)); $("#xsSlide").value = k; draw(); });
 }
 function renderStormMini(){
-  const el = $("#stormMini"); if(!el || !S.ctx || S.mode==="bc") return;
+  const el = $("#stormMini"); if(!el || !S.ctx) return;
   try{
-    const C = S.ctx.C, st = bigStorm(C); if(!st){ el.innerHTML = ""; return; }
-    // the same storm as "Next storm" in Snow Summary, so the numbers always agree
-    const start = C.nowIdx, a = Math.max(0, st.a - start), b = st.b - start, end = Math.min(C.time.length, st.b + 7), X = fxData(C, "tot", start, end), T = X.times;
+    const C = S.ctx.C, st = nextStorm(C); if(!st){ el.innerHTML = ""; return; }
+    // the same storm as "Next storm" in Snow Summary, so the numbers always agree. The chart frames the storm itself:
+    // six hours either side, with the days marked, however far out it is.
+    const aNow = Math.max(0, st.a - C.nowIdx), start = Math.max(C.nowIdx, st.a - 6), a = Math.max(0, st.a - start), b = st.b - start, end = Math.min(C.time.length, st.b + 7), X = fxData(C, "tot", start, end), T = X.times;
     const at = (arr, k) => isNum(arr[k])? arr[k] : 0, tot = fxIn(st.tot);
     const runs = X.members.map(r => at(r, b) - at(r, a)).filter(v => v >= 0).sort((x,y)=>x-y);
     const lo = runs.length >= 5? runs[Math.floor(runs.length*.1)] : tot, hi = runs.length >= 5? runs[Math.floor(runs.length*.9)] : tot;
     const base0 = at(X.blend, a), k90 = X.blend.findIndex((v,k) => k >= a && v - base0 >= (at(X.blend, b) - base0)*0.9), t90 = T[k90 < 0? b : k90], h90 = +t90.slice(11,13);
     const by = `${t90.slice(0,10)===todayStr()? "tonight" : dow(t90.slice(0,10))}${t90.slice(0,10)===todayStr()? "" : h90 < 6? " early morning" : h90 < 12? " morning" : h90 < 17? " afternoon" : " night"}`;
-    const startsTxt = a > 3? `${T[a].slice(0,10)===todayStr()? "Today" : dow(T[a].slice(0,10))} ${hl(+T[a].slice(11,13))} → ` : "by ";
+    const startsTxt = aNow > 3? `${T[a].slice(0,10)===todayStr()? "Today" : dow(T[a].slice(0,10))} ${hl(+T[a].slice(11,13))} → ` : "by ";
     // chart: the storm's own running total (zero before it starts), with the spread between runs as a band
     const sTot = k => Math.max(0, at(X.blend, k) - base0), band = T.map((_,k) => { const r = X.members.map(m => at(m, k) - at(m, a)).filter(isNum).sort((x,y)=>x-y); return k < a || r.length < 5? [sTot(k), sTot(k)] : [Math.max(0, r[Math.floor(r.length*.1)]), r[Math.floor(r.length*.9)]]; });
     const W = 330, H = 64, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
@@ -6084,12 +6087,30 @@ function renderStormMini(){
     const cdTxt = () => { const ms = arrMs - Date.now(); if(ms <= 15*60e3) return null; const m = Math.round(ms/60e3), d = Math.floor(m/1440), h = Math.floor((m%1440)/60), mm = m%60;
       return d? `${d}d ${h}h` : h? `${h}h ${String(mm).padStart(2,"0")}m` : `${mm}m`; };
     const cd = cdTxt();
-    el.innerHTML = `<button class="card sm-st" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
+    // what kind of storm: when it comes down hardest, how low the snow reaches, and what the snow is like
+    let slMin = Infinity, slrA = 0, slrW = 0;
+    for(let i = st.a; i <= st.b; i++){ const c = C.cons[i]; if(!c) continue; if(c.P > 0.2 && isNum(c.sl)) slMin = Math.min(slMin, c.sl); if(c.snow > 0.02 && isNum(c.slr)){ slrA += c.slr*c.snow; slrW += c.snow; } }
+    const ratio = slrW? slrA/slrW : 10, facts = [];
+    if(st.peak?.v > 0 && fxIn(st.tot) >= (imp()? 2 : 5)) facts.push(`<span>${ico(ICONS.snow || ICONS.spark, 13)}Heaviest ${tLabel(C, st.peak.i)}</span>`);
+    if(isFinite(slMin)) facts.push(`<span>Snow to ${fmtEl(slMin)}</span>`);
+    facts.push(st.rainMm > 3? `<span class="wet">Some rain mixed in</span>` : `<span>${ratio >= 15? "Light & dry" : ratio >= 11? "Average density" : "Dense, heavy snow"}</span>`);
+    // the days under the chart, so "Wed night" lines up with the climb
+    const ticks = T.map((t, k) => +t.slice(11,13) === 0 && k > 0 && k < T.length - 3? k : -1).filter(k => k >= 0);
+    const tickSvg = ticks.map(k => `<line x1="${Xp(k).toFixed(1)}" x2="${Xp(k).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.12)}" stroke-dasharray="2 3"/>`).join("");
+    // day names sit under each day's own stretch (at noon, or the middle of what's shown of it)
+    const days = [...new Set(T.map(t => t.slice(0,10)))].map(d => { const ks = T.map((t,k) => t.startsWith(d)? k : -1).filter(k => k >= 0); return {d, m: (ks[0] + ks.at(-1))/2, n: ks.length}; }).filter(x => x.n >= 5);
+    const tickTxt = days.map(x => `<span style="left:${Math.min(94, Math.max(6, x.m/(T.length-1)*100)).toFixed(1)}%">${dow(x.d)}</span>`).join("");
+    // flakes drift through the card once the storm is close
+    const near = aNow <= 48, nFl = near? Math.min(16, 5 + Math.round(fxIn(st.tot))) : 0;
+    const flakes = nFl && !matchMedia("(prefers-reduced-motion: reduce)").matches? `<span class="sm-fl" aria-hidden="true">${Array.from({length: nFl}, (_, j) => `<i style="left:${((j*37 + 11) % 100)}%;animation-delay:-${((j*1.7) % 6).toFixed(1)}s;animation-duration:${(5 + (j % 4)*1.3).toFixed(1)}s;opacity:${(0.35 + (j % 3)*0.2).toFixed(2)};font-size:${8 + (j % 3)*3}px">❄</i>`).join("")}</span>` : "";
+    el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
+${flakes}
       ${look || spark? `<div class="sm-lr">${look}${spark}</div>` : ""}
-      <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg></button>`;
+      <div class="sm-fx">${facts.join("")}</div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
-    if(a <= 18) el.insertAdjacentHTML("beforeend", `<button class="sm-rad" id="smRad" type="button"><span class="sm-rd"><i></i></span><span>${a <= 1? "Watch it on radar" : "Watch it come in on radar"}</span><em>›</em></button>`);
+    if(aNow <= 18) el.insertAdjacentHTML("beforeend", `<button class="sm-rad" id="smRad" type="button"><span class="sm-rd"><i></i></span><span>${a <= 1? "Watch it on radar" : "Watch it come in on radar"}</span><em>›</em></button>`);
     const rb = $("#smRad"); if(rb) rb.onclick = () => radarView();
     $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
     clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);

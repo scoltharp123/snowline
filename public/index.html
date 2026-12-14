@@ -1238,6 +1238,13 @@ details.more-all[open]>summary{margin-bottom:10px}
 .sm-lr{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
 .sm-lk{font:600 13px var(--font-text)}.sm-lk.up{color:var(--precip-snow)}.sm-lk.dn{color:var(--text-2)}.sm-lk.st{color:var(--text-3);font-weight:500}
 .sm-sp{margin-left:auto;color:var(--precip-snow);opacity:.9}
+.sm-st{position:relative;overflow:hidden}.sm-st>*{position:relative}
+.sm-st.near{border-color:color-mix(in srgb,var(--precip-snow) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--precip-snow) 9%,var(--surface-100)),var(--surface-100) 70%)}
+.sm-st.live{box-shadow:0 0 0 1px color-mix(in srgb,var(--precip-snow) 35%,transparent),0 8px 28px -12px color-mix(in srgb,var(--precip-snow) 55%,transparent)}
+.sm-fl{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}.sm-fl i{position:absolute;top:-14px;font-style:normal;color:var(--precip-snow);animation:smFall linear infinite}
+@keyframes smFall{0%{transform:translate3d(0,-10px,0) rotate(0)}50%{transform:translate3d(8px,90px,0) rotate(90deg)}100%{transform:translate3d(-4px,210px,0) rotate(180deg)}}
+.sm-fx{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}.sm-fx span{display:inline-flex;align-items:center;gap:4px;font:500 12px var(--font-text);color:var(--text-2);padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--text) 6%,transparent)}.sm-fx span.wet{color:var(--signal-warn);background:color-mix(in srgb,var(--signal-warn) 10%,transparent)}.sm-fx svg{color:var(--precip-snow)}
+.sm-dy{position:relative!important;height:14px;margin:2px 0 2px}.sm-dy span{position:absolute;transform:translateX(-50%);font:600 10px var(--font-text);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)}
 /* Mountain view */
 .mv-c{padding:0;overflow:hidden}
 .mv-pic{position:relative;height:220px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
