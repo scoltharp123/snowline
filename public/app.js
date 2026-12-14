@@ -632,7 +632,6 @@ function render(){
   const freshKey = (S.loc?.name || "") + "|" + S.mode, fresh = S._lastView !== freshKey; S._lastView = freshKey;
   $("#app").innerHTML = `
   ${modelNote}
-  ${goodMorningHTML(C, SIM)}
   <div id="nwsAlerts"></div>
   ${(()=>{ try{ return stormHeroHTML(C); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
@@ -685,8 +684,8 @@ function render(){
     <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card acc-links"><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
   ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   </details>
-  <div class="promise"><b>Free forever · no ads · no account</b><span>Your favorites and settings stay on your phone.</span><a href="/accuracy">How accurate is Snowline? ›</a><a href="/widget.html">Put Snowline on your Home Screen ›</a><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button><a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Made in Bend. Using it a lot? ☕ Tip on Venmo</a></div>
-  <div class="muted" style="text-align:center;margin:12px 0 4px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${Object.keys(D.models).length} models${C.ensDays.length? ` · ${C.ensDays.length} ensemble runs` : ""}<br><a href="#" id="aboutLink">How Snowline works</a></div>`;
+  <div class="promise"><b>Free forever · no ads · no account</b><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button><a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Made in Bend. Using it a lot? ☕ Tip on Venmo</a></div>
+  <div class="muted" style="text-align:center;margin:12px 0 4px;font-size:12px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How Snowline works</a></div>`;
 
   if(fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches){ const A = $("#app"); A.classList.remove("fresh"); void A.offsetWidth; A.classList.add("fresh"); clearTimeout(window.__frT); window.__frT = setTimeout(() => A.classList.remove("fresh"), 900); }
   document.querySelectorAll("#snowCard .ss-r").forEach(r=>{ const s = r.querySelector("svg[data-off]"); if(s && +s.dataset.off) r.scrollLeft = +s.dataset.off; });   // open on today; past is a swipe away
@@ -894,9 +893,9 @@ async function loadLiveStn(){
       // the snow plot is Bachelor's West Village station, so it leads; Century Dr fills in wind
       setLiveT(L0.name, [...(cdOK? [{ft: st.ft, h}] : []), ...(plot? [{ft: PLOT_FT, h: plot.hist}] : [])]);
       if(cdOK || plot) renderTrend(plot && plot.hist.length >= 6? {label: "West Village snow plot", ft: PLOT_FT, hist: plot.hist} : {label: st.name, ft: st.ft, hist: h}); }
-    const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:${tk("precip-snow")}">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>Mt. Bachelor's West Village station · ${PLOT_FT.toLocaleString()} ft · data: <a href="https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" target="_blank" rel="noopener">Mt. Bachelor</a></small></div>` : "";
+    const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:${tk("precip-snow")}">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>${PLOT_FT.toLocaleString()} ft · <a href="https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" target="_blank" rel="noopener">Mt. Bachelor</a></small></div>` : "";
     if(!cdOK && !plotRow && !PJ) return;
-    $("#rnLive").innerHTML = plotRow + pillowRow(bf?.j) + (!cdOK? "" : `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${st.name} · ${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · data: <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`);
+    $("#rnLive").innerHTML = plotRow + pillowRow(bf?.j) + (!cdOK? "" : `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${plotRow? "" : st.name + " · "}${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`);
   }catch(e){}
 }
 function renderRightNow(C, SIM, e){
@@ -909,13 +908,13 @@ function renderRightNow(C, SIM, e){
       <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return `<div class="rn-cal" title="${Math.abs(b) >= 1? `The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models (${fmtT(raw)}), so this temperature leans toward the stations` : "Checked against the mountain's own weather stations"}">✓ Station-checked</div>`; })() : ""}</div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}${S.mode==="alpine" && isBach() && isNum(c.RW)? ` · ridge ${fmtWind(c.RW)}` : ""}</div></div>
     </div>
-    <div class="surf-row"><span class="ic">${now.icon}</span><div style="flex:1;min-width:0"><b>${now.label}</b><div class="muted">${descOf(now, !((c.SW||0) > 20))}</div></div></div>
     <div class="kv kv-now">
       ${W? `<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide}</div></div>${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
       ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
 
     </div>
     ${(()=>{ const more = [
+      `<div class="full"><div class="l">The snow right now</div><div class="v">${now.icon} <b>${now.label}</b>. ${descOf(now, !((c.SW||0) > 20))}</div></div>`,
       `${(()=>{ const an = aspectNote(C, todayStr()) || aspectNote(C, dateAdd(todayStr(),1)); return an? `<div class="full"><div class="l">${byMode("Slopes","Sun vs. shade")} ${aspectNote(C, todayStr())? "today":"tomorrow"}</div><div class="v">${ico(ICONS.sun)} ${an.line}</div></div>` : ""; })()}`,
       `${(()=>{ const cn = coldNote(c, now); return cn? `<div class="full"><div class="l">Dress for it</div><div class="v">${ico(ICONS.thermo)} ${cn}</div></div>` : ""; })()}`,
       `${!isAlp()? (()=>{ const k = fromKit(c, now); return k && (k.glide||k.kick)? `<div class="full"><div class="l">From your wax box</div><div class="v">${ico(ICONS.tool)} ${[k.glide?.name, k.kick?.name].filter(Boolean).join(" + ")}</div></div>` : ""; })() : ""}`,
@@ -3515,7 +3514,7 @@ function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc) return;
     const fresh = D?.latest && new Date(D.latest).toDateString() === new Date().toDateString();
     // Bachelor Nordic posts grooming on Nordic Pulse; its own trail feed often isn't updated, so an empty feed means
     // "not posted there", never "not groomed".
-    const txt = bach && D?.groomed? `<b>Groomed ${D.latest? grWhen(D.latest) : ""}</b> · ${D.groomed}/${D.total}` : `<b>Live grooming map</b>`;
+    const txt = bach && D?.groomed? `<b>Groomed ${D.latest? grWhen(D.latest) : ""}</b> · ${D.groomed}/${D.total}` : "";   // the groomer map sits right below
     if(!txt){ el.innerHTML = ""; return; }
     el.innerHTML = `<button class="v-sub gr-l" type="button"><span class="ico">${ico(ICONS.ski,16)}</span><span class="vs-t">${txt}</span><span class="gr-np">Map ›</span></button>`;
     el.querySelector("button").onclick = () => { const u = NP_PAGES[S.loc.name]; if(!(bach && D?.groomed) && u) npOpen(u); else revealCard("groomCard"); }; return; }
