@@ -1045,7 +1045,8 @@ function renderDetailedHourly(C, SIM, el){
   const end = Math.min(C.time.length, C.nowIdx + 24*5); const cols = [];
   for(let i=C.nowIdx;i<end;i++){ if(C.cons[i] && SIM[i]) cols.push(i); }
   const days = [...new Set(cols.map(i=>C.time[i].slice(0,10)))];
-  const cell = (i, txt) => { const ty = ptype(C.cons[i]); return `<td style="color:${ty==="none"?"var(--text)":PT[ty]}">${txt}</td>`; };
+  // nothing falling reads as a quiet dot, so the hours that do have snow jump out
+  const cell = (i, txt) => { if(/^(0(\.0+)?%?|--|—)$/.test(String(txt))) return `<td class="z">·</td>`; const ty = ptype(C.cons[i]); return `<td style="color:${ty==="none"?"var(--text)":PT[ty]}">${txt}</td>`; };
   const ROWS = [
     ["Precip chance", i=>{ const pp=C.pop.get(C.time[i]); return pp&&pp[1]? Math.round(100*pp[0]/pp[1])+"%" : "—"; }],
     [`Precipitation ${imp()?"in":"mm"}`, i=>{ const p=C.cons[i].P; return imp()? (p/25.4).toFixed(2) : p.toFixed(1); }],
