@@ -42,7 +42,7 @@ w.addSpacer();
 const inch = v => v == null ? "–" : (v > 0 && v < 1 ? v.toFixed(1) : Math.round(v)) + "″";
 const big = r.plot ? inch(r.plot.new24) : r.forecast ? inch(r.forecast.v[0]) : "–";
 const n = w.addText(big); n.font = Font.heavySystemFont(30); n.textColor = Color.white();
-const s = w.addText(r.plot ? "last 24 h · snow plot ✓" : "today at the base"); s.font = Font.systemFont(10.5); s.textColor = new Color("#9fb0cc");
+const s = w.addText(r.plot ? (r.plot.reported ? "last 24 h · Bachelor report" : "last 24 h · snow plot ✓") : "today at the base"); s.font = Font.systemFont(10.5); s.textColor = new Color("#9fb0cc");
 w.addSpacer(6);
 if (r.forecast) { const a = w.addText("Tmrw " + inch(r.forecast.v[1])); a.font = Font.semiboldSystemFont(12); a.textColor = new Color("#c9d4e3"); }
 if (r.avy && r.avy.level > 0) { const AC = ["#9fb0cc", "#50b848", "#fff200", "#f7941e", "#ed1c24", "#ffffff"]; const b = w.addText("Avy " + r.avy.level + " · " + r.avy.name); b.font = Font.semiboldSystemFont(11); b.textColor = new Color(AC[r.avy.level] || "#9fb0cc"); }
@@ -59,7 +59,7 @@ async function preview(){ const $ = id => document.getElementById(id), spot = se
   try { const r = await (await fetch("/api/widget?s=" + encodeURIComponent(spot))).json(); if (sel.value !== spot) return;
     if (r.short) $("pvN").textContent = r.short;
     $("pvB").textContent = r.plot ? inch(r.plot.new24) : r.forecast ? inch(r.forecast.v[0]) : "–";
-    $("pvS").textContent = r.plot ? "last 24 h · snow plot ✓" : "today at the base";
+    $("pvS").textContent = r.plot ? (r.plot.reported ? "last 24 h · Bachelor report" : "last 24 h · snow plot ✓") : "today at the base";
     $("pvT").textContent = r.forecast ? "Tmrw " + inch(r.forecast.v[1]) : "";
     $("pvA").textContent = r.avy && r.avy.level > 0 ? "Avy " + r.avy.level + " · " + r.avy.name : ""; $("pvA").style.color = r.avy ? (AC[r.avy.level] || "") : "";
     $("pvL").textContent = "Live right now for " + spot.replace(/,\s*[A-Z]{2}$/, "") + ".";

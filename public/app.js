@@ -520,7 +520,7 @@ function bucketRanges(C){
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
   const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); return DOW[d.getDay()]+" "+d.getDate()+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
-  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
+  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
 }
 
@@ -557,7 +557,7 @@ function tidyGroups(){
 let tidyQ = 0; new MutationObserver(()=>{ if(!tidyQ) tidyQ = requestAnimationFrame(()=>{ tidyQ = 0; tidyGroups(); }); }).observe(document.getElementById("app"), {childList:true, subtree:true, attributes:true, attributeFilter:["hidden"]});
 // The answer's facts: what fell (measured when the snow plot or a nearby sensor has it) and what's coming in 5 days
 function answerFacts(C, e){
-  const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
+  const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
   const meas = !!(ob && isNum(ob.new24)), n24 = meas? ob.new24 : C.past24;
   const v5 = C.consDays.slice(0,5).map(d=>d.n? d.day+d.night : null), n5 = v5.filter(v=>v!=null).length >= 3? v5.reduce((a,v)=>a+(v||0),0) : null;
   const cell = (v, l) => `<div><b>${isNum(v)? fmtSnow(v, 0) : "—"}</b><small>${l}</small></div>`;
@@ -641,7 +641,7 @@ function render(){
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
-    ${(()=>{ const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
+    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     ${S.mode==="bc"? "" : `<div class="qkey" aria-label="Snow conditions colors">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}<span><i style="background:${tk("line")}"></i>Fair or worse</span></div>`}
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
@@ -847,6 +847,17 @@ function plotObs(){ const j = LIVE_C.bach?.j, P = j?.plot; if(!P || !/^Mt\. Bach
   // ice on a sensor), neither number is trustworthy as "measured"
   const disagree = !!cmp?.disagree;
   return {name: "Bachelor's snow plot", at: P.at || j.at, new24: P.new24, new3: P.new3, depth: P.depthIn, elevFt: PLOT_FT, tC: (j.lifts||[]).find(x=>x.name==="Snow plot")?.tC, pillow: Q, cmp, disagree, confirmed: !!cmp?.agree && P.new24 >= 1 && Date.now() - Q.at <= 6*3600e3}; }   /* confirm today's 24 h only when the pillow's window covers 18+ of those hours */
+// Mt. Bachelor's own morning report is the number of record: when today's is posted, its 24-hour snowfall is what
+// Snowline shows everywhere (labeled as Bachelor's), ahead of the snow plot and any estimate
+function bendMs(s){ const m = String(s||"").match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); if(!m) return NaN;
+  const guess = Date.UTC(+m[1], m[2]-1, +m[3], +m[4] + 8, +m[5]);   // PST; checked against Bend's real offset below
+  const h = +new Date(guess).toLocaleString("en-US", {timeZone:"America/Los_Angeles", hour:"numeric", hour12:false}) % 24;
+  return guess - ((h - +m[4] + 24) % 24) * 3600e3; }
+function reportFor(name){ const R = S.extras[name]?.groom?.report, today = new Date().toLocaleDateString("en-CA", {timeZone:"America/Los_Angeles"});
+  return R && String(R.date||"").slice(0,10) === today && R.h24 !== null && R.h24 !== "" && isNum(+R.h24)? R : null; }
+function resortObs(){ const name = S.loc?.name || ""; if(!/^Mt\. Bachelor/.test(name)) return null; const R = reportFor(name); if(!R) return null;
+  const p = plotObs() || {};
+  return {...p, name: "Mt. Bachelor's report", new24: +R.h24, at: bendMs(R.date), reported: true, elevFt: undefined, disagree: false, confirmed: false}; }
 async function bachFeed(){ let o = LIVE_C.bach; if(o && Date.now() - o.at < 5*60e3) return o;
   o = LIVE_C.bach = {at: Date.now(), j: await api("/bachlive")};
   // belt and braces with the server: an impossible wind reading (km/h here) is dropped, never shown
@@ -1120,7 +1131,8 @@ function favCompareHTML(list, byName){
 // snow today and tomorrow (the same 6am–6am numbers as each spot's bars), and a dot when it's snowing right now.
 // One answer for "how much fell in the last 24 hours" everywhere in the app: the snow plot when it has a fresh
 // reading (Bachelor and the Nordic Center), otherwise the model estimate, labeled as one
-function last24For(name, model){ const P = /^Mt\. Bachelor/.test(name||"") && LIVE_C.bach?.j?.plot; return P && isNum(P.new24)? {v: P.new24, meas: true} : {v: model, meas: false}; }
+function last24For(name, model){ const R = /^Mt\. Bachelor/.test(name||"") && reportFor(name); if(R) return {v: +R.h24, meas: true, reported: true, at: bendMs(R.date)};
+  const P = /^Mt\. Bachelor/.test(name||"") && LIVE_C.bach?.j?.plot; return P && isNum(P.new24)? {v: P.new24, meas: true, at: P.at} : {v: model, meas: false}; }
 function favGlanceHTML(list, byName){
   const td = todayStr(), tm = dateAdd(td, 1);
   const rows = list.map(sp => {
@@ -1146,6 +1158,10 @@ async function renderFavs(force){
   let F; try{ F = await loadFinder(force); }catch(e){ el.innerHTML = `<div class="vh"><h1>Favorites</h1></div><div class="card err">Favorites didn't load. Pull down to try again, or give it a minute.</div>`; return; }
   const byName = new Map(F.rows.map(r=>[r.spot.name, r]));
   if(!LIVE_C.bach && list.some(sp => /^Mt\. Bachelor/.test(sp.name))) bachFeed().then(()=>{ if(S.view==="favs") renderFavs(); }).catch(()=>{});   // so Bachelor's 24 h is the measured one
+  // and Bachelor's own report, so Favorites shows the same reported number as the spot's page
+  const pend = S._grP ||= new Set();
+  list.filter(sp => /^Mt\. Bachelor/.test(sp.name) && !(S.extras[sp.name]||{}).groom && !pend.has(sp.name)).forEach(sp => { pend.add(sp.name);
+    api(`/groom?spot=${encodeURIComponent(sp.name)}`).then(r => { const X = S.extras[sp.name] ||= {}; if(!X.groom) X.groom = r; if(S.view==="favs" && reportFor(sp.name)) renderFavs(); }).catch(()=>{}).finally(()=>pend.delete(sp.name)); });
   const stale = list.filter(sp => { const f = store.get("fc:" + sp.name, null); return !(f?.full && Date.now() - f.t < 3*3600e3); });
   if(stale.length && !S.favWarming){ S.favWarming = true; S.preT = 0; preloadFavs(true); setTimeout(()=>{ S.favWarming = false; }, 60e3); }   // the cards below update as each spot finishes
   el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:16px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
@@ -1162,7 +1178,7 @@ async function renderFavs(force){
       const call = own && fc.call && fc.call.d >= todayStr()? fc.call : null;
       const bandFt = own? (fc.band==="base"? sp.base : fc.band==="summit"? sp.top : (sp.base+sp.top)/2) : sp.base, bandLab = own? ({base:"Base", mid:"Mid", summit:"Summit"}[fc.band] || "Base") : "Base";
       return `<div class="card fc" role="button" tabindex="0" data-n="${encodeURIComponent(sp.name)}">${S.favEdit && S.favs.length? `<div class="fc-edit"><button data-up="${encodeURIComponent(sp.name)}" aria-label="Move up">↑</button><button data-rm="${encodeURIComponent(sp.name)}" aria-label="Remove">Remove</button></div>`:""}<div class="fc-h"><div><b>${esc(dispName(sp.name))}</b><div class="muted">${bandLab} · ${(Math.round(bandFt/10)*10).toLocaleString()} ft</div>${call? `<div class="fv-why">${call.d===todayStr()? "Today" : "Tomorrow"} · ${esc(call.lab)} · ${hl(call.from)}–${hl(call.to)}</div>` : ""}</div>${call? `<div class="fv-sc">${call.lab? `<span class="fv-l">${esc(surfShort(call.lab))}</span>` : ""}</div>` : r.d5>=6? `<span class="badge" style="background:${tk("surface-200")};color:${tk("text")}">${fmtSnow(r.d5,0)} 5-day</span>`:""}</div>
-        ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || (L => snowSummaryHTML(L.v, r.days15, r.dates15, {labels:true, h:56, past: r.past || [], measured: L.meas? "Bachelor's snow plot" : null, measAt: L.meas? LIVE_C.bach?.j?.plot?.at : null}))(Math.abs(bandFt - PLOT_FT) <= 1500? last24For(sp.name, r.last24) : {v: r.last24, meas: false})}</div>`; }).join("")}
+        ${(S.favView && S.favView!=="snow" && favBodyHTML(S.favView, sp, r0 || r)) || (L => snowSummaryHTML(L.v, r.days15, r.dates15, {labels:true, h:56, past: r.past || [], measured: L.meas? "Bachelor's snow plot" : null, measAt: L.meas? L.at : null, reported: !!L.reported}))(reportFor(sp.name) || Math.abs(bandFt - PLOT_FT) <= 1500? last24For(sp.name, r.last24) : {v: r.last24, meas: false})}</div>`; }).join("")}
     <div class="muted" style="text-align:center;margin:12px 0;font-size:12px">${stale.length? "Bringing the other spots up to date at your elevation…" : "Forecasts at the base, where you start skiing (change it on any spot)"}</div>`;
   el.querySelectorAll("#wkSeg button").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); S.wkDay = b.dataset.d; renderFavs(); });
   el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(S.favEdit) return; const n=decodeURIComponent(b.dataset.n); const sp=[...S.favs,...PRESETS].find(x=>x.name===n); location.hash="forecast"; load(sp); });
@@ -2061,7 +2077,7 @@ async function openMorning(){
   const vm = document.querySelector(".verdict .v-main"), head = vm?.querySelector("b")?.textContent || "", why = vm?.querySelector("em")?.childNodes[0]?.textContent || "", chip = document.querySelector(".verdict .v-sc")?.innerHTML || "";
   const i = C.nowIdx, c = C.cons[i], hNow = new Date().getHours(), td = todayStr(), q9 = hNow < 9? at(C, SIM, td, 9) : null;
   const nordic = !isAlp(), w = nordic? (q9?.sim? wax(q9.sim, q9.c) : wax(SIM[i], c)) : null;
-  const ob = plotObs() || nearObs(), n24 = ob && isNum(ob.new24)? [ob.new24, "measured"] : isNum(C.past24)? [C.past24, "estimate"] : null;
+  const ob = resortObs() || plotObs() || nearObs(), n24 = ob && isNum(ob.new24)? [ob.new24, "measured"] : isNum(C.past24)? [C.past24, "estimate"] : null;
   const G = extrasFor(L0).groom, np = NP_PAGES[L0.name], D = nordic? G?.nordic : null;
   const lifts = !nordic && S.mode==="alpine"? (G?.lifts||[]) : [], open = lifts.filter(l=>l.status==="open").length;
   const row = (ic, k, v, extra = "") => `<div class="am-r"><span class="am-i">${ico(ic, 20)}</span><span class="am-k">${k}</span><span class="am-v">${v}</span>${extra}</div>`;
@@ -3015,7 +3031,7 @@ function goodMorningHTML(C, SIM){
     const now = new Date(), key = "gm|" + todayStr(); if(now.getHours() >= 10 || now.getHours() < 4) return "";
     S.gmSession ||= String(Date.now()); const seen = store.get(key, null); if(seen && seen !== S.gmSession) return "";   // once per day: only during the visit that first showed it
     store.set(key, S.gmSession);
-    const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx?.e*FT) <= 1500)? ob0 : null, c = C.cons[C.nowIdx];
+    const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx?.e*FT) <= 1500)? ob0 : null, c = C.cons[C.nowIdx];
     const parts = [];
     if(ob && ob.disagree) parts.push("snow sensors disagree overnight, check the cams");
     else if(ob && isNum(ob.new24)) parts.push(ob.new24 >= 0.5? `<b>${fmtSnow(ob.new24, 0)}</b> overnight at ${/snow plot/i.test(ob.name)? "the plot" : "the sensor"}` : "no new snow overnight");
@@ -3061,7 +3077,7 @@ function barsTip(){ return;   // no tutorial boxes: the design should explain it
     document.addEventListener("click", e => { if(e.target.closest?.("#snowCard [data-bd]")) bye(); }, {once:true}); }, 1800);
 }
 function measuredBurst(){
-  const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500)? ob0 : null;
+  const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500)? ob0 : null;
   if(!ob || ob.disagree || !isNum(ob.new24) || ob.new24 < (imp()? 6 : 6)) return;            // measured, not forecast: 6″+ in 24 h
   const key = `pb|${S.loc.name}|${todayStr()}`; if(store.get(key)) return; store.set(key, 1);
   setTimeout(()=>{ toast(`❄️ ${fmtSnow(ob.new24, 0).replace('"',"″")} fresh at ${/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor"} · measured`);
@@ -3140,7 +3156,7 @@ function pinFacts(name){ const r = store.get("fc:" + name, null); if(!r || Date.
 /* Storm moment: after a real dump (3″+ in 24 h), the first thing on screen is the number, counting up, with snow falling.
    Measured at the snow plot / nearby station when there is one; otherwise the models' last 24 h, labeled as such. */
 function stormHeroHTML(C){
-  const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
+  const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
   const v = ob? ob.new24 : C.past24; if(!isNum(v) || v < 3 || (ob && ob.disagree)) return "";
   const src = ob? (ob.confirmed? `${esc(ob.name)} · confirmed by the snow pillow` : `measured · ${esc(ob.name)}`) : "estimated from the weather models";
   const n = imp()? Math.round(v) : Math.round(v*2.54), u = imp()? "″" : " cm";
@@ -3218,7 +3234,7 @@ function callFor(C, SIM){ try{ const td = todayStr(), d = new Date().getHours() 
 function fcFull(C, name = S.loc?.name){ return { past: pastDaysSnow(C), dates: C.days.slice(0,15), vals: C.consDays.slice(0,15).map(x=>x.n? Math.round((x.day+x.night)*10)/10 : null), p24: meas24(C, false, name), p24m: meas24(C, true, name), hr: hrNext(C) }; }
 // Last 24 h for saved forecasts: measured (snow plot / nearby sensor near this elevation) when Snowline has it, like Snow Summary
 function meas24(C, flag, name){ try{ if(name !== S.loc?.name) return flag? false : isNum(C.past24)? Math.round(C.past24*10)/10 : null;   /* a sensor reading belongs to the spot on screen only */
-  const ob0 = plotObs() || nearObs(), e = S.ctx?.e ?? bandElev(), ob = ob0 && !ob0.disagree && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
+  const ob0 = resortObs() || plotObs() || nearObs(), e = S.ctx?.e ?? bandElev(), ob = ob0 && !ob0.disagree && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null;
   if(ob && isNum(ob.new24)) return flag? true : Math.round(ob.new24*10)/10; }catch(err){} return flag? false : isNum(C.past24)? Math.round(C.past24*10)/10 : null; }
 // The next 36 hours, hour by hour, for the night-before alert: Snowline's own snow plus each model's, so the alert says what the app says
 function hrNext(C){ const a = C.nowIdx, b = Math.min(C.time.length, a+36), r = x => Math.round((x||0)*20)/20; if(b <= a) return null;
@@ -3310,7 +3326,7 @@ function renderNowcast(){
   else if(n?.state==="now"){
     // Live storm tracker: what's measured so far (snow plot at Bachelor, the nearest snow sensor elsewhere, only when it's
     // near this elevation) + what's still coming + when it comes down hardest
-    const ob0 = plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx.e*FT) <= 1500)? ob0 : null;
+    const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx.e*FT) <= 1500)? ob0 : null;
     const fell = !document.querySelector(".storm-h") && ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}` : "";
     const more = n.totIn >= 0.3? `${fmtSnow(n.totIn, n.totIn<1?1:0)} more${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : hard(n.nowRate);
     const peak = n.peakRate >= 0.4 && n.peakMs > Date.now() + 30*60e3 ? `heaviest around ${ncClock(n.peakMs)}` : "";
@@ -4674,7 +4690,7 @@ async function showPowder(){
   const k = "d"+S.win; const mx = Math.max(1, ...F.rows.map(r=>r[k]||0));
   F.rows.forEach(r=>{ const v=r[k]||0; const sz = 26 + 26*Math.sqrt(v/mx);
     const icon=L.divIcon({className:"", html:`<div class="pw-pin" style="width:${sz}px;height:${sz}px;background:${snowColor(v)==="transparent"? tka("text-2",0.6) : snowColor(v)}">${fmtSnow(v,0)}</div>`, iconSize:null});
-    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base<br><small>${esc(finderWhy(r, k))}</small>${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>${(L => `Last 24 h: ${fmtSnow(L.v||0)} <small>${L.meas? "measured" : "model estimate"}</small>`)(last24For(r.spot.name, r.last24))}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
+    L.marker([r.spot.lat, r.spot.lon], {icon}).bindPopup(`<b>${r.spot.name}</b><br>${S.win}-day snow: <b>${fmtSnow(v)}</b> at the base<br><small>${esc(finderWhy(r, k))}</small>${r.t5 > r.b5 + 1 && S.win===5? ` (${fmtSnow(r.t5,0)} up top)` : ""}<br>${(L => `Last 24 h: ${fmtSnow(L.v||0)} <small>${L.reported? "Bachelor report" : L.meas? "measured" : "model estimate"}</small>`)(last24For(r.spot.name, r.last24))}<br><a href="#" class="pw-go" data-n="${encodeURIComponent(r.spot.name)}">Open forecast →</a>`).addTo(powderLayer); });
   powderLayer.addTo(bigMap);
   const best = [...F.rows].sort((a,b)=>(b[k]||0)-(a[k]||0))[0];
   $("#mapStatus").innerHTML = best? `Most forecast snow in ${S.win} days: <b>${best.spot.name.replace(/,\s*[A-Z]{2}$/,"")}</b> · ${fmtSnow(best[k])} · ${esc(finderWhy(best, k))}` : "";

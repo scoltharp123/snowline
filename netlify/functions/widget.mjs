@@ -37,6 +37,14 @@ export default async (req) => {
   let snap = null; try { snap = await st().get("s:" + spot, { type: "json" }); } catch (e) {}
   let plot = null;
   if (/^Mt\. Bachelor/.test(spot)) { try { const H = plotHours(await fetchFeed()), ks = Object.keys(H).sort().slice(-25); if (ks.length >= 12) plot = { new24: Math.round(newSnow(ks.map(k => H[k])) * 10) / 10, depth: Math.round(H[ks.at(-1)] * 10) / 10, at: ks.at(-1) }; } catch (e) {} }   // Bachelor's snow plot, last 24 h
+  // Mt. Bachelor's own morning report is the number of record once it's posted today (the same rule as the app)
+  if (/^Mt\. Bachelor/.test(spot)) { try {
+    const list = await (await fetch("https://api.mtbachelor.com/api/v1/dor/drupal/snow-reports?sort=date&direction=desc", { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(6000) })).json();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()), nord = /Nordic/.test(spot);
+    const pick = (Array.isArray(list) ? list : []).filter(x => String(x.date || "").slice(0, 10) === today && isFinite(+x.computed?.["24_hour"]));
+    const R = (nord && pick.find(x => x.location?.name === "Nordic")) || pick.find(x => x.location?.name !== "Nordic");
+    if (R) plot = { new24: +R.computed["24_hour"], depth: isFinite(+R.base_depth) ? +R.base_depth : plot?.depth ?? null, at: R.date, reported: true };
+  } catch (e) {} }
   const avy = await avyFor(spot);
   return json({ spot, avy, short: spot.replace(/, [A-Z]{2}$/, "").replace("Mt. Bachelor Nordic Center", "Bachelor Nordic"), forecast: snap && Date.now() - snap.at < 12 * 3600e3 ? snap : null, plot, url: "https://snowline-forecast.netlify.app/?s=" + encodeURIComponent(spot) }, { cache: 300 });
 };
