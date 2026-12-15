@@ -613,6 +613,8 @@ function render(){
       if(wet) callouts = callouts.filter(c => !c.includes('class="callout rain"'));   // the headline already says rain
       verdict = `<div class="verdict v-info"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${esc(head)}</b><em>${why}</em></span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${S.mode!=="bc"? `<div id="grLine"></div>` : ""}</div>`; }
   }
+  // on a sunny day after a refreeze, when each side of the mountain should soften (east first, west last)
+  if(verdict && (isAlp() || S.mode==="bc")){ const a = aspectSoften(C); if(a) verdict = verdict.replace(/<\/div>$/, `<div class="v-sub as-l"><span class="ico">${ico(ICONS.sun || ICONS.spark, 14)}</span><span class="vs-t">${a}</span>${tipI("aspect")}</div></div>`); }
   // the best window this week when it's on another day: a time to aim for, never a number
   if(verdict && bestK>=0 && days7[bestK]!==vDay){ const b = sums[bestK];
     verdict = verdict.replace(/<\/div>$/, `<div class="v-sub"><svg width="12" height="12" viewBox="0 0 24 24" fill="${tk("glacier")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="vs-t">Best this week: <b>${(l=>/\d/.test(l)? new Date(days7[bestK]+"T12:00").toLocaleDateString([], {weekday:"short"}) : l)(dayLabel(days7[bestK]))} ${hl(b.best.from)}–${hl(b.best.to)}</b> · ${esc(b.best.sim.label.toLowerCase())}</span></div></div>`); }
@@ -872,6 +874,12 @@ function pillowRow(J){ const Q = J?.pillow; if(!Q || !isNum(Q.at)) return "";   
   const cm = Q.cmp, agree = cm? (cm.disagree? false : cm.agree? true : null) : null;
   return `<div class="rn-live"><span class="np-live"></span><span${dd? ` title="${dd.replace(/<[^>]+>/g,"")}"` : ""}><b>Snow pillow</b>${isNum(Q.depthIn)? ` · ${fmtSnow(Q.depthIn,0)} deep` : ""}${Q.new24 >= 1? ` · <b style="color:${tk("precip-snow")}">+${fmtSnow(Q.new24,0)}</b> in 24 hr` : ""}${agree===true? ` <span style="color:${tk("quality-good")}">✓ matches the plot</span>` : agree===false? ` <span style="color:${tk("signal-warn")}">· plot measured ${fmtSnow(cm.plot,0)} over the same hours</span>` : ""}${isNum(Q.slr) && Q.new24 >= 2? ` · ${Q.slr >= 14? "light" : Q.slr < 9? "dense" : "average"} snow` : ""}</span><small>OSU · ${PILLOW_FT.toLocaleString()} ft${asOf} · <a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic</a></small></div>`; }
 const PILLOW_FT = 6375;
+// An inversion, measured: the summit station reading warmer than the base (West Village snow plot). Fresh readings only,
+// and at least 2°F apart so sensor noise never trips it. Bend is often fogged in when this happens.
+function inversionNow(){ const L = LIVE_C.bach?.j?.lifts || [], now = Date.now(), ok = x => x && isNum(x.tC) && !(x.at && now - new Date(x.at) > 90*60e3);
+  const top = L.find(x => x.name === "Summit"), base = L.find(x => x.name === "Snow plot");
+  return ok(top) && ok(base) && top.tC - base.tC >= 1.1? {top: top.tC, base: base.tC} : null; }
+function inversionTxt(v){ return `Warmer up top · ${fmtT(v.top)} summit, ${fmtT(v.base)} base`; }
 async function loadBachLive(L0){
   try{
     const o = await bachFeed();
@@ -881,7 +889,7 @@ async function loadBachLive(L0){
     { const ef = (S.ctx?.e || 0)*FT, pick = L.filter(x => x.hist?.length >= 6 && BACH_FT[x.name]).sort((a,b)=>Math.abs(BACH_FT[a.name]-ef) - Math.abs(BACH_FT[b.name]-ef))[0];
       if(pick) renderTrend({label: pick.name, ft: BACH_FT[pick.name], hist: pick.hist}); }
     const t0 = L.map(x => x.at && new Date(x.at)).filter(d => d && !isNaN(d)).sort((a,b)=>b-a)[0];
-    $("#rnLive").innerHTML = `<div class="lv"><details class="lv-f"${lvOpen()}><summary class="lv-h"><span class="np-live"></span><b>Live on the mountain</b><small>${t0? "as of " + t0.toLocaleTimeString([], {hour:"numeric", minute: t0.getMinutes()? "2-digit" : undefined}) : "Mt. Bachelor"}</small></summary>
+    $("#rnLive").innerHTML = `<div class="lv"><details class="lv-f"${lvOpen()}><summary class="lv-h"><span class="np-live"></span><b>Live on the mountain</b><small${inversionNow()? ' class="lv-inv"' : ""}>${inversionNow()? inversionTxt(inversionNow()) : t0? "as of " + t0.toLocaleTimeString([], {hour:"numeric", minute: t0.getMinutes()? "2-digit" : undefined}) : "Mt. Bachelor"}</small></summary>
       ${L.map(x => { const big = isNum(x.g) && x.g >= 64; return `<div class="lv-r${big? " lv-hot" : ""}"><span>${esc(x.name)}${isNum(x.depthIn) && P && P.new24 >= 1? ` <small>${fmtSnow(x.depthIn, 0)} deep</small>` : ""}</span><b class="num">${fmtT(x.tC)}</b><span class="num">${isNum(x.depthIn) && !isNum(x.w)? (P && P.new24 >= 1? `+${fmtSnow(P.new24, 0)} <small>in 24 hr</small>` : `${fmtSnow(x.depthIn, 0)} <small>deep</small>`) : isNum(x.w)? `${isNum(x.dir)? `<i class="arr" style="transform:rotate(${x.dir+180}deg)">↑</i>` : ""}${fmtWind(x.w)}${isNum(x.g)? `<small> g${fmtWind(x.g)}</small>` : ""} <small>${windU()}</small>` : "—"}</span></div>`; }).join("")}
       ${pillowRow(o.j)}</details>
       ${P && P.new3 >= 1? `<div class="lv-n lv-sn">❄️ Snow plot up ${fmtSnow(P.new3, 0)} in the last 3 hours. Piling up.</div>` : ""}
@@ -913,8 +921,9 @@ async function loadLiveStn(){
       if(cdOK || plot) renderTrend(plot && plot.hist.length >= 6? {label: "West Village snow plot", ft: PLOT_FT, hist: plot.hist} : {label: st.name, ft: st.ft, hist: h}); }
     const plotRow = plot && isNum(plot.tC)? `<div class="rn-live"><span class="np-live"></span><span><b>West Village ${fmtT(plot.tC)}</b>${isNum(PJ?.depthIn)? ` · ${fmtSnow(PJ.depthIn,0)} deep` : ""}${PJ?.new24 >= 1? ` · <b style="color:${tk("precip-snow")}">+${fmtSnow(PJ.new24,0)}</b> in 24 hr` : ""}</span><small>${PLOT_FT.toLocaleString()} ft · <a href="https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" target="_blank" rel="noopener">Mt. Bachelor</a></small></div>` : "";
     if(!cdOK && !plotRow && !PJ) return;
-    const lvSum = plot && isNum(plot.tC)? `West Village ${fmtT(plot.tC)}${PJ?.new24 >= 1? ` · +${fmtSnow(PJ.new24,0)} new` : ""}` : cdOK? `${esc(st.name)} ${fmtT(T)}` : "";
-    $("#rnLive").innerHTML = `<div class="lv"><details class="lv-f"${lvOpen()}><summary class="lv-h"><span class="np-live"></span><b>Live on the mountain</b><small>${lvSum}</small></summary>` + plotRow + pillowRow(bf?.j) + (!cdOK? "" : `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${plotRow? "" : st.name + " · "}${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`) + `</details></div>`; lvWire();
+    const inv = /^Mt\. Bachelor/.test(S.loc?.name||"") && inversionNow();
+    const lvSum = inv? inversionTxt(inv) : plot && isNum(plot.tC)? `West Village ${fmtT(plot.tC)}${PJ?.new24 >= 1? ` · +${fmtSnow(PJ.new24,0)} new` : ""}` : cdOK? `${esc(st.name)} ${fmtT(T)}` : "";
+    $("#rnLive").innerHTML = `<div class="lv"><details class="lv-f"${lvOpen()}><summary class="lv-h"><span class="np-live"></span><b>Live on the mountain</b><small${inv? ' class="lv-inv"' : ""}>${lvSum}</small></summary>` + plotRow + pillowRow(bf?.j) + (!cdOK? "" : `<div class="rn-live"><span class="np-live"></span><span><b>${plotRow? "Century Dr " : "Measured "}${fmtT(T)}</b>${isNum(w)? ` · wind ${fmtWind(w)}${isNum(g)? `, gusts ${fmtWind(g)}` : ""} ${windU()}` : ""}</span><small>${plotRow? "" : st.name + " · "}${st.ft.toLocaleString()} ft · ${age < 2? "just now" : Math.round(age) + " min ago"} · <a href="https://www.weather.gov/wrh/timeseries?site=${st.id}" target="_blank" rel="noopener">NWS</a></small></div>`) + `</details></div>`; lvWire();
   }catch(e){}
 }
 function renderRightNow(C, SIM, e){
@@ -3519,6 +3528,7 @@ function renderMeissner(){
 /* ---------- Small ⓘ explainers: one shared sheet, nothing extra on the cards ---------- */
 const tipI = k => `<button class="tipb" data-tip="${k}" aria-label="What this means">ⓘ</button>`;
 const TIPS = {
+  aspect: () => ["When each side softens", `<p>On a clear day after a hard overnight freeze, the snow softens side by side as the sun comes around: east-facing slopes first, then south, then west. North-facing slopes in winter often never get enough sun.</p><p>Snowline works this out from the sun's actual angle on a 30° slope facing each way, hour by hour for this spot and date, the forecast sunshine and clouds, and the air temperature. It's an <b>estimate</b> to plan around: wind, shade from trees and the exact slope all change it.</p>`],
   conf: () => ["Forecast confidence", `<p>Snowline runs several separate weather models and many variations of each. This is how closely they agree on this week's snow.</p><p><b>High:</b> they're telling a similar story, so the numbers are worth planning around.<br><b>Mixed:</b> they agree snow is coming but differ on how much. Plan on the middle of the range.<br><b>Low:</b> they disagree a lot. Expect the forecast to change, and check back.</p><p>Each day's line shows its own range. To see every model side by side, open <b>Forecasters &amp; accuracy</b> further down the page.</p>`],
   best: () => ["Best window this week", `<p>The stretch of hours this week when the snow surface should be at its nicest for ${S.mode==="skate"? "skating" : S.mode==="classic"? "classic skiing" : S.mode==="bc"? "touring" : "skiing"}, and what it should feel like then (firm, packed, fresh, slush and so on).</p><p>It comes from the forecast temperatures, sun, wind and new snow, so it's an <b>estimate</b>, not a promise. Conditions are predictions, and plenty of other days can ski great too.</p>`],
   elevchart: () => ["Snow by height", `<p>How much snow falls at each height on the mountain over the days you pick. Up the side is elevation, across is snow.</p><p>The <b>line</b> is Snowline's forecast. The <b>shaded band</b> is the range between the lowest and highest weather model. <b>Base</b>, <b>Summit</b> and <b>You</b> (the elevation you picked) are marked.</p>`],
@@ -3696,7 +3706,7 @@ function revealCard(id, inner){
 function liftLineHTML(L){
   if(!L || !L.length) return ""; const open = L.filter(l=>l.status==="open"); if(!open.length) return "";
   const hold = L.filter(l=>/hold|delay/i.test(l.status||"")).length;
-  return `<button class="v-sub gr-l lf-l" type="button"><span class="lf-spin" aria-hidden="true"><i></i></span><span class="vs-t"><b>${open.length} of ${L.length} lifts spinning</b>${hold? ` · ${hold} on hold` : ""}</span><span class="gr-np">Lifts ›</span></button>`;
+  return `<button class="v-sub gr-l lf-l" type="button"><span class="lf-spin" aria-hidden="true"><i></i></span><span class="vs-t"><b>${open.length} of ${L.length} lifts spinning</b>${hold? ` · ${hold} on hold` : ""}${(w => w.length? ` · ${Math.min(...w) === Math.max(...w)? Math.min(...w) : Math.min(...w) + "–" + Math.max(...w)} min waits` : "")(open.map(l => parseInt(String(l.wait||"").match(/\d+/)?.[0])).filter(n => isNum(n) && n < 120))}</span><span class="gr-np">Lifts ›</span></button>`;
 }
 function liftsHTML(L){
   if(!L || !L.length) return "";
@@ -6246,6 +6256,22 @@ function barPeek(r, key){ try{
 
 /* ---------- "From Mt. Bachelor": the mountain's own update for today, right under Snow Summary (alpine only) ----------
    Only when the post is from today, so it never shows stale news. Returns true when shown. */
+/* When each side of the mountain softens today, from the same snow-surface simulation the app runs for every slope
+   (sun angle on a 30° slope for this spot and date, forecast sunshine, clouds and temperature). East and west are simulated
+   on demand. Only shown when the morning starts firm and the sides really differ. An estimate, and labeled one. */
+function aspectSoften(C){
+  if(!C || !S.ctx || S.ctx.C !== C) return null;
+  const d = todayStr(), nowH = +C.time[C.nowIdx]?.slice(11,13); if(nowH >= 14) return null;
+  S.ctx.SIME ||= simulate(C, 90); S.ctx.SIMW ||= simulate(C, 270);
+  const SIMS_ = {east: S.ctx.SIME, south: S.ctx.SIMS, west: S.ctx.SIMW, north: S.ctx.SIMN}, soft = {}; let firmAM = 0;
+  for(const [nm, X] of Object.entries(SIMS_)){ if(!X) return null;
+    const am = at(C, X, d, 8)?.sim; if(am && ["firm","ice"].includes(am.key)) firmAM++;
+    for(let h = 8; h <= 16; h++){ const q = at(C, X, d, h)?.sim; if(q && WETK.has(q.key)){ soft[nm] = h; break; } } }
+  if(firmAM < 3) return null;                                               // only matters when the day starts firm
+  const got = Object.keys(soft); if(got.length < 2 || new Set(got.map(n => soft[n])).size < 2) return null;
+  const hrs = [...new Set(got.map(n => soft[n]))].sort((a,b) => a - b), firm = Object.keys(SIMS_).filter(n => !(n in soft));
+  const order = hrs.map(h => `${got.filter(n => soft[n] === h).join(" & ")} ~${hl(h)}`);
+  return `Sun softens ${order.join(" · ")}${firm.length? ` · ${firm.join(", ")} stays firm` : ""}`; }
 function renderNews(R){
   const el = $("#newsCard"); if(!el) return false;
   // the feed's times are Bend clock times written as "2026-12-15 07:00:00" (Safari can't parse that), so read them by hand
