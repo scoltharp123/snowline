@@ -636,6 +636,7 @@ function render(){
   <div id="nwsAlerts"></div>
   ${(()=>{ try{ return stormHeroHTML(C); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
+  ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card news" id="newsCard" hidden></section>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
@@ -663,7 +664,6 @@ function render(){
   <div id="rateStrip"></div>
   <div id="rcptStrip"></div>
   ${a2hsHTML()}
-  ${isBach() && isAlp()? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
   <div class="folds">
   ${!isAlp() && !groomTop()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
@@ -6232,14 +6232,31 @@ function barPeek(r, key){ try{
    Only when the post is from today, so it never shows stale news. Returns true when shown. */
 function renderNews(R){
   const el = $("#newsCard"); if(!el) return false;
-  const day = d => new Date(d).toLocaleDateString("en-CA", {timeZone:"America/Los_Angeles"});
-  if(!R?.text || !R.date || day(R.date) !== day(Date.now())){ el.hidden = true; return false; }
-  const t = new Date(R.date), when = t.getHours() || t.getMinutes()? t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" ","").toLowerCase() : "today";
-  const nums = [isNum(+R.overnight) && +R.overnight > 0? `<b>${R.overnight}″</b> overnight` : "", isNum(+R.h24) && +R.h24 > 0? `<b>${R.h24}″</b> in 24 hr` : ""].filter(Boolean).join(" · ");
+  // the feed's times are Bend clock times written as "2026-12-15 07:00:00" (Safari can't parse that), so read them by hand
+  const today = new Date().toLocaleDateString("en-CA", {timeZone:"America/Los_Angeles"}), d0 = String(R?.date || "");
+  if(!R?.text || d0.slice(0,10) !== today){ el.hidden = true; return false; }
+  const hm = (h, m) => `${(h % 12) || 12}${m? ":" + String(m).padStart(2,"0") : ""}${h < 12? "am" : "pm"}`;
+  const [H, M] = (d0.slice(11,16) || "07:00").split(":").map(Number), posted = hm(H, M);
+  const up = isNum(R.updated)? new Date(R.updated).toLocaleTimeString("en-US", {timeZone:"America/Los_Angeles", hour:"numeric", minute:"2-digit", hour12:false}).split(":").map(Number) : null;
+  const updated = up && (up[0]*60 + up[1]) - (H*60 + M) > 30? hm(up[0] % 24, up[1]) : null;
+  const stat = (v, l) => isNum(+v) && v !== null && v !== ""? `<span><b>${+v}″</b> ${l}</span>` : "";
+  const stats = [stat(R.overnight, "overnight"), stat(R.h24, "24 hr"), stat(R.base, "base")].filter(Boolean).join("");
+  const paras = String(R.text).split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+  const folded = store.get("nwFold", "") === d0;
   el.hidden = false;
-  el.innerHTML = `<div class="nw-h"><span class="nw-dot"></span><b>From Mt. Bachelor</b><span class="muted">${when}</span></div>
-    ${nums? `<div class="nw-n">${nums}</div>` : ""}<p class="nw-t clamp4">${esc(R.text)}</p>${R.text.length > 220? `<button class="link nw-more">Read all</button>` : ""}`;
-  const m = el.querySelector(".nw-more"); if(m) m.onclick = () => { const p = el.querySelector(".nw-t"); p.classList.toggle("clamp4"); m.textContent = p.classList.contains("clamp4")? "Read all" : "Show less"; };
+  el.classList.toggle("folded", folded);
+  el.innerHTML = `<button class="nw-h" type="button" aria-expanded="${!folded}">
+      ${R.authorImg? `<img class="nw-av" src="${esc(R.authorImg)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="nw-av nw-ini">${esc((R.from||"M")[0])}</span>`}
+      <span class="nw-who"><b>${esc(R.from || "Mt. Bachelor")} report</b><small>${R.author? esc(R.author) + " · " : ""}${posted}${updated? ` · updated ${updated}` : ""}</small></span>
+      <span class="nw-live">Today</span><i class="nw-chev" aria-hidden="true"></i></button>
+    <div class="nw-b">
+      ${R.head? `<div class="nw-hd">${esc(R.head)}</div>` : ""}
+      ${stats? `<div class="nw-st">${stats}<small>reported</small></div>` : ""}
+      <div class="nw-t">${paras.map((p, k) => `<p${k? ' class="nw-x"' : ""}>${esc(p)}</p>`).join("")}</div>
+      <div class="nw-f">${paras.length > 1 || paras[0]?.length > 260? `<button class="link nw-more" type="button">Read the full report</button>` : "<span></span>"}<a class="link" href="${R.from === "Nordic Center"? "https://www.mtbachelor.com/nordic/conditions-grooming-report/" : "https://www.mtbachelor.com/the-mountain/lift-trail-report/"}" target="_blank" rel="noopener">mtbachelor.com ↗</a></div>
+    </div>`;
+  el.querySelector(".nw-h").onclick = () => { const f = !el.classList.contains("folded"); el.classList.toggle("folded", f); el.querySelector(".nw-h").setAttribute("aria-expanded", String(!f)); store.set("nwFold", f? d0 : ""); };
+  const m = el.querySelector(".nw-more"); if(m) m.onclick = () => { const o = el.classList.toggle("nw-open"); m.textContent = o? "Show less" : "Read the full report"; };
   return true;
 }
 
