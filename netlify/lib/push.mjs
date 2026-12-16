@@ -160,8 +160,8 @@ export async function buildAlert(sub, ov) {
   const list = [...best.values()].sort((a, b) => (b.powder === a.powder ? b.rank - a.rank : b.powder ? 1 : -1));
   const top = list[0], amt = h => h.kind === "night" ? snowAmt({ v: h.v, lo: h.v, hi: h.v }, metric) : snowAmt(h.x, metric);
   const title = top.kind === "night"
-    ? `❄️ ${amt(top)} overnight at ${top.name}${top.powder ? ": soft and cold" : ""}`
-    : `🌨 ${amt(top)} coming to ${top.name}${top.powder ? ", cold and light" : ""}`;
+    ? `❄️ ${amt(top)} overnight at ${top.name}${top.powder ? ", and it stayed cold" : ""}`
+    : `🌨 ${amt(top)} coming to ${top.name}${top.powder ? ", with cold temps" : ""}`;
   const first = top.kind === "night" ? `Measured at ${top.where}.`
     : `${top.lab[0].toUpperCase() + top.lab.slice(1)}${top.peak ? `, mostly ${({Sun:"Sunday",Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday"})[top.peak]}` : ""}.`;
   const also = list.slice(1, 4).map(h => `${h.name} ${amt(h)}${h.kind === "night" ? " overnight" : ""}`);
@@ -185,8 +185,8 @@ export function nordicCue(ms, temp) {
   const ap = x => { const h = H(x); return `${h % 12 || 12}${h < 12 ? "am" : "pm"}`; };
   const parts = []; let matters = false;
   if (rain) { parts.push(`rain at the trailhead from ${ap(rain)}`); matters = true; }
-  else if (lo <= -1 && yHi >= 1) { parts.push(`refroze hard after yesterday's thaw (low ${temp(lo)}): firm & fast early`); matters = true; }
-  else if (lo > 0.5) parts.push(`no refreeze overnight (low ${temp(lo)}): soft`);
+  else if (lo <= -1 && yHi >= 1) { parts.push(`refroze after yesterday's thaw (low ${temp(lo)})`); matters = true; }
+  else if (lo > 0.5) parts.push(`no refreeze overnight (low ${temp(lo)})`);
   if (!rain && thaw) parts.push(`softens ~${ap(thaw)}`);
   return parts.length ? { text: parts.join(", "), matters } : null;
 }

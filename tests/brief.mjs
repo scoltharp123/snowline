@@ -4,9 +4,9 @@ import { nordicCue, bestBet } from "../netlify/lib/push.mjs";
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const temp = c => `${Math.round(c * 9 / 5 + 32)}°`, today = "2026-12-12", yday = "2026-12-11";
 const hours = (fn) => { const hr = []; for (const d of [yday, today]) for (let h = 0; h < 24; h++) { const v = fn(d, h); hr.push({ t: `${d}T${String(h).padStart(2, "0")}:00`, c: v.c, r: v.r || 0 }); } return { today, hr }; };
-// thaw yesterday afternoon, hard freeze overnight, stays cold: firm & fast, worth a nudge
-{ const q = nordicCue(hours((d, h) => ({ c: d === yday ? (h >= 11 && h <= 16 ? 3 : -2) : (h <= 9 ? -6 : -1) })), temp); ok(q && /refroze hard/.test(q.text) && q.matters, "refreeze after thaw: " + JSON.stringify(q)); }
-// warm night: soft, mentioned but not a nudge by itself
+// thaw yesterday afternoon, hard freeze overnight, stays cold: worth a nudge (weather only, no surface words)
+{ const q = nordicCue(hours((d, h) => ({ c: d === yday ? (h >= 11 && h <= 16 ? 3 : -2) : (h <= 9 ? -6 : -1) })), temp); ok(q && /refroze after/.test(q.text) && !/firm|fast|soft/.test(q.text) && q.matters, "refreeze after thaw: " + JSON.stringify(q)); }
+// warm night: mentioned but not a nudge by itself
 { const q = nordicCue(hours(() => ({ c: 2 })), temp); ok(q && /no refreeze/.test(q.text) && !q.matters, "no refreeze: " + JSON.stringify(q)); }
 // rain at the trailhead from 1pm: worth a nudge
 { const q = nordicCue(hours((d, h) => ({ c: 1, r: d === today && h >= 13 ? 1.2 : 0 })), temp); ok(q && /rain at the trailhead from 1pm/.test(q.text) && q.matters, "rain: " + JSON.stringify(q)); }
