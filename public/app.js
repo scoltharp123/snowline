@@ -498,7 +498,7 @@ function snowBarsSVG(vals, dates, o={}){
   });
   let hh = top + H + 36;
   if(o.labels) dates.forEach((d,i)=>{ if(d) g += `<rect data-bd="${d}" x="${i*cw}" y="0" width="${cw}" height="${top+H+60}" fill="transparent" style="cursor:pointer"/>`; });
-  if(o.q){ o.q.forEach((sc,i)=>{ if(!isNum(sc)) return; g += `<rect x="${i*cw+8}" y="${hh+8}" width="${cw-16}" height="5" rx="2.5" fill="${sc >= 5? scoreColor(sc) : tk("line")}"/>`; }); hh += 18; }   // calm: only good days light up
+  if(o.q){ o.q.forEach((sc,i)=>{ if(!isNum(sc)) return; g += `<rect x="${i*cw+8}" y="${hh+8}" width="${cw-16}" height="5" rx="2.5" style="fill:${dashColor(sc)}"/>`; }); hh += 18; }   // calm: only good days light up
   // Past days sit to the left, off-screen at first: swipe right to see what already fell (OpenSnow-style).
   let pg = "";
   if(P){ const tot = past.reduce((s,p)=>s+(p.v||0),0), x1 = 4, x2 = off-4, xm = (x1+x2)/2;
@@ -644,7 +644,8 @@ function render(){
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
-    ${S.mode==="bc"? "" : `<div class="qkey" aria-label="Snow conditions colors">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${scoreColor(v)}"></i>${l}</span>`).join("")}<span><i style="background:${tk("line")}"></i>Fair or worse</span></div>`}
+    <div class="qkey"><span class="qk-t">Bars</span><span>daily snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span></div>
+    ${S.mode==="bc"? "" : `<div class="qkey" aria-label="What the dashes under each day mean"><span class="qk-t">Dashes</span><span>how it skis</span>${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</div>`}
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     <details class="dtl" id="dtl"${S.dtlOpen? " open" : ""}><summary><span>Details</span><small>Longer range · forecasters · elevations · charts</small></summary>
@@ -1689,6 +1690,9 @@ function personalTable(){ const R = store.get("ratings", []), g = {}, add = (k, 
   R.forEach(r=>{ if(!isNum(r.pred) || !isNum(r.r)) return; const d = r.r - r.pred; add(r.mode+"|"+r.lab, d); add(r.mode, d); });
   const out = {}; for(const [k, a] of Object.entries(g)){ const m = a.reduce((s,x)=>s+x,0)/a.length, sh = a.length/(a.length + (k.includes("|")? 3 : 5)); out[k] = Math.max(-1.5, Math.min(1.5, Math.round(m*sh*10)/10)); }
   return out; }
+// The dashes under each day in Snow Summary: one green, strong to faint, so they never look like the snow bars
+// (whose purple and orange mean big snow days)
+function dashColor(v){ const g = tk("quality-good"); return !isNum(v) || v < 5? tk("line") : v >= 8? g : `color-mix(in srgb, ${g} ${v >= 6.5? 62 : 34}%, transparent)`; }
 function scoreColor(v){ if(!isNum(v)) return tk("line"); if(v>=8) return tk("quality-epic"); if(v>=6.5) return tk("quality-great"); if(v>=5) return tk("quality-good"); if(v>=3.5) return tk("quality-fair"); return tk("quality-poor"); }
 /* ---------- One icon set: thin line icons, currentColor, so nothing looks pasted in ---------- */
 
