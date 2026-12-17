@@ -1446,6 +1446,9 @@ details.more-today>summary{display:flex;align-items:center}
   <button class="btn primary wide" id="pGo">Get forecast</button>
 </div></div>
 
+<script>/* instant first paint: put the last saved forecast up while the app itself loads */
+(function(){try{var L=JSON.parse(localStorage.getItem("snowline_last")||"null");if(!L||!L.name||!window.caches)return;var q=new URLSearchParams(location.search).get("s");if(q&&q!==L.name)return;
+caches.open("snowline-snaps").then(function(c){return c.match("/__snap/"+encodeURIComponent(L.name))}).then(function(r){if(!r||Date.now()-(+r.headers.get("x-at")||0)>36*3600e3)return;return r.text().then(function(h){var a=document.getElementById("app");if(a&&a.querySelector(".skc")){a.innerHTML=h;a.classList.add("stale")}})}).catch(function(){})}catch(e){}})();</script>
 <script src="/app.js?v=__APPV__" defer></script>
 </body>
 </html>

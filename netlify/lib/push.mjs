@@ -17,13 +17,20 @@ export const subKey = (endpoint) => "sub-" + Buffer.from(endpoint).toString("bas
 export function deployContext(ctx) { return ctx?.deploy?.context || globalThis.Netlify?.context?.deploy?.context || "production"; }
 export const subs = (ctx) => { const c = deployContext(ctx); return store(c === "production" ? "snowline-push" : "snowline-push-" + String(c).replace(/[^a-z-]/g, "")); };
 
+// Every send is written down (one tiny blob each, so parallel sends never overwrite each other); the morning health
+// check reads the last day of them and flags it when alerts are failing to go out.
+async function logSend(res, payload) {
+  try { const d = new Date().toISOString().slice(0, 10), kind = String(payload?.tag || "alert").replace(/-\d{4}-\d{2}-\d{2}.*$/, "").slice(0, 30);
+    await store("snowline-sendlog").setJSON(`${d}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, { res: String(res).slice(0, 60), kind }); } catch (e) {}
+  return res;
+}
 export async function send(sub, payload) {
   const wp = vapid();
   try {
     await wp.sendNotification(sub, JSON.stringify(payload), { TTL: 6 * 3600, urgency: "normal" });
-    return "ok";
+    return logSend("ok", payload);
   } catch (e) {
-    return e.statusCode === 404 || e.statusCode === 410 ? "gone" : "error:" + (e.statusCode || e.message);
+    return logSend(e.statusCode === 404 || e.statusCode === 410 ? "gone" : "error:" + (e.statusCode || e.message), payload);
   }
 }
 

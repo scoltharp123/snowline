@@ -542,6 +542,7 @@ function foldPreview(g){
     case "f-cams": { const n = g.querySelectorAll("#camCard img, #camCard [data-cam]").length; return n? `${n} live` : ""; }
     case "f-hour": { const C = S.ctx?.C; if(!C) return ""; const c = C.cons[C.nowIdx]; return isNum(c?.Te)? `${fmtT(c.Te)} now` : ""; }
     case "f-daily": return "15 days";
+    case "f-mv": return "Watch it play out";
     case "f-notes": { const all = store.get(notesKey(), []), mine = all.find(n => n.d === todayStr()); return mine? mine.t.slice(0, 40) : all.length? `${all.length} saved` : "Add one for today"; }
   }
   return "";
@@ -664,12 +665,12 @@ function render(){
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
      return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
-  <section class="card mv-c" id="mvCard"></section>
   <div id="rcptStrip"></div>
   ${a2hsHTML()}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
   <div class="folds">
   ${!isAlp() && !groomTop()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
+  ${grp("f-mv", "Next 48 hours", `<section class="card mv-c" id="mvCard"></section>`)}
   ${grp("f-hour", "Hourly", `<section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>`)}
   ${grp("f-daily", "Daily", `<section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>`)}
   ${grp("f-cams", "Cams", `<section class="card" id="camCard"></section>`)}
@@ -4360,9 +4361,11 @@ function renderAlerts(){
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const sw = (id, title, sub, onv) => `<div class="al-row"><div><b>${title}</b><div class="muted">${sub}</div></div><button class="tog ${onv?"on":""}" id="${id}" role="switch" aria-checked="${onv}" aria-label="${title}"><i></i></button></div>`;
   const briefOn = store.get("brief","snow") !== "off";
-  const master = isIOS && !standalone ? `<div class="al-note">To get these on your lock screen, add Snowline to your Home Screen (Share → <b>Add to Home Screen</b>), open it from there, and come back here.</div>`
+  const master = isIOS && !standalone ? `<div class="al-note">To get these on your lock screen, add Snowline to your Home Screen (Share → <b>Add to Home Screen</b>), open it from there, and come back here.<br><button class="link" style="font-weight:600" onclick="openInstall()">Show me how ›</button></div>`
     : !supported ? `<div class="al-note">This browser can't show lock-screen notifications. Alerts still show at the top of the Forecast tab.</div>`
     : `<div class="al-row"><div><b>Lock-screen notifications</b><div class="muted">${on? "On · every alert is optional, switch each one below" : "Off · alerts only show inside the app"}</div></div><button class="btn ${on?"":"primary"}" id="pToggle" style="flex:0 0 auto">${on? "Turn off" : "Turn on"}</button></div>`;
+  if(isIOS && !standalone && !el.__iosNudge){ el.__iosNudge = 1;   // a switch tapped in Safari can't reach the lock screen: show how, once per visit
+    el.addEventListener("click", e => { if(e.target.closest(".tog") && !S.iosNudged){ S.iosNudged = 1; setTimeout(() => openInstall(), 250); } }, true); }
   el.innerHTML = `<div class="vh"><h1>Alerts</h1></div>
     <div class="card al-card">${master}
       ${sw("ncTog", "Snow starting", "A heads-up about an hour before snow starts at a favorite", store.get("ncOn", true))}
@@ -5825,7 +5828,7 @@ function renderStormMini(){
     const near = aNow <= 48, nFl = near? Math.min(16, 5 + Math.round(fxIn(st.tot))) : 0;
     const flakes = nFl && !matchMedia("(prefers-reduced-motion: reduce)").matches? `<span class="sm-fl" aria-hidden="true">${Array.from({length: nFl}, (_, j) => `<i style="left:${((j*37 + 11) % 100)}%;animation-delay:-${((j*1.7) % 6).toFixed(1)}s;animation-duration:${(5 + (j % 4)*1.3).toFixed(1)}s;opacity:${(0.35 + (j % 3)*0.2).toFixed(2)};font-size:${8 + (j % 3)*3}px">❄</i>`).join("")}</span>` : "";
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
-      <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
+      <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
 ${flakes}
       ${look? `<div class="sm-lr">${look}${spark}</div>` : ""}
       <div class="sm-fx">${facts.join("")}</div>
