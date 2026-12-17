@@ -1374,7 +1374,7 @@ function weekHTML(C, SIM){
   // their full discussion further down: a human read on the storm, free
   const afdLine = (()=>{ try{ const F = extrasFor(S.loc).nws?.afd, L = F?.sections?.find(x=>x.key==="KEY MESSAGES") || F?.sections?.find(x=>x.key==="SYNOPSIS"); if(!L || !day.some(x => x.snow >= 1)) return "";
     const one = L.text.replace(/\s+/g," ").replace(/^[-*•\d.\s]+/,"").split(/(?<=[.!?])\s/)[0].slice(0, 170), when = F.issued? new Date(F.issued).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
-    return `<button class="wk-nws" type="button" onclick="openAFD()"><b>NWS forecasters${when? ` · ${when}` : ""}:</b> ${esc(one === one.toUpperCase()? one.charAt(0) + one.slice(1).toLowerCase() : one)}${one.length >= 170? "…" : ""} <span>Read ›</span></button>`; }catch(e){ return ""; } })();
+    return `<details class="wk-nws"><summary><b>NWS forecasters</b>${when? ` · ${when}` : ""}</summary><p>${esc(one === one.toUpperCase()? one.charAt(0) + one.slice(1).toLowerCase() : one)}${one.length >= 170? "…" : ""} <button class="link" type="button" onclick="openAFD()">Full discussion ›</button></p></details>`; }catch(e){ return ""; } })();
   const SB = /^Mt\. Bachelor/.test(S.loc?.name||"")? store.get("scoreboard", null) : null; scoreboardFetch();
   WK_X = () => `<div class="wk wk-x"><p class="wk-lr">${tail}</p>${sbLine}</div>`;   // the fine print lives under Details
   const VS = SB?.vsNws, sbLine = SB && SB.days >= 7? `<a class="wk-sb" href="/accuracy.html">Last ${SB.days} mornings: within 1″ on <b>${SB.hits}</b>${VS && VS.days >= 7? ` · vs NWS <b>${VS.snowline}</b>–${VS.nws}` : ""} · see every day ›</a>` : "";
@@ -5831,11 +5831,11 @@ function renderStormMini(){
     const ticks = T.map((t, k) => +t.slice(11,13) === 0 && k > 0 && k < T.length - 3? k : -1).filter(k => k >= 0);
     const tickSvg = ticks.map(k => `<line x1="${Xp(k).toFixed(1)}" x2="${Xp(k).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.12)}" stroke-dasharray="2 3"/>`).join("");
     // day names sit under each day's own stretch (at noon, or the middle of what's shown of it)
-    const days = [...new Set(T.map(t => t.slice(0,10)))].map(d => { const ks = T.map((t,k) => t.startsWith(d)? k : -1).filter(k => k >= 0); return {d, m: (ks[0] + ks.at(-1))/2, n: ks.length}; }).filter(x => x.n >= 5).filter((x, j, A) => j === A.length - 1 || (A[j+1].m - x.m)/(T.length-1) >= 0.12);
+    const days = [...new Set(T.map(t => t.slice(0,10)))].map(d => { const ks = T.map((t,k) => t.startsWith(d)? k : -1).filter(k => k >= 0); return {d, m: (ks[0] + ks.at(-1))/2, n: ks.length}; }).filter(x => x.n >= 5).reduce((K, x) => (!K.length || (x.m - K.at(-1).m)/(T.length-1) >= 0.12? [...K, x] : K), []);
     const tickTxt = days.map(x => `<span style="left:${Math.min(94, Math.max(6, x.m/(T.length-1)*100)).toFixed(1)}%">${dow(x.d)}</span>`).join("");
     // flakes drift through the card once the storm is close
     const near = aNow <= 48, nFl = near? Math.min(16, 5 + Math.round(fxIn(st.tot))) : 0;
-    const flakes = nFl && !matchMedia("(prefers-reduced-motion: reduce)").matches? `<span class="sm-fl" aria-hidden="true">${Array.from({length: nFl}, (_, j) => `<i style="left:${((j*37 + 11) % 100)}%;animation-delay:-${((j*1.7) % 6).toFixed(1)}s;animation-duration:${(5 + (j % 4)*1.3).toFixed(1)}s;opacity:${(0.35 + (j % 3)*0.2).toFixed(2)};font-size:${8 + (j % 3)*3}px">❄</i>`).join("")}</span>` : "";
+    const flakes = nFl && !matchMedia("(prefers-reduced-motion: reduce)").matches? `<span class="sm-fl" aria-hidden="true">${Array.from({length: nFl}, (_, j) => `<i style="left:${((j*37 + 11) % 100)}%;animation-delay:-${((j*1.7) % 6).toFixed(1)}s;animation-duration:${(5 + (j % 4)*1.3).toFixed(1)}s;opacity:${(0.35 + (j % 3)*0.2).toFixed(2)};font-size:${8 + (j % 3)*3}px">❄\uFE0E</i>`).join("")}</span>` : "";
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
 ${flakes}

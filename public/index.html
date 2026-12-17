@@ -1355,6 +1355,17 @@ details.more-today>summary{display:flex;align-items:center}
 #nowCard details.more-today{margin-top:10px}
 
 .wk-h{display:flex;justify-content:space-between;align-items:baseline}.wk .wk-gr{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--text-3)!important;text-decoration:none;white-space:nowrap}
+
+/* NWS line folded to one quiet row */
+details.wk-nws{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--text-2)}
+details.wk-nws>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:32px}
+details.wk-nws>summary::-webkit-details-marker{display:none}
+details.wk-nws>summary b{color:var(--text);font-weight:600}
+details.wk-nws>summary::after{content:"›";margin-left:auto;color:var(--text-3);font-size:16px;transition:transform .2s}
+details.wk-nws[open]>summary::after{transform:rotate(90deg)}
+details.wk-nws p{margin:2px 0 4px;line-height:1.4}details.wk-nws .link{padding:0;font-size:13px}
+.promise .fb-link{white-space:nowrap}
+#nowCard details.more-today{margin-bottom:-6px}
 </style>
 </head>
 <body>
