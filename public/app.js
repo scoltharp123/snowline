@@ -376,7 +376,7 @@ function computeAt(e){
   const dayIdx = new Map(days.map((d,i)=>[d,i]));
   const blank = () => days.map(()=>({day:0,night:0,n:0,exp:0}));
   const modelDays = {}; for(const id of Object.keys(per)) modelDays[id] = blank();
-  const consDays = days.map(()=>({day:0,night:0,n:0,tmax:-99,tmin:99,tmaxD:null,tminN:null,slSum:0,slN:0,slrSum:0,slrW:0,gmax:0}));
+  const consDays = days.map(()=>({day:0,night:0,n:0,tmax:-99,tmin:99,tmaxD:null,tminN:null,slSum:0,slN:0,slrSum:0,slrW:0,gmax:0,pTot:0,pRain:0}));
   let past24 = 0, past24n = 0;
   for(let i=0;i<n;i++){
     const t = time[i];
@@ -388,6 +388,8 @@ function computeAt(e){
     const c = cons[i]; if(!c) continue; const cd = consDays[k];
     cd[part]+=c.snow; cd.n++; if(part==="day") cd.tmaxD = cd.tmaxD==null? c.Te : Math.max(cd.tmaxD,c.Te); else cd.tminN = cd.tminN==null? c.Te : Math.min(cd.tminN,c.Te); cd.tmax=Math.max(cd.tmax,c.Te); cd.tmin=Math.min(cd.tmin,c.Te); cd.slSum+=c.sl; cd.slN++;
     if(c.snow>0.02){ cd.slrSum+=c.slr*c.snow; cd.slrW+=c.snow; }
+    // rain at this elevation, counted only when it's clear: mostly rain AND the snow level ~500 ft or more above here
+    if(c.P > 0){ cd.pTot += c.P; if((c.frac ?? 1) < 0.5 && c.sl > e + 150) cd.pRain += c.P; }
     if(isNum(c.G)) cd.gmax=Math.max(cd.gmax,c.G);
     if(c.frz >= 0.5 && c.P >= 0.25) cd.frzH = (cd.frzH||0) + 1;   // most of the model weight sees a warm layer over a frozen surface
   }
@@ -499,7 +501,9 @@ function snowBarsSVG(vals, dates, o={}){
     const x = i*cw + 5, bw = cw - 10; const val = v||0; const h = Math.max(2, val/mx*H);
     const inch = vals[i]||0;
     if(v==null) g += `<text x="${x+bw/2}" y="${top+H-4}" class="t-v" opacity=".5">—</text>`; else
+    { const mix = o.mix?.[i] && val >= 0.05;
     g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${val<0.05 ? tk("text") : barColor(inch)}" ${val<0.05?'opacity=".8"':''}/>`;
+    if(mix) g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="url(#mixP)"/>`; }
     if(o.labels && v!=null){ const lab = v<0.5? "0" : String(Math.round(v)); g += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" ${inch>=12?'fill="var(--signal-warn)"':''}>${lab}</text>`; }
     const d = dates[i]; const wd = new Date(d+"T12:00:00Z").getUTCDay(); const we = wd===0||wd===6;
     g += `<text x="${i*cw+cw/2}" y="${top+H+15}" class="t-d ${we?"we":""}">${LETTER[wd]}</text><text x="${i*cw+cw/2}" y="${top+H+30}" class="t-d ${we?"we":""}">${+d.slice(8,10)}</text>`;
@@ -516,7 +520,8 @@ function snowBarsSVG(vals, dates, o={}){
       if(o.labels) pg += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" style="fill:${tk("text-2")}">${v<0.5? "0" : Math.round(v)}</text>`;
       pg += `<text x="${j*cw+cw/2}" y="${top+H+15}" class="t-d" style="fill:${tk("text-3")}">${LETTER[wd]}</text><text x="${j*cw+cw/2}" y="${top+H+30}" class="t-d" style="fill:${tk("text-3")}">${+p.d.slice(8,10)}</text>`; });
     pg += `<path d="M${off-0.5} ${top-6}V${top+H+34}" stroke="${tk("line")}" stroke-dasharray="3 3"/>`; }
-  return `<svg class="bars" data-off="${off}" width="${w+off}" height="${hh}" viewBox="0 0 ${w+off} ${hh}">${pg}<g transform="translate(${off},0)">${g}</g></svg>`;
+  const defs = o.mix?.some(Boolean)? `<defs><pattern id="mixP" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="6" fill="${tk("surface-100")}" opacity=".75"/></pattern></defs>` : "";
+  return `<svg class="bars" data-off="${off}" width="${w+off}" height="${hh}" viewBox="0 0 ${w+off} ${hh}">${defs}${pg}<g transform="translate(${off},0)">${g}</g></svg>`;
 }
 // What already fell, day by day, from the same snow model (the 3 days before today)
 function pastDaysSnow(C){ try{ const td = todayStr(); return [5,4,3,2,1].map(k=>{ const d = dateAdd(td, -k); let s = 0, c = 0;
@@ -653,8 +658,8 @@ function render(){
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
     <div id="trustLine"></div>
-    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
-    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span></span>
+    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
+    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mixed in</span>` : ""}</span>
     ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
