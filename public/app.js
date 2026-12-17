@@ -644,8 +644,8 @@ function render(){
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
-    <div class="qkey"><span class="qk-t">Bars</span><span>daily snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span></div>
-    ${S.mode==="bc"? "" : `<div class="qkey" aria-label="What the dashes under each day mean"><span class="qk-t">Dashes</span><span>how it skis</span>${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</div>`}
+    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span></span>
+    ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     <details class="dtl" id="dtl"${S.dtlOpen? " open" : ""}><summary><span>Details</span><small>Longer range · forecasters · elevations · charts</small></summary>
@@ -1692,7 +1692,7 @@ function personalTable(){ const R = store.get("ratings", []), g = {}, add = (k, 
   return out; }
 // The dashes under each day in Snow Summary: one green, strong to faint, so they never look like the snow bars
 // (whose purple and orange mean big snow days)
-function dashColor(v){ const g = tk("quality-good"); return !isNum(v) || v < 5? tk("line") : v >= 8? g : `color-mix(in srgb, ${g} ${v >= 6.5? 62 : 34}%, transparent)`; }
+function dashColor(v){ const g = tk("quality-good"); return !isNum(v) || v < 5? tk("line") : v >= 8? g : `color-mix(in srgb, ${g} ${v >= 6.5? 72 : 48}%, ${tk("surface-100")})`; }
 function scoreColor(v){ if(!isNum(v)) return tk("line"); if(v>=8) return tk("quality-epic"); if(v>=6.5) return tk("quality-great"); if(v>=5) return tk("quality-good"); if(v>=3.5) return tk("quality-fair"); return tk("quality-poor"); }
 /* ---------- One icon set: thin line icons, currentColor, so nothing looks pasted in ---------- */
 
