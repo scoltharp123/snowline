@@ -13,7 +13,9 @@ export async function logLifts() {
   const open = Object.values(st).filter((s) => s === "open").length;
   if (!open) return { skipped: "mountain not running" };
   const c = wx?.current || {}, rw = wx?.hourly?.wind_speed_700hPa?.[0];
-  const rec = { t: new Date().toISOString(), st, g: c.wind_gusts_10m ?? null, w: c.wind_speed_10m ?? null, wd: c.wind_direction_10m ?? null, rw: rw ?? null };
+  // wait times, when Bachelor fills them in (so we can see whether, and how, they publish them)
+  const wait = Object.fromEntries(win.filter((l) => String(l.wait_time ?? "").trim()).map((l) => [l.name, String(l.wait_time).trim().slice(0, 30)]));
+  const rec = { t: new Date().toISOString(), st, g: c.wind_gusts_10m ?? null, w: c.wind_speed_10m ?? null, wd: c.wind_direction_10m ?? null, rw: rw ?? null, ...(Object.keys(wait).length ? { wait } : {}) };
   const s = store("snowline-cache"), day = rec.t.slice(0, 10), key = "lifts-" + day;
   const cur = (await s.get(key, { type: "json" }).catch(() => null)) || [];
   cur.push(rec); await s.setJSON(key, cur);
@@ -27,9 +29,10 @@ export async function logLifts() {
 export async function liftStats() {
   const s = store("snowline-cache");
   const days = (await s.get("lifts-days", { type: "json" }).catch(() => null)) || [];
-  const per = {};
+  const per = {}, waits = { seen: 0, sample: null };
   for (const d of days) {
     const recs = (await s.get("lifts-" + d, { type: "json" }).catch(() => null)) || [];
+    recs.forEach((r) => { if (r.wait) { waits.seen++; waits.sample = { t: r.t, wait: r.wait }; } });
     const ranToday = new Set(); recs.forEach((r) => Object.entries(r.st).forEach(([n, v]) => { if (v === "open") ranToday.add(n); }));
     for (const r of recs) {
       const m = Math.max(r.rw ?? 0, (r.g ?? 0) * 0.8); if (!m) continue;
@@ -42,5 +45,5 @@ export async function liftStats() {
     out[n] = { holds: p.hold.length, opens: p.open.length };
     if (p.hold.length >= 4 && p.open.length >= 10) { const h = mean(p.hold), o = mean(p.open); if (h > o) out[n].mid = Math.round((h + o) / 2); }
   }
-  return { days: days.length, since: days[0] || null, lifts: out };
+  return { days: days.length, since: days[0] || null, lifts: out, waits };
 }

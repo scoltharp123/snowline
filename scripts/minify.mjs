@@ -3,7 +3,7 @@
 // minified. If esbuild is missing or anything fails, the readable file ships unchanged.
 import { readFileSync, writeFileSync } from "node:fs";
 let esbuild; try { esbuild = await import("esbuild"); } catch (e) { console.log("minify: esbuild not installed, skipping"); process.exit(0); }
-for (const f of ["public/app.js", "public/fx.js"]) {
+for (const f of ["public/app.js", "public/fx.js", "public/more.js"]) {
   try {
     const src = readFileSync(f, "utf8");
     const out = await esbuild.transform(src, { loader: "js", minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: true, legalComments: "none", target: "es2022" });

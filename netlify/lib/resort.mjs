@@ -6,6 +6,7 @@ export async function mergeBachelorLog(list) {
   const st = store("snowline-score"); let log = {}; try { log = (await st.get("resort-bachelor", { type: "json" })) || {}; } catch (e) {}
   let added = 0, changed = false;
   for (const x of list.slice(0, 60)) {
+    if (String(x.location?.name || "") === "Nordic") continue;   // the resort's ("Primary") report only; the Nordic Center posts its own
     const d = String(x.date || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
     const h24 = +(x.computed?.["24_hour"] ?? NaN), ov = +(x.overnight_amount ?? NaN), base = +(x.base_depth ?? NaN);
     if (!isFinite(h24) && !isFinite(ov)) continue;

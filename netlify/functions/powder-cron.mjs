@@ -37,7 +37,7 @@ export default async () => {
     const rec = await s.get(b.key, { type: "json" }); if (!rec?.sub) continue;
     const m = buildPowder(rec, ov); if (!m) continue;
     const r = await send(rec.sub, m);
-    if (r === "ok") { sent++; rec.pmornSent = m.day; await s.setJSON(b.key, rec); }
+    if (r === "ok") { sent++; rec.pmornSent = m.day; rec.pmornV = Math.round(ov.inches * 10) / 10; await s.setJSON(b.key, rec); }
     else if (r === "gone") { await s.delete(b.key); gone++; }
   }
   console.log(`powder: ${blobs.length} subs, ${sent} sent, ${gone} removed`);
