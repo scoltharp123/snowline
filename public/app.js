@@ -438,7 +438,8 @@ const VIEW_TITLE = {favs:"Favorites", finder:"Explore", maps:"Maps", alerts:"Ale
 function updateTop(){
   const L = S.loc, v = S.view || "forecast";
   document.body.dataset.view = v;
-  if(v !== "forecast"){ $("#locName").textContent = VIEW_TITLE[v]||"Snowline"; $("#locSub").textContent = ""; favRowRender(); return; }
+  favRowRender();   // first, before anything below can bail out: the spot row never waits on a forecast
+  if(v !== "forecast"){ $("#locName").textContent = VIEW_TITLE[v]||"Snowline"; $("#locSub").textContent = ""; return; }
   if(!L) return;
   const bandName = {base:"Base", mid:"Mid", summit:"Summit"}[S.band];
   $("#locName").textContent = dispName(L.name); $("#ltName").textContent = dispName(L.name); $("#ltName").title = L.name;
@@ -450,7 +451,7 @@ function updateTop(){
   S.modeEl ||= $("#modeSeg"); S.modeEl?.remove();   // lift the toggle out before redrawing the row, so it survives
   $("#ltSub").innerHTML = `<span id="modeSlot"></span><span class="elv" role="tablist" aria-label="Forecast elevation">${elv.map(([k,l,ft])=>`<button data-band="${k}" class="${S.band===k?"on":""}" role="tab" aria-selected="${S.band===k}" aria-label="${l} ${fmtEl(ft/FT)}"><b>${l}</b>${S.band===k? ` <span class="num">${fmtEl(ft/FT).replace(/ ?ft$/,"")}</span>` : ""}</button>`).join("")}</span><span class="elv-r">${dirURL(L)? `<a class="ic-l" href="${dirURL(L)}" target="_blank" rel="noopener" aria-label="Directions" title="Directions"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg></a>` : ""}${RESORT_SITE[L.name]? `<a class="ic-l" href="${RESORT_SITE[L.name]}" target="_blank" rel="noopener" aria-label="Area website" title="Area website"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></a>` : ""}</span>`;
   { const ms = S.modeEl; if(ms){ $("#modeSlot").appendChild(ms); ms.classList.add("sm", "mode-in"); } }
-  favRowRender();
+  favRowRender();   // again, so the on-screen spot is marked
   const fav = S.favs.some(f=>f.name===L.name);
   $("#favBtn").classList.toggle("on", fav); $("#favBtn svg").setAttribute("fill", fav? "currentColor" : "none");
 }
@@ -3094,7 +3095,8 @@ function favRowRender(){
   const facts = Object.fromEntries(big.map(f => [f.name, pinFacts(f.name)]));
   const scored = big.filter(f => isNum(facts[f.name]?.sc)).sort((a,b) => facts[b.name].sc - facts[a.name].sc);
   const best = scored.length >= 2 && facts[scored[0].name].sc - facts[scored[1].name].sc >= 0.5 && facts[scored[0].name].sc >= 5? scored[0].name : null;
-  const card = f => { const x = facts[f.name], on = f.name === S.loc?.name, when = x?.d && x.d !== todayStr()? "tmrw" : "today";
+  const card = f => { try{ return card0(f); }catch(e){ return `<button class="b3" data-fav="${esc(f.name)}"><span class="b3-n">${esc(BIG3_SHORT[f.name] || dispName(f.name))}</span></button>`; } };
+  const card0 = f => { const x = facts[f.name], on = f.name === S.loc?.name, when = x?.d && x.d !== todayStr()? "tmrw" : "today";
     return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}">
       <span class="b3-n">${BIG3_SHORT[f.name] || esc(dispName(f.name))}</span>
       <span class="b3-r"><span class="b3-s${x && x.snow3 >= 0.5? " sn" : ""}">${x? (x.snow3 >= 0.5? `<i>❄</i>${fmtSnow(x.snow3, 0)} <small>by ${b3By()}</small>` : `<small>Dry thru ${b3By()}</small>`) : `<small>updating</small>`}</span></span>
@@ -3103,8 +3105,10 @@ function favRowRender(){
   el.innerHTML = `<div class="b3-row">${big.map(card).join("")}${P.filter(f=>!BIG3.includes(f.name)).map(card).join("")}<button class="b3 b3-add" data-add aria-label="Find or add a spot"><span class="b3-n">More spots</span><span class="b3-r"><span class="b3-s">${ico(ICONS.map || ICONS.search, 18)}</span></span></button></div>${`<div class="b3-more" hidden>`}`;
   el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
   el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
+  try{ localStorage.setItem("snowline_favrowHTML", el.innerHTML.replace(/ on"/g, '"')); }catch(e){}   // so the next open can show the row before the app loads
   const on = el.querySelector(".b3-row .on"); if(on && on.offsetLeft + on.offsetWidth > on.parentElement.clientWidth) on.parentElement.scrollTo({left: on.offsetLeft - 12});
 }
+setTimeout(() => { try{ favRowRender(); }catch(e){} }, 0);   // at startup, without waiting for a location or a forecast
 function favStep(dir){
   const F = pinList(); if(F.length < 2) return; let i = F.findIndex(f=>f.name===S.loc?.name);
   const f = F[i < 0? 0 : (i + dir + F.length) % F.length]; const a = $("#app");
