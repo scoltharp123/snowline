@@ -1376,7 +1376,7 @@ function weekHTML(C, SIM){
     const one = L.text.replace(/\s+/g," ").replace(/^[-*•\d.\s]+/,"").split(/(?<=[.!?])\s/)[0].slice(0, 170), when = F.issued? new Date(F.issued).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
     return `<button class="wk-nws" type="button" onclick="openAFD()"><b>NWS forecasters${when? ` · ${when}` : ""}:</b> ${esc(one === one.toUpperCase()? one.charAt(0) + one.slice(1).toLowerCase() : one)}${one.length >= 170? "…" : ""} <span>Read ›</span></button>`; }catch(e){ return ""; } })();
   const SB = /^Mt\. Bachelor/.test(S.loc?.name||"")? store.get("scoreboard", null) : null; scoreboardFetch();
-  WK_X = () => `<div class="wk wk-x"><p class="wk-lr">${tail}</p>${afdLine}${sbLine}</div>`;   // the fine print lives under Details
+  WK_X = () => `<div class="wk wk-x"><p class="wk-lr">${tail}</p>${sbLine}</div>`;   // the fine print lives under Details
   const VS = SB?.vsNws, sbLine = SB && SB.days >= 7? `<a class="wk-sb" href="/accuracy.html">Last ${SB.days} mornings: within 1″ on <b>${SB.hits}</b>${VS && VS.days >= 7? ` · vs NWS <b>${VS.snowline}</b>–${VS.nws}` : ""} · see every day ›</a>` : "";
   // How much to trust the week: do the separate weather models agree on the next 7 days' snow?
   const agreeHTML7 = (()=>{ const ks = Array.from({length: Math.min(7, C.days.length)}, (_, k) => k), R7 = stormRange(C, ks), n = x => imp()? Math.round(x) : Math.round(x*2.54), u = imp()? "″" : " cm";
@@ -1387,7 +1387,7 @@ function weekHTML(C, SIM){
     const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
     const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
     return `<div class="wk-ag cf-${cls}"><i></i><b>Confidence: ${lv}</b> · ${why}&nbsp;${tipI("conf")}</div>`; })();
-  return `<div class="wk"><div class="wk-h"><span>This week</span></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${afdLine}${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
