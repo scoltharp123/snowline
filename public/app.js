@@ -664,7 +664,6 @@ function render(){
   <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
      return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
   <section class="card mv-c" id="mvCard"></section>
-  <div id="rateStrip"></div>
   <div id="rcptStrip"></div>
   ${a2hsHTML()}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
@@ -679,8 +678,7 @@ function render(){
     <section class="card" id="reportCard"></section>
     ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card" id="stakeCard"></section>`:""}
     <section class="card" id="tmCard"></section>
-    ${!isAlp()? `<section class="card" id="openCard"></section>`:""}
-    <section class="card" id="repCard"></section>`)}
+    ${!isAlp()? `<section class="card" id="openCard"></section>`:""}`)}
   ${grp("g-plan", "Plan your day", `<section class="card" id="workCard"></section><section class="card" id="roadCard"></section>
     ${S.mode==="skate"? `<section class="card" id="birkiePanel"></section>`:""}`)}
   ${grp("g-storm", "Elevations", `<section class="card" id="elevCard"></section><section class="card" id="afdCard" hidden></section>`)}
@@ -819,6 +817,7 @@ function renderTrend(st){ try{
   // what falls is judged from the precipitation type (the same colors as the bars below), not the air temperature alone:
   // at 33–35°F wet snow is common
   const wetH = fut.filter(x => x[2].P > 0.1), snowH = wetH.filter(x => (x[2].frac ?? 1) >= 0.5).length, rainH = wetH.length - snowH;
+  if(!wetH.length && !meas.some(([i]) => (F.cons[i]?.P || 0) > 0.1)){ el.innerHTML = ""; return; }   // dry: the top card's "Tonight · Freezes" already says it
   const falls = !wetH.length? "" : rainH === 0? (tNow > 0.3? ": wet snow, not rain" : ": snow, not rain") : snowH === 0? ", so rain, not snow, here" : snowH >= rainH? ": mostly wet snow, some rain" : ": mostly rain, some wet snow";
   const head = tNow > 0.3? (fz? `Below freezing by ${clock(fz[0])}${wetBefore && wetAfter? ". Rain turns to snow." : wetAfter? ". Snow on the way." : "."}` : `${wetH.length? "Hovering above freezing" : "Stays above freezing"}${falls}.`)
                          : (fz? `Above freezing by ${clock(fz[0])}.` : `Staying below freezing${wetH.length? ": snow, not rain" : ""}.`);
@@ -1172,7 +1171,7 @@ async function renderFavs(force){
     api(`/groom?spot=${encodeURIComponent(sp.name)}`).then(r => { const X = S.extras[sp.name] ||= {}; if(!X.groom) X.groom = r; if(S.view==="favs" && reportFor(sp.name)) renderFavs(); }).catch(()=>{}).finally(()=>pend.delete(sp.name)); });
   const stale = list.filter(sp => { const f = store.get("fc:" + sp.name, null); return !(f?.full && Date.now() - f.t < 3*3600e3); });
   if(stale.length && !S.favWarming){ S.favWarming = true; S.preT = 0; preloadFavs(true); setTimeout(()=>{ S.favWarming = false; }, 60e3); }   // the cards below update as each spot finishes
-  el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:16px;flex-wrap:nowrap"><button class="link" id="favShare">Share</button><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
+  el.innerHTML = `<div class="vh"><h1>Favorites</h1>${S.favs.length? `<span class="row" style="gap:16px;flex-wrap:nowrap"><button class="link" id="favEdit">${S.favEdit?"Done":"Edit"}</button></span>`:""}</div>
     ${a2hsHTML()}
     ${S.favs.length? "" : `<div class="callout">Tap ☆ on any forecast to add it here. Until then, here are some spots near Bend.</div>`}
     ${favGlanceHTML(list, byName)}
@@ -1380,7 +1379,7 @@ function weekHTML(C, SIM){
     const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
     const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
     return `<div class="wk-ag cf-${cls}"><i></i><b>Confidence: ${lv}</b> · ${why}&nbsp;${tipI("conf")}</div>`; })();
-  return `<div class="wk"><div class="wk-h"><span>This week</span><button class="wk-sh" id="wkShare" type="button" aria-label="Share this forecast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>Share</button></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
@@ -2105,12 +2104,12 @@ async function openMorning(){
         ${groomV? row(ICONS.ski, nordic? "Grooming" : "Lifts", esc(groomV), nordic && np? `<button class="am-go" data-np="${np}">Live map ›</button>` : "") : ""}
         <div id="amRoad">${DRIVE_SPOTS.includes(L0.name) || OREGON(L0.name)? row(ICONS.car, "Road", `<span class="muted">Checking ODOT…</span>`) : ""}</div>
       </div>
-      <div class="row am-btns"><button class="btn primary am-share" type="button">Share picture</button><button class="btn am-open" type="button">Full forecast</button></div>
+      <div class="row am-btns"><button class="btn primary am-open" type="button">Full forecast</button></div>
     </div>`;
   const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
   d.querySelector(".np-x").onclick = d.querySelector(".am-open").onclick = () => history.state?.am? history.back() : close();
   d.querySelectorAll(".am-go").forEach(b => b.onclick = () => npOpen(b.dataset.np));
-  d.querySelector(".am-share").onclick = () => shareMorning(d, L0, chip);
+  const ams = d.querySelector(".am-share"); if(ams) ams.onclick = () => shareMorning(d, L0, chip);
   history.pushState({...(history.state||{}), am:1}, ""); addEventListener("popstate", close);
   document.body.appendChild(d); document.body.style.overflow = "hidden";
   if(OREGON(L0.name)){ try{ const r = await api(`/roads?spot=${encodeURIComponent(L0.name)}&lat=${L0.lat}&lon=${L0.lon}`); const st = (r?.stations||[])[0], el = d.querySelector("#amRoad"); if(!el) return;
@@ -3356,7 +3355,7 @@ function renderReceipt(){
   const got = R.st.obsSnow, mark = R.nailed? "✓ Nailed it" : R.close? "✓ On target" : got > R.said? "More than forecast" : "Less than forecast";
   el.innerHTML = `<div class="rc"><div class="rc-b"><div class="rc-h">${ico(ICONS.receipt,14)} Storm receipt · ${esc(R.range)}</div>
       <div class="rc-n"><span>Snowline said <b>${fmtSnow(R.said,0)}</b></span><span>${(f => /measured$/i.test(f)? f : f + " got")(esc((R.fell||"Measured").replace(" reported","")))} <b>${fmtSnow(got,0)}</b></span><span class="rc-v ${R.close? "ok" : ""}">${mark}</span>${(r=>r? `<span>Season <b>${r.w}/${r.n}</b> on target</span>` : "")(trustRecord())}</div></div>
-    ${recapShareable(R)? `<button class="rc-sh" onclick="openRecapSheet()">Share</button>` : `<a class="rc-dt" href="/accuracy.html">Details ›</a>`}<button class="rc-x" aria-label="Hide">✕</button></div>`;
+    <a class="rc-dt" href="/accuracy.html">Details ›</a><button class="rc-x" aria-label="Hide">✕</button></div>`;
   el.querySelector(".rc-x").onclick = ()=>{ store.set("rcptHide", key); el.innerHTML = ""; };
 }
 
@@ -3769,14 +3768,14 @@ function openLapse(j, F){
     sh.addEventListener("click", e => { if(e.target === sh || e.target.closest("[data-close]")){ clearInterval(sh._t); closeSheet("lapseSheet"); } }); }
   const box = $("#lapseBox");
   box.innerHTML = `<div class="lp-stage"><img id="lpImg" alt="Snow stake"><div class="lp-ov"><b id="lpT"></b></div><div class="lp-bar"><i id="lpFill"></i></div></div>
-    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><button class="btn" id="lpPlay" style="flex:1">Replay</button><button class="btn primary" id="lpShare" style="flex:1">Share clip</button></div>
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:nowrap"><button class="btn primary" id="lpPlay" style="flex:1">Replay</button></div>
     <p class="muted" style="font-size:11px;margin:8px 0 0"><a href="${j.page}" target="_blank" rel="noopener">Mt. Bachelor stake cam</a></p>`;
   F.forEach(f => { const im = new Image(); im.src = f.src; });
   let i = 0; const img = $("#lpImg");
   const show = k => { i = k; img.src = F[k].src; $("#lpT").textContent = new Date(F[k].t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}); $("#lpFill").style.width = (100*(k+1)/F.length) + "%"; };
   const play = () => { clearInterval(sh._t); show(0); sh._t = setInterval(() => { if(i >= F.length-1){ clearInterval(sh._t); return; } show(i+1); }, 280); };
   $("#lpPlay").onclick = play;
-  $("#lpShare").onclick = () => shareLapse(j, F);
+  const lps = $("#lpShare"); if(lps) lps.onclick = () => shareLapse(j, F);
   openSheet("lapseSheet"); play();
 }
 // a short video of the time-lapse with the running total burned in, shared through the phone's share sheet
@@ -5481,16 +5480,16 @@ async function drawRecapCard(fmt="post"){
 // forecast stays on the record (receipt strip + accuracy page) but isn't made into a card to post.
 function recapShareable(R){ return !!R && (R.close || R.st.obsSnow > R.said); }
 async function openRecapSheet(){
-  const R = recapData(); if(!R) return; if(!recapShareable(R)){ location.href = "/accuracy.html"; return; } openSheet("shareSheet"); const box=$("#shareBox"); let fmt = store.get("shareFmt","post"), url=null, file=null;
+  const R = recapData(); if(!R) return; if(!recapShareable(R)){ location.href = "/accuracy.html"; return; } openSheet("shareSheet"); const box=$("#shareBox"); let fmt = "post", url=null, file=null;
   const place = S.loc.name.replace(/, [A-Z]{2}$/,""), link = location.origin + location.pathname + `?s=${encodeURIComponent(S.loc.name)}`;
   const msg = R.st.obsSnow > R.said + 2? `${fmtSnow(R.st.obsSnow,0)} fell at ${place}! Even more than the ${fmtSnow(R.said,0)} forecast ❄️` : `${R.who} ${fmtSnow(R.said,0)} for ${place}, and ${fmtSnow(R.st.obsSnow,0)} fell. ${R.close? "Called it 🎯" : ""}`.trim();
   const draw = async () => { box.innerHTML = `<div class="loading"><div class="spin"></div>Making your recap…</div>`;
     const cv = await drawRecapCard(fmt); const blob = await new Promise(r=>cv.toBlob(r,"image/png")); if(url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); file = new File([blob], "snowline-storm-recap.png", {type:"image/png"});
-    box.innerHTML = `<div class="seg sm" id="shFmt" style="margin-bottom:12px"><button data-f="post" class="${fmt==="post"?"on":""}">Post</button><button data-f="story" class="${fmt==="story"?"on":""}">Story</button></div>
+    box.innerHTML = `
       <img src="${url}" alt="Storm recap" style="width:100%;${fmt==="story"? "max-height:58vh;object-fit:contain;" : ""}border-radius:16px;display:block;background:${tk("ink-000")}">
       <textarea id="shMsg" rows="2" class="sh-msg">${esc(msg)}</textarea>
       <div class="row" style="gap:8px;flex-wrap:nowrap;margin-top:8px"><button class="btn primary" id="shImg" style="flex:1">Send to friends</button><button class="btn" id="shLink" style="flex:0 0 auto">Copy link</button></div>`;
-    box.querySelectorAll("#shFmt button").forEach(b=>b.onclick=()=>{ fmt=b.dataset.f; store.set("shareFmt",fmt); draw(); });
+    
     $("#shImg").onclick = async () => { const text = `${$("#shMsg").value.trim()}\n${link}`; try{ if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], text}); else if(navigator.share) await navigator.share({text, url:link}); else { const a=document.createElement("a"); a.href=url; a.download=file.name; a.click(); } }catch(e){} };
     $("#shLink").onclick = async () => { try{ await navigator.clipboard.writeText(`${$("#shMsg").value.trim()} ${link}`); toast("Message and link copied"); }catch(e){ toast(link); } }; };
   draw();
@@ -5566,17 +5565,17 @@ async function openShareSheet(){
   const link = SHORT? `${location.origin}/${SHORT}` : location.origin + location.pathname + (preset? `?s=${encodeURIComponent(L0.name)}` : `?n=${encodeURIComponent(L0.name)}&lat=${L0.lat.toFixed(4)}&lon=${L0.lon.toFixed(4)}&b=${Math.round(L0.base)}&t=${Math.round(L0.top)}`);
   const T = shareStory(), place = L0.name.replace(/, [A-Z]{2}$/,"");
   const hype = T.lo>=10? `🚨 ${T.amtTxt} coming to ${place} ${T.when}! Who's in? ❄️` : T.tot>=1.5? `❄️ ${T.amtTxt} on the way to ${place} ${T.when}. Let's go?` : `${place} looks good ${T.when}. Who wants to ski?`;
-  let fmt = store.get("shareFmt","post"), file = null, url = null;
+  let fmt = "post", file = null, url = null;
   const draw = async () => {
     box.innerHTML = `<div class="loading"><div class="spin"></div>Making your card…</div>`;
     const cv = await drawPowderCard(fmt); const blob = await new Promise(r=>cv.toBlob(r,"image/png")); if(url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
     file = new File([blob], `snowline-${place.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.png`, {type:"image/png"});
-    box.innerHTML = `<div class="seg sm" id="shFmt" style="margin-bottom:12px"><button data-f="post" class="${fmt==="post"?"on":""}">Post</button><button data-f="story" class="${fmt==="story"?"on":""}">Story</button></div>
+    box.innerHTML = `
       <img src="${url}" alt="Snow card" style="width:100%;${fmt==="story"? "max-height:58vh;object-fit:contain;" : ""}border-radius:16px;display:block;background:${tk("ink-000")}">
       <textarea id="shMsg" rows="2" class="sh-msg">${esc(hype)}</textarea>
       <div class="row" style="gap:8px;flex-wrap:nowrap;margin-top:8px"><button class="btn primary" id="shImg" style="flex:1">Send to friends</button><button class="btn" id="shLink" style="flex:0 0 auto">Copy link</button></div>
       <div class="muted" style="margin-top:8px;font-size:12px">The message and a link to this forecast go with the picture.</div>`;
-    box.querySelectorAll("#shFmt button").forEach(b=>b.onclick=()=>{ fmt=b.dataset.f; store.set("shareFmt",fmt); draw(); });
+    
     $("#shImg").onclick = async () => { const text = `${$("#shMsg").value.trim()}\n${link}`;
       try{ if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], text});
         else if(navigator.share) await navigator.share({text, url:link});
