@@ -416,7 +416,7 @@ function rawAt(id, t){
 // The "likely" range: the middle 60% of the ensemble runs, re-centered on Snowline's own forecast. The ensembles run at
 // coarser resolution and miss Snowline's calibration to the snow plot, so on their own they often sit high or low;
 // scaling them so their middle lands on Snowline's number (never by more than 0.6–1.6x) keeps the spread and drops the bias.
-function ensScale(v, center){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5 || !isNum(center)) return 1; const m = s[Math.floor(s.length/2)]; return m > 0.05 && center > 0.05? Math.min(1.6, Math.max(0.6, center/m)) : 1; }
+function ensScale(v, center){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5 || !isNum(center)) return 1; const m = s[Math.floor(s.length/2)]; return m > 0.05? Math.min(1.6, Math.max(0.6, center/m)) : 1; }
 function likelyRange(v, center, lo=.2, hi=.8){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5) return null; const r = ensScale(s, center), q = p => s[Math.min(s.length-1, Math.floor(s.length*p))]*r;
   return [Math.min(center, q(lo)), Math.max(center, q(hi))]; }
 function windowTotal(daysArr, N, key){ let s=0; for(let k=0;k<N && k<daysArr.length;k++){ s += key? key(daysArr[k]) : daysArr[k]; } return s; }
@@ -987,7 +987,8 @@ function renderHourStrip(C, SIM){
 /* ---------- Daily list (day / night) ---------- */
 function periodRange(C, k, part){
   const arr = C.ensDays.filter(m=>m.cnt[k]>0).map(m=> part==="day"? m.totD[k] : m.totN[k]);
-  return arr.length>=5 ? [pct(arr,.25), pct(arr,.75)] : null;
+  if(arr.length < 5) return null; const cd = C.consDays[k], r = ensScale(arr, cd? (part==="day"? cd.day : cd.night) : null);   // centered on Snowline's own number, like every other range
+  return [pct(arr,.25)*r, pct(arr,.75)*r];
 }
 function rangeText(cons, r){
   let lo = r? r[0] : cons*0.7, hi = r? r[1] : cons*1.3; lo = Math.min(lo, cons); hi = Math.max(hi, cons);
