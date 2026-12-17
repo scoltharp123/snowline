@@ -1348,6 +1348,11 @@ details.dtl>summary,details.more-today>summary{min-height:44px;box-sizing:border
 .gsec #hourCard>.card-h,.gsec #dailyCard>.card-h{display:none}
 details.more-today>summary{display:flex;align-items:center}
 #toDetailed{display:block;margin:6px auto 0;white-space:nowrap;font-weight:600}
+
+/* simplify: no empty rows, snow level only when something's falling */
+#nowCard .kv-now:not(:has(*)){display:none}
+.glance:has(>.gl-sl[hidden]):has(>#glPack[hidden]){display:none}
+#nowCard details.more-today{margin-top:10px}
 </style>
 </head>
 <body>

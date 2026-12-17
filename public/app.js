@@ -413,6 +413,12 @@ function rawAt(id, t){
   const i = idx.get(t); if(i==null || !isNum(m.P[i])) return null;
   return { P:m.P[i], W:m.W?.[i], G:m.G?.[i], SD:m.SD?.[i], CC:m.CC?.[i], SW:m.SW?.[i], W8:m.W8?.[i], W7:m.W7?.[i], RH:m.RH?.[i], WD:m.WD?.[i] };
 }
+// The "likely" range: the middle 60% of the ensemble runs, re-centered on Snowline's own forecast. The ensembles run at
+// coarser resolution and miss Snowline's calibration to the snow plot, so on their own they often sit high or low;
+// scaling them so their middle lands on Snowline's number (never by more than 0.6–1.6x) keeps the spread and drops the bias.
+function ensScale(v, center){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5 || !isNum(center)) return 1; const m = s[Math.floor(s.length/2)]; return m > 0.05 && center > 0.05? Math.min(1.6, Math.max(0.6, center/m)) : 1; }
+function likelyRange(v, center, lo=.2, hi=.8){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5) return null; const r = ensScale(s, center), q = p => s[Math.min(s.length-1, Math.floor(s.length*p))]*r;
+  return [Math.min(center, q(lo)), Math.max(center, q(hi))]; }
 function windowTotal(daysArr, N, key){ let s=0; for(let k=0;k<N && k<daysArr.length;k++){ s += key? key(daysArr[k]) : daysArr[k]; } return s; }
 function modelWindow(C, id, N){
   const md = C.modelDays[id]; let s=0;
@@ -515,9 +521,9 @@ function snowBarsSVG(vals, dates, o={}){
 function pastDaysSnow(C){ try{ const td = todayStr(); return [5,4,3,2,1].map(k=>{ const d = dateAdd(td, -k); let s = 0, c = 0;
   C.time.forEach((t,i)=>{ if(t.startsWith(d)){ s += C.cons[i]?.snow || 0; c++; } }); return c >= 12? {d, v: s} : null; }).filter(Boolean); }catch(e){ return []; } }
 
-/* Likely range for each 5-day block: the middle 80% of the ensemble runs */
+/* Likely range for each 5-day block: the middle 60% of the ensemble runs, centered on Snowline's forecast */
 function bucketRanges(C){
-  return [0,5,10].map(a=>{ const sums = C.ensDays.filter(m=>m.cnt.slice(a,a+5).every(c=>c>0)).map(m=>m.tot.slice(a,a+5).reduce((x,y)=>x+y,0)); if(sums.length < 10) return null; sums.sort((x,y)=>x-y); return [sums[Math.floor(sums.length*.1)], sums[Math.floor(sums.length*.9)]]; });
+  return [0,5,10].map(a=>{ const sums = C.ensDays.filter(m=>m.cnt.slice(a,a+5).every(c=>c>0)).map(m=>m.tot.slice(a,a+5).reduce((x,y)=>x+y,0)); if(sums.length < 10) return null; const cs = C.consDays.slice(a,a+5).reduce((x,d)=>x+(d? d.day+d.night : 0),0); return likelyRange(sums, cs); });
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
   const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); return DOW[d.getDay()]+" "+d.getDate()+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
@@ -713,7 +719,7 @@ function render(){
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
-  const ensT = ensWindowTotals(C, N); const lo = ensT.length? pct(ensT,.1) : Math.min(...modelTots), hi = ensT.length? pct(ensT,.9) : Math.max(...modelTots);
+  const ensT = ensWindowTotals(C, N), LR = ensT.length? likelyRange(ensT, winTot) : null; const lo = LR? LR[0] : Math.min(...modelTots), hi = LR? LR[1] : Math.max(...modelTots);
   renderDisc(C, e, winTot, lo, hi, modelTots, SIM);
   renderReport(); renderStorm(C, SIM, e);
   S.open.forEach(id=>{ if($("#sb-"+id)) renderSection(id); const g = document.querySelector(`details.gsec[data-sec="${id}"]`); if(g) g.querySelectorAll('[id^="sb-"]').forEach(x=>renderSection(x.id.slice(3))); });
@@ -943,12 +949,12 @@ function renderRightNow(C, SIM, e){
       ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
 
     </div>
+${S.glanceHTML || ""}<div id="rnTrend"></div><div id="rnLive"></div>
     ${(()=>{ const more = [
       `${(()=>{ const an = aspectNote(C, todayStr()) || aspectNote(C, dateAdd(todayStr(),1)); return an? `<div class="full"><div class="l">${byMode("Slopes","Sun vs. shade")} ${aspectNote(C, todayStr())? "today":"tomorrow"}</div><div class="v">${ico(ICONS.sun)} ${an.line}</div></div>` : ""; })()}`,
       `${(()=>{ const cn = coldNote(c, now); return cn? `<div class="full"><div class="l">Dress for it</div><div class="v">${ico(ICONS.thermo)} ${cn}</div></div>` : ""; })()}`,
       `${!isAlp()? (()=>{ const k = fromKit(c, now); return k && (k.glide||k.kick)? `<div class="full"><div class="l">From your wax box</div><div class="v">${ico(ICONS.tool)} ${[k.glide?.name, k.kick?.name].filter(Boolean).join(" + ")}</div></div>` : ""; })() : ""}`,
-      `${!isAlp()? (()=>{ const sg = waxSuggest(c, now); return sg?.text? `<div class="full"><div class="l">Your wax log</div><div class="v">${ico(ICONS.spark)} ${sg.text}</div></div>` : ""; })() : ""}`].join("").trim(); return more? `<details class="more-today"><summary>More for today</summary><div class="kv">${more}</div></details>` : ""; })()}
-${S.glanceHTML || ""}<div id="rnTrend"></div><div id="rnLive"></div>`; loadLiveStn();
+      `${!isAlp()? (()=>{ const sg = waxSuggest(c, now); return sg?.text? `<div class="full"><div class="l">Your wax log</div><div class="v">${ico(ICONS.spark)} ${sg.text}</div></div>` : ""; })() : ""}`].join("").trim(); return more? `<details class="more-today"><summary>More for today</summary><div class="kv">${more}</div></details>` : ""; })()}`; loadLiveStn();
 }
 
 /* ---------- Hourly strip ---------- */
@@ -1473,7 +1479,7 @@ function renderAccum(C){
 
 function renderProbs(C){
   const thr = imp()? [1,6,12,24] : [3,15,30,60]; // display units
-  const tot5 = ensWindowTotals(C, Math.min(S.win,10)).map(snowNum);
+  const tot5 = (w => { const v = ensWindowTotals(C, w), r = ensScale(v, windowTotal(C.consDays.map(d=>d? d.day+d.night : 0), w)); return v.map(x => snowNum(x*r)); })(Math.min(S.win,10));
   const unit = imp()? '"' : " cm";
   $("#probs").innerHTML = tot5.length? thr.map(t=>{ const p=Math.round(100*tot5.filter(v=>v>=t).length/tot5.length); return `<div class="prob"><div class="k">≥ ${t}${unit} in ${S.win} days</div><div class="v">${p}%</div><div class="bar"><i style="width:${p}%"></i></div></div>`; }).join("") : `<div class="sub">The odds aren't available for this spot right now. Check back in a bit.</div>`;
   { const box = $("#cProb")?.parentElement; if(box) box.style.display = C.ensDays.length? "" : "none"; }
@@ -2444,7 +2450,7 @@ function buildFacts(C, SIM, e){
   const st = findStorms(C)[0]; const ob = nearObs(); const v = learned(); const X = S.extras[S.loc.name]||{};
   const consDaily = C.consDays.map(d=>d.day+d.night); const ensT = ensWindowTotals(C,5);
   return { elevation: fmtEl(e), units: imp()? "inches/°F" : "cm/°C", next5: fmtSnow(windowTotal(consDaily,5)), next10: fmtSnow(windowTotal(consDaily,10)),
-    range5: ensT.length? `${fmtSnow(pct(ensT,.1))}-${fmtSnow(pct(ensT,.9))}` : null, days,
+    range5: ensT.length? (R => `${fmtSnow(R[0])}-${fmtSnow(R[1])}`)(likelyRange(ensT, windowTotal(consDaily,5)) || [0,0]) : null, days,
     storm: st? { start: tLabel(C,st.a), end: tLabel(C,st.b), total: fmtSnow(st.tot), peak: `${fmtSnow(st.peak.v,1)}/hr ${tLabel(C,st.peak.i)}` } : null,
     measured: ob? { station: ob.name, last24: fmtSnow(ob.new24||0), depth: isNum(ob.depth)? fmtSnow(ob.depth,0) : null } : null,
     bestModel: v? MODELS.find(m=>m.id===v.best)?.name : null, nowSurface: SIM[C.nowIdx]?.label,
@@ -2705,7 +2711,7 @@ function glanceHTML(C, slNow){
       return `${fmtSnow(st.tot,0)} ${d1===d2? wk(d1) : (d1===todayStr()? "now" : w(d1))+"–"+w(d2)}`; })());
   return `<div class="glance">
     ${/* "This week" right above already names the next storm (with its range), so it isn't repeated here */""}
-    <button class="gl-sl" id="glSL" type="button" aria-label="Open the snow level chart"><span>Snow level ›</span><b class="num">${fmtEl(slNow)}${(t => t? ` <i class="sl-ar ${t.dir<0? "dn" : "up"}">${t.dir<0? "↓" : "↑"}</i>` : "")(slTrend(C, 24))}</b></button><div id="glPack" hidden><span>Snowpack</span><b class="num"></b></div></div>`;
+    <button class="gl-sl" id="glSL" type="button"${C.cons.slice(C.nowIdx, C.nowIdx+24).some(c => c && c.P >= 0.1)? "" : " hidden"} aria-label="Open the snow level chart"><span>Snow level ›</span><b class="num">${fmtEl(slNow)}${(t => t? ` <i class="sl-ar ${t.dir<0? "dn" : "up"}">${t.dir<0? "↓" : "↑"}</i>` : "")(slTrend(C, 24))}</b></button><div id="glPack" hidden><span>Snowpack</span><b class="num"></b></div></div>`;
 }
 /* ---------- Confidence, in plain words: how sure we are about the next 5 days, and the realistic range ---------- */
 function agreeHTML(C, N, winTot, conf){
@@ -5783,16 +5789,16 @@ function renderStormMini(){
     const aNow = Math.max(0, st.a - C.nowIdx), start = Math.max(C.nowIdx, st.a - 6), a = Math.max(0, st.a - start), b = st.b - start, end = Math.min(C.time.length, st.b + 7), X = fxData(C, "tot", start, end), T = X.times;
     const at = (arr, k) => isNum(arr[k])? arr[k] : 0, tot = fxIn(st.tot);
     const runs = X.members.map(r => at(r, b) - at(r, a)).filter(v => v >= 0).sort((x,y)=>x-y);
-    const lo = runs.length >= 5? runs[Math.floor(runs.length*.1)] : tot, hi = runs.length >= 5? runs[Math.floor(runs.length*.9)] : tot;
+    const LR = likelyRange(runs, tot) || [tot, tot], lo = LR[0], hi = LR[1], rS = ensScale(runs, tot);
     const base0 = at(X.blend, a), k90 = X.blend.findIndex((v,k) => k >= a && v - base0 >= (at(X.blend, b) - base0)*0.9), t90 = T[k90 < 0? b : k90], h90 = +t90.slice(11,13);
     const by = `${t90.slice(0,10)===todayStr()? "tonight" : dow(t90.slice(0,10))}${t90.slice(0,10)===todayStr()? "" : h90 < 6? " early morning" : h90 < 12? " morning" : h90 < 17? " afternoon" : " night"}`;
     const startsTxt = aNow > 3? `${T[a].slice(0,10)===todayStr()? "Today" : dow(T[a].slice(0,10))} ${hl(+T[a].slice(11,13))} → ` : "by ";
     // chart: the storm's own running total (zero before it starts), with the spread between runs as a band
-    const sTot = k => Math.max(0, at(X.blend, k) - base0), band = T.map((_,k) => { const r = X.members.map(m => at(m, k) - at(m, a)).filter(isNum).sort((x,y)=>x-y); return k < a || r.length < 5? [sTot(k), sTot(k)] : [Math.max(0, r[Math.floor(r.length*.1)]), r[Math.floor(r.length*.9)]]; });
+    const sTot = k => Math.max(0, at(X.blend, k) - base0), band = T.map((_,k) => { const r = X.members.map(m => at(m, k) - at(m, a)).filter(isNum).sort((x,y)=>x-y); return k < a || r.length < 5? [sTot(k), sTot(k)] : [Math.max(0, Math.min(sTot(k), r[Math.floor(r.length*.2)]*rS)), Math.max(sTot(k), r[Math.floor(r.length*.8)]*rS)]; });
     const W = 330, H = 64, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
     const line = T.map((_,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(sTot(k)).toFixed(1)}`).join("");
     const area = band.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v[1]).toFixed(1)}`).join("") + band.map((_,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(band[k][0]).toFixed(1)}`).join("") + "Z";
-    const f = v => fxSnowFmt(v).replace(/"$/,"″"), lo2 = Math.min(lo, tot), hi2 = Math.max(hi, tot), rng = f(lo2) !== f(hi2)? `likely ${f(lo2).replace("″","")}–${f(hi2)}` : "models agree";
+    const f = v => fxSnowFmt(v).replace(/"$/,"″"), lo2 = lo, hi2 = hi, rng = f(lo2) !== f(hi2)? `likely ${f(lo2).replace("″","")}–${f(hi2)}` : "models agree";
     // Storm tracker: a countdown to the first flakes, and how the forecast moved since you last looked
     const arrIso = T[a], arrMs = Date.parse(arrIso + ":00Z") - S.data.offset*1000, key = "stTrack:" + S.loc.name, now = Date.now();
     let tr = store.get(key, []).filter(x => now - x.t < 5*86400e3 && isNum(x.v));
@@ -5816,7 +5822,7 @@ function renderStormMini(){
     for(let i = st.a; i <= st.b; i++){ const c = C.cons[i]; if(!c) continue; if(c.P > 0.2 && isNum(c.sl)) slMin = Math.min(slMin, c.sl); if(c.snow > 0.02 && isNum(c.slr)){ slrA += c.slr*c.snow; slrW += c.snow; } }
     const ratio = slrW? slrA/slrW : 10, facts = [];
     if(st.peak?.v > 0 && fxIn(st.tot) >= (imp()? 2 : 5)) facts.push(`<span>${ico(ICONS.snow || ICONS.spark, 13)}Heaviest ${tLabel(C, st.peak.i)}</span>`);
-    if(isFinite(slMin)) facts.push(`<span>Snow level to ${fmtEl(Math.round(slMin*FT/500)*500/FT)}</span>`);
+    // snow level lives in "This week" above; not repeated here
     facts.push(st.rainMm > 3? `<span class="wet">Some rain mixed in</span>` : `<span>${ratio >= 15? "Light & dry" : ratio >= 11? "Medium density" : "Dense & heavy"}</span>`);
     // the days under the chart, so "Wed night" lines up with the climb
     const ticks = T.map((t, k) => +t.slice(11,13) === 0 && k > 0 && k < T.length - 3? k : -1).filter(k => k >= 0);
