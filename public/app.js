@@ -641,7 +641,7 @@ function render(){
   ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card news" id="newsCard" hidden></section>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
-      return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}</div>
+      return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span></span>
@@ -5511,6 +5511,53 @@ function shareStory(){
   const x = daySummary(C,SIM,C.days[bigK]);
   return {daily, st, tot, big, bigK, when, ten, headline, x, amtTxt, lo, split: R.split};
 }
+// Snow Summary as a picture: the same numbers as the card (last 24 h with its source, the next 1–5 and 6–10 days, ten
+// daily bars), clean and readable in a group chat. Shared from the small button in the card's header.
+function spotLink(L0){ const SHORT = {"Mt. Bachelor, OR":"bachelor","Mt. Bachelor Nordic Center, OR":"nordic","Meissner Nordic (Bend), OR":"meissner","Elk Lake Resort (Nordic), OR":"elk-lake"}[L0.name], preset = PRESETS.some(p=>p.name===L0.name);
+  return SHORT? `${location.origin}/${SHORT}` : location.origin + location.pathname + (preset? `?s=${encodeURIComponent(L0.name)}` : `?n=${encodeURIComponent(L0.name)}&lat=${L0.lat.toFixed(4)}&lon=${L0.lon.toFixed(4)}&b=${Math.round(L0.base)}&t=${Math.round(L0.top)}`); }
+async function drawSummaryCard(){
+  const {C, e} = S.ctx, L0 = S.loc, W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  try{ await document.fonts.ready; }catch(_){}
+  const F = "'Space Grotesk', Inter, sans-serif", FT_ = "Inter, sans-serif";
+  const daily = C.consDays.map(d => d.n? d.day + d.night : 0).slice(0, 10), sum = a => a.reduce((p,q)=>p+(q||0), 0);
+  const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
+  const l24 = ob? ob.new24 : C.past24, l24src = ob? (ob.reported? "Bachelor report" : "measured") : "estimated";
+  // background: the app's night look
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#132a52"); bg.addColorStop(.55, "#0b1226"); bg.addColorStop(1, "#05080f"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  let seed = 11; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  for(let i = 0; i < 70; i++){ g.globalAlpha = .15 + rnd()*.45; g.fillStyle = "#fff"; g.beginPath(); g.arc(rnd()*W, rnd()*H*.5, .8 + rnd()*rnd()*4, 0, 7); g.fill(); } g.globalAlpha = 1;
+  try{ const logo = new Image(); logo.src = "/icon.svg"; await logo.decode(); g.drawImage(logo, 72, 64, 64, 64); }catch(_){}
+  g.fillStyle = "#fff"; g.font = `700 36px ${F}`; g.fillText("Snowline", 150, 108);
+  g.fillStyle = "#9fb0cc"; g.font = `500 30px ${FT_}`; g.textAlign = "right"; g.fillText(new Date().toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"}), W - 72, 106); g.textAlign = "left";
+  g.fillStyle = "#fff"; g.font = `800 84px ${F}`; g.fillText(dispName(L0.name), 72, 250, W - 144);
+  g.fillStyle = "#9fb0cc"; g.font = `600 34px ${FT_}`; g.fillText(`Snow Summary · ${fmtEl(e)}`, 72, 306);
+  // three numbers
+  const blocks = [[l24, "Last 24 hours", l24src], [sum(daily.slice(0,5)), "Next 1–5 days", "forecast"], [sum(daily.slice(5,10)), "Next 6–10 days", "forecast"]];
+  blocks.forEach(([v, l, sub], i) => { const x = 72 + i*320, y = 430;
+    g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.roundRect(x, y - 92, 296, 196, 26); g.fill();
+    g.fillStyle = i? "#8ec5ff" : "#fff"; g.font = `800 92px ${F}`; g.fillText(fmtSnow(v||0, 0), x + 28, y + 6);
+    g.fillStyle = "#e6edf7"; g.font = `600 28px ${FT_}`; g.fillText(l, x + 28, y + 52);
+    g.fillStyle = i? "#7d8aa3" : (sub === "estimated"? "#d9a441" : "#5fd39a"); g.font = `600 24px ${FT_}`; g.fillText(sub, x + 28, y + 86); });
+  // ten daily bars, the app's colors
+  const n = 10, bw = 74, gap = (W - 144 - n*bw)/(n - 1), by = 1100, mx = Math.max(4, ...daily), hMax = 360;
+  g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 2; g.beginPath(); g.moveTo(72, by + 2); g.lineTo(W - 72, by + 2); g.stroke();
+  daily.forEach((v, i) => { const h = Math.max(6, v/mx*hMax), x = 72 + i*(bw + gap), vv = Math.round(snowNum(v));
+    g.fillStyle = v < 0.5? "rgba(255,255,255,.14)" : barColor(snowNum(v)); g.beginPath(); g.roundRect(x, by - h, bw, h, 12); g.fill();
+    g.textAlign = "center"; g.fillStyle = vv >= 1? "#fff" : "#6b7a94"; g.font = `700 32px ${F}`; g.fillText(vv + "", x + bw/2, by - h - 16);
+    const dd = new Date(C.days[i] + "T12:00:00Z"), we = [0,6].includes(dd.getUTCDay());
+    g.fillStyle = we? "#fff" : "#9fb0cc"; g.font = `700 28px ${FT_}`; g.fillText(i === 0? "Today" : LETTER[dd.getUTCDay()], x + bw/2, by + 46);
+    g.fillStyle = "#6b7a94"; g.font = `500 24px ${FT_}`; g.fillText(dd.getUTCDate() + "", x + bw/2, by + 80); g.textAlign = "left"; });
+  g.fillStyle = "#6b7a94"; g.font = `500 26px ${FT_}`; g.fillText(`Free snow forecasts · ${location.host}`, 72, H - 52);
+  return cv; }
+async function shareSummary(btn){
+  if(!S.ctx || !S.loc) return; const L0 = S.loc; btn && (btn.disabled = true);
+  try{ const cv = await drawSummaryCard(), blob = await new Promise(r => cv.toBlob(r, "image/png")), place = dispName(L0.name);
+    const file = new File([blob], `snowline-${place.toLowerCase().replace(/[^a-z0-9]+/g,"-")}-snow.png`, {type:"image/png"}), text = `${place} snow forecast · ${spotLink(L0)}`;
+    if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file], text});
+    else { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); try{ await navigator.clipboard?.writeText(text); }catch(_){} toast("Picture saved · link copied"); }
+  }catch(e){ if(e?.name !== "AbortError") toast("Couldn't make the picture. Try again."); }
+  finally{ btn && (btn.disabled = false); } }
+document.addEventListener("click", e => { const b = e.target.closest?.("#ssShare"); if(b) shareSummary(b); });
 async function drawPowderCard(fmt="post"){
   const {C, e} = S.ctx, W=1080, H = fmt==="story"? 1920 : 1350, top = fmt==="story"? 220 : 0;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const g=cv.getContext("2d");
