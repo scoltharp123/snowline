@@ -112,7 +112,7 @@ function shortName(name = "") {
 // Never a model's guess: with no trustworthy measurement, there's no "overnight" number at all.
 const isBach = (sp) => /^Mt\. Bachelor/.test(sp.name);
 async function fellOvernight(sp, ms, ov) {
-  if (isBach(sp)) return ov ? { inches: ov.inches, station: "Bachelor's snow plot", plot: true } : null;
+  if (isBach(sp)) return ov ? { inches: ov.inches, station: ov.station || "Bachelor's snow plot", plot: true } : null;
   return measuredOvernight(sp, ms);
 }
 export async function buildAlert(sub, ov) {
@@ -141,7 +141,7 @@ export async function buildAlert(sub, ov) {
       const short = shortName(sp.name);
       if (rule.type === "overnight") {
         if (!meas || meas.inches < rule.inches) continue;
-        if (meas.plot && sub.pmornSent === today) continue;            // the 5:30 powder-morning already said it
+        if (meas.plot && sub.pmornSent === today) continue;            // the powder-morning alert already said it
         if (quant(ms.rain12, 0.5) > 0.15) continue;                     // a rain-crusted "refresh" isn't one
         hits.push({ kind: "night", v: meas.inches, rank: meas.inches, name: short, full: sp.name, powder: ms.cold && meas.inches >= 3, where: meas.station });
       } else {
@@ -382,7 +382,7 @@ export async function buildEve(sub) {
     log: hits.slice(0, 2).map(h => ({ spot: h.full, from: nowKeyPT().slice(0, 13), to: `${new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}T${String(EVE_END).padStart(2, "0")}`, lo: h.lo, hi: h.hi, v: h.snow, band: sub.prefs?.band || "base" })) };
 }
 
-// Powder morning: what Bachelor's snow plot actually measured overnight (5pm → now), sent around 5:30am.
+// Bachelor's snow plot overnight (5pm → now): the fallback for the 8am alerts when Mt. Bachelor's report isn't up.
 // One reading of the sensor serves every subscriber; only people following a Bachelor spot get it.
 export function plotOvernight(feed, now = Date.now()) {
   const h = plotHours(feed), ks = Object.keys(h).sort(); if (ks.length < 6) return null;

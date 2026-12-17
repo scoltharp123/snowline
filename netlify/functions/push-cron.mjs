@@ -1,10 +1,16 @@
-// Scheduled: every morning ~5:45am Pacific (13:45 UTC) send powder alerts and the morning brief
+// Scheduled: every morning ~8:05am Pacific (16:05 UTC), after Mt. Bachelor's report: powder alerts and the morning brief
 import { subs, send, buildAlert, buildBrief, buildWatch, combine, plotOvernight } from "../lib/push.mjs";
 import { fetchFeed } from "../lib/plot.mjs";
 import { logAlerts } from "../lib/alertlog.mjs";
 
 export default async () => {
   let ov = null; try { ov = plotOvernight(await fetchFeed()); } catch (e) {}   // Bachelor's measured overnight, read once
+  // Mt. Bachelor's own report, once posted today, is the number of record for Bachelor's overnight snow
+  try { const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+    const list = await (await fetch("https://api.mtbachelor.com/api/v1/dor/drupal/snow-reports?sort=date&direction=desc", { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(9000) })).json();
+    const R = (Array.isArray(list) ? list : []).find(x => String(x.date || "").slice(0, 10) === day && String(x.location?.name || "") !== "Nordic" && Number.isFinite(+x.computed?.["24_hour"]));
+    if (R) ov = { ...(ov || {}), inches: +R.computed["24_hour"], station: "Mt. Bachelor's report", day, reported: true };
+  } catch (e) {}
   const s = subs(); const { blobs } = await s.list();
   let sent = 0, gone = 0;
   for (const b of blobs) {
@@ -18,4 +24,4 @@ export default async () => {
   }
   console.log(`push-cron: ${blobs.length} subs, ${sent} sent, ${gone} removed`);
 };
-export const config = { schedule: "45 13 * * *" };
+export const config = { schedule: "5 16 * * *" };

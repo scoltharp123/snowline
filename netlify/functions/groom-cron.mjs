@@ -1,4 +1,4 @@
-// Scheduled ~6:40 and 7:40am Pacific: "Freshly groomed" alerts for Bachelor Nordic followers who turned them on.
+// Scheduled ~7:10 and 7:40am Pacific: "Freshly groomed" alerts for Bachelor Nordic followers who turned them on.
 // Sent at most once a day; the second run catches a grooming report posted late.
 import { subs, send } from "../lib/push.mjs";
 import { fetchFeed } from "../lib/plot.mjs";
@@ -18,4 +18,4 @@ export default async () => {
   }
   console.log(`groom: ${blobs.length} subs, ${sent} sent, ${gone} removed`);
 };
-export const config = { schedule: "40 14,15 * * *" };
+export const config = { schedule: "10,40 15 * * *" };

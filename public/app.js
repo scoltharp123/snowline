@@ -2080,7 +2080,7 @@ async function startRadar(){
     radarTimer = setInterval(()=>{ radarLayers.forEach((l,i)=>l.setOpacity(i===k? .7 : 0)); const t = new Date(frames[k].time*1000); $("#radarTime").textContent = "Radar " + t.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); k = (k+1) % radarLayers.length; }, 600);
   }catch(e){ $("#radarTime").textContent = "Radar isn't loading right now. It usually comes back within a few minutes."; }
 }
-/* ---------- Morning card: what the 6am brief opens. The whole morning on one card, all from what the page already
+/* ---------- Morning card: what the morning brief opens. The whole morning on one card, all from what the page already
    shows: the call and best window, overnight snow, temperature, wax (estimate), grooming and the road. */
 
 
@@ -4358,16 +4358,16 @@ function renderAlerts(){
   const briefOn = store.get("brief","snow") !== "off";
   const master = isIOS && !standalone ? `<div class="al-note">To get these on your lock screen, add Snowline to your Home Screen (Share → <b>Add to Home Screen</b>), open it from there, and come back here.</div>`
     : !supported ? `<div class="al-note">This browser can't show lock-screen notifications. Alerts still show at the top of the Forecast tab.</div>`
-    : `<div class="al-row"><div><b>Lock-screen notifications</b><div class="muted">${on? "On · checked around 6am each morning" : "Off · alerts only show inside the app"}</div></div><button class="btn ${on?"":"primary"}" id="pToggle" style="flex:0 0 auto">${on? "Turn off" : "Turn on"}</button></div>`;
+    : `<div class="al-row"><div><b>Lock-screen notifications</b><div class="muted">${on? "On · every alert is optional, switch each one below" : "Off · alerts only show inside the app"}</div></div><button class="btn ${on?"":"primary"}" id="pToggle" style="flex:0 0 auto">${on? "Turn off" : "Turn on"}</button></div>`;
   el.innerHTML = `<div class="vh"><h1>Alerts</h1></div>
     <div class="card al-card">${master}
       ${sw("ncTog", "Snow starting", "A heads-up about an hour before snow starts at a favorite", store.get("ncOn", true))}
-      ${(S.favs.length? S.favs : []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||"")? sw("powTog", "Powder mornings", "Around 5:30am, when Bachelor's snow plot measured a real refresh overnight", store.get("powOn", true)) : ""}
-      ${(S.favs.length? S.favs : []).some(f => f.name === "Mt. Bachelor Nordic Center, OR") || S.loc?.name === "Mt. Bachelor Nordic Center, OR"? sw("groomTog", "Freshly groomed", "Around 6:40am, when Bachelor Nordic's grooming report shows a fresh groom on cold, firm snow or new snow", store.get("groomOn", false)) : ""}
+      ${(S.favs.length? S.favs : []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||"")? sw("powTog", "Powder mornings", "Around 7am, when Mt. Bachelor's morning report shows a real refresh", store.get("powOn", true)) : ""}
+      ${(S.favs.length? S.favs : []).some(f => f.name === "Mt. Bachelor Nordic Center, OR") || S.loc?.name === "Mt. Bachelor Nordic Center, OR"? sw("groomTog", "Freshly groomed", "Around 7am, when Bachelor Nordic's grooming report shows a fresh groom on cold, firm snow or new snow", store.get("groomOn", false)) : ""}
       ${sw("eveTog", "Night-before call", `Around 8pm, only when ${fmtSnow(4,0)}+ will fall by morning at a favorite: set your alarm`, store.get("eveOn", true))}
       ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", true))}
       ${sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", true))}
-      ${sw("briefTog", "Morning brief", "Around 6am: overnight snow, more today, grooming and the temperature up top", briefOn)}
+      ${sw("briefTog", "Morning brief", "Around 8am: overnight snow, more today, grooming and the temperature up top", briefOn)}
       ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 8px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div><button class="link" id="amPrev" style="margin:0 0 8px;min-height:44px">Preview the morning card ›</button>` : ""}
       <div class="al-row al-band"><div><b>Check snow at</b><div class="muted">The elevation alerts and the brief use at each favorite</div></div></div>
       <div class="seg sm" id="bandAl" style="margin:0 0 8px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","base")===k?"on":""}">${l}</button>`).join("")}</div>
@@ -4643,7 +4643,7 @@ function openBell(){
   const presets = [{type:"overnight", inches:4, lab:`${imp()?'4"':'10 cm'}+ overnight`}, {type:"forecast", win:"d3", inches:6, lab:`${imp()?'6"':'15 cm'}+ in the next 3 days`}, {type:"forecast", win:"d5", inches:12, lab:`${imp()?'12"':'30 cm'}+ in the next 5 days`}];
   const draw = () => { const rs = spotRules(L0.name);
     $("#miniTitle").textContent = "Snow alerts";
-    $("#miniBox").innerHTML = `<div class="muted" style="margin-bottom:12px">${L0.name} · checked every time you open Snowline${store.get("pushOn")? " and around 6am on your lock screen" : ""}.</div>
+    $("#miniBox").innerHTML = `<div class="muted" style="margin-bottom:12px">${L0.name} · checked every time you open Snowline${store.get("pushOn")? " and around 8am on your lock screen" : ""}.</div>
       <div class="chips">${presets.map((p,i)=>{ const on = rs.some(r=>r.type===p.type && (r.win||"d3")===(p.win||"d3") && Math.abs(r.inches-p.inches)<0.1); return `<button data-p="${i}" class="${on?"on":""}">${on?"✓ ":"+ "}${p.lab}</button>`; }).join("")}</div>
       ${rs.length? `<div class="grp">Alerts for this spot</div><div class="list">${rs.map(r=>`<div class="li"><span class="nm"><b>${ruleLabel(r).replace(/^[^:]+:\s*/,"")}</b></span><button class="link" data-rm="${encodeURIComponent(JSON.stringify(r))}" style="color:${tk("signal-danger")}">Remove</button></div>`).join("")}</div>`:""}
       ${known? "" : `<div class="muted" style="margin-top:12px">Adding an alert also saves this spot to your Favorites, so Snowline can check it.</div>`}

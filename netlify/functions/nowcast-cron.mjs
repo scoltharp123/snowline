@@ -1,12 +1,12 @@
 // Every 15 minutes: if snow is about to start (in roughly 15–75 minutes) at one of someone's favorites, send a heads-up.
-// At most one per spot every 10 hours, and only between 6am and 9:30pm Pacific.
+// At most one per spot every 10 hours, and only between 7am and 9:30pm Pacific.
 import { subs, send } from "../lib/push.mjs";
 import { nowcastFor, clock } from "../lib/nowcast.mjs";
 
 const short = (n) => String(n || "").replace(/,\s*[A-Z]{2}$/, "").replace(/ \(.*\)$/, "");
 export default async () => {
   const hr = +new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "numeric", hour12: false }).format(new Date()).replace(":", ".");
-  if (hr < 6 || hr > 21.3) return;
+  if (hr < 7 || hr > 21.3) return;
   const s = subs(); const { blobs } = await s.list(); const cache = new Map(); let sent = 0;
   for (const b of blobs) {
     const rec = await s.get(b.key, { type: "json" }).catch(() => null); if (!rec || rec.prefs?.nowcast === false) continue;
