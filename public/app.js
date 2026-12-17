@@ -678,7 +678,6 @@ function render(){
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
   <div class="folds">
   ${!isAlp() && !groomTop()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
-  ${grp("f-mv", "Next 48 hours", `<section class="card mv-c" id="mvCard"></section>`)}
   ${grp("f-hour", "Hourly", `<section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>`)}
   ${grp("f-daily", "Daily", `<section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>`)}
   ${grp("f-cams", "Cams", `<section class="card" id="camCard"></section>`)}
@@ -697,8 +696,8 @@ function render(){
     <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card acc-links"><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
   ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   </details>
-  <div class="promise"><b>Free forever · no ads · no account</b><button class="link fb-link" id="fbOpen">Forecast look wrong? Tell us</button><a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Made in Bend. Using it a lot? ☕ Tip on Venmo</a></div>
-  <div class="muted" style="text-align:center;margin:12px 0 4px;font-size:12px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How Snowline works</a></div>`;
+  <div class="promise"><b>Free · no ads · no account</b> · <a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Tip ☕</a></div>
+  <div class="muted" style="text-align:center;margin:8px 0 4px;font-size:12px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How it works</a> · <button class="link fb-link" id="fbOpen">Tell us</button></div>`;
 
   if(fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches){ const A = $("#app"); A.classList.remove("fresh"); void A.offsetWidth; A.classList.add("fresh"); clearTimeout(window.__frT); window.__frT = setTimeout(() => A.classList.remove("fresh"), 900); }
   document.querySelectorAll("#snowCard .ss-r").forEach(r=>{ const s = r.querySelector("svg[data-off]"); if(s && +s.dataset.off) r.scrollLeft = +s.dataset.off; });   // open on today; past is a swipe away
@@ -827,7 +826,7 @@ function renderTrend(st){ try{
   // what falls is judged from the precipitation type (the same colors as the bars below), not the air temperature alone:
   // at 33–35°F wet snow is common
   const wetH = fut.filter(x => x[2].P > 0.1), snowH = wetH.filter(x => (x[2].frac ?? 1) >= 0.5).length, rainH = wetH.length - snowH;
-  if(!wetH.length && !meas.some(([i]) => (F.cons[i]?.P || 0) > 0.1)){ el.innerHTML = ""; return; }   // dry: the top card's "Tonight · Freezes" already says it
+  if(!wetH.length){ el.innerHTML = ""; return; }   // dry: the top card's "Tonight · Freezes" already says it
   const falls = !wetH.length? "" : rainH === 0? (tNow > 0.3? ": wet snow, not rain" : ": snow, not rain") : snowH === 0? ", so rain, not snow, here" : snowH >= rainH? ": mostly wet snow, some rain" : ": mostly rain, some wet snow";
   const head = tNow > 0.3? (fz? `Below freezing by ${clock(fz[0])}${wetBefore && wetAfter? ". Rain turns to snow." : wetAfter? ". Snow on the way." : "."}` : `${wetH.length? "Hovering above freezing" : "Stays above freezing"}${falls}.`)
                          : (fz? `Above freezing by ${clock(fz[0])}.` : `Staying below freezing${wetH.length? ": snow, not rain" : ""}.`);
@@ -5846,10 +5845,10 @@ function renderStormMini(){
       <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
 ${flakes}
       ${look? `<div class="sm-lr">${look}${spark}</div>` : ""}
-      <div class="sm-fx">${facts.join("")}</div>
+      <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}</div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
-    if(aNow <= 18) el.insertAdjacentHTML("beforeend", `<button class="sm-rad" id="smRad" type="button"><span class="sm-rd"><i></i></span><span>${a <= 1? "Watch it on radar" : "Watch it come in on radar"}</span><em>›</em></button>`);
+    if(aNow <= 18) el.insertAdjacentHTML("beforeend", `<button class="sm-rad" id="smRad" type="button"><span class="sm-rd"><i></i></span><span>Radar</span><em>›</em></button>`);
     const rb = $("#smRad"); if(rb) rb.onclick = () => radarView();
     $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
     clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);
