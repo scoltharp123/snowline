@@ -1366,6 +1366,16 @@ details.wk-nws[open]>summary::after{transform:rotate(90deg)}
 details.wk-nws p{margin:2px 0 4px;line-height:1.4}details.wk-nws .link{padding:0;font-size:13px}
 .promise .fb-link{white-space:nowrap}
 #nowCard details.more-today{margin-bottom:-6px}
+
+/* Meissner: Nordic Pulse's own report page, folded until tapped */
+details.mx-rep{padding:0;overflow:hidden}
+details.mx-rep>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
+details.mx-rep>summary::-webkit-details-marker{display:none}
+details.mx-rep>summary::after{content:"";width:8px;height:8px;margin-left:auto;margin-right:4px;border-right:2px solid var(--text-3);border-bottom:2px solid var(--text-3);transform:rotate(45deg);transition:transform .2s}
+details.mx-rep[open]>summary::after{transform:rotate(-135deg)}
+.mx-ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--glacier) 16%,transparent);color:var(--glacier);flex:none}
+.mx-t{display:flex;flex-direction:column;min-width:0}.mx-t b{font-size:14px}.mx-t small{font-size:12px;color:var(--text-3)}
+.mx-b iframe{display:block;width:100%;height:520px;border:0;border-top:1px solid var(--line);background:var(--surface-100)}
 </style>
 </head>
 <body>

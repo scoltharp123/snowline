@@ -647,6 +647,7 @@ function render(){
   ${(()=>{ try{ return stormHeroHTML(C); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
   ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card news" id="newsCard" hidden></section>` : ""}
+  ${S.loc?.name === "Meissner Nordic (Bend), OR"? `<details class="card mx-rep" id="mxRep"><summary><span class="mx-ic">${ico(ICONS.snow || ICONS.spark, 18)}</span><span class="mx-t"><b>Meissner grooming report</b><small>Daily grooming notes · from Nordic Pulse</small></span></summary><div class="mx-b"></div></details>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
@@ -5935,6 +5936,8 @@ function aspectSoften(C){
   const hrs = [...new Set(got.map(n => soft[n]))].sort((a,b) => a - b), firm = Object.keys(SIMS_).filter(n => !(n in soft));
   const order = hrs.map(h => `${got.filter(n => soft[n] === h).join(" & ")} ~${hl(h)}`);
   return `Sun softens ${order.join(" · ")}${firm.length? ` · ${firm.join(", ")} doesn't` : ""}`; }
+document.addEventListener("toggle", e => { const d = e.target; if(d.id !== "mxRep" || !d.open || d.querySelector("iframe")) return;
+  d.querySelector(".mx-b").innerHTML = `<iframe src="${npUrl("Meissner Nordic (Bend), OR", "report")}" title="Meissner grooming report from Nordic Pulse" referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>`; }, true);
 function renderNews(R){
   const el = $("#newsCard"); if(!el) return false;
   // the feed's times are Bend clock times written as "2026-12-15 07:00:00" (Safari can't parse that), so read them by hand
