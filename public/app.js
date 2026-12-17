@@ -2377,7 +2377,10 @@ function nearObs(){ const X = S.loc && S.extras[S.loc.name]; const st = X?.obs?.
   if(age > 48*3600e3) return null;
   return age > 6*3600e3? {...st, at, stale: true, new12: null, new24: null, new72: null, density: null} : {...st, at}; }
 function learned(){ const X = S.loc && S.extras[S.loc.name]; const v = X?.verify; return v && v.status==="ok" ? v : null; }
-function learnedW(id, L=1){ const v = learned(); return S.learnOn && v ? (v.wLead?.[L]?.[id] ?? v.weights?.[id] ?? 1) : 1; }
+function learnedW(id, L=1){ if(!S.learnOn) return 1;
+  // Mt. Bachelor: tomorrow's blend leans on the models that have been right at the snow plot itself, on snow
+  const pw = /^Mt\. Bachelor/.test(S.loc?.name||"") && L === 1? S.extras[S.loc.name]?.verify?.resort?.plotW?.w : null; if(pw?.[id]) return pw[id];
+  const v = learned(); return v ? (v.wLead?.[L]?.[id] ?? v.weights?.[id] ?? 1) : 1; }
 
 function renderReport(){
   const el = $("#reportCard"); if(!el) return;

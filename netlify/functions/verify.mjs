@@ -9,6 +9,7 @@
 //    what fell, plus a snow-to-water calibration once enough storms are graded.
 import { json, nearestStations, awdbData, daysAgo, getJSON, store, FT } from "../lib/shared.mjs";
 import { readPlot, plotDays } from "../lib/plot.mjs";
+import { modelSkill } from "./scoreboard.mjs";
 
 const MODELS = {
   ecmwf: ["ecmwf_ifs025"], aifs: ["ecmwf_aifs025_single"], gfs: ["gfs_seamless"],
@@ -183,7 +184,7 @@ export default async (req) => {
           resort = { name: "Mt. Bachelor", days: ds.length, since: ds[0] || null, storms: stormsR.slice(0, 6), record: rec, fix };
         }
         // Bachelor's snow plot sensor: measured hourly, settles nothing into "new snow". Day D is compared with Snowline's forecast for D made on D-1.
-        const pd = plotDays(await readPlot()), pk = Object.keys(pd).sort(), pr = []; let c2 = null;
+        const plotRaw = await readPlot(), pd = plotDays(plotRaw), pk = Object.keys(pd).sort(), pr = []; let c2 = null;
         for (const d of pk) { if (pd[d] >= 1) { if (!c2 || minus(d, 1) !== c2.days.at(-1)) { c2 && pr.push(c2); c2 = { days: [] }; } c2.days.push(d); } else if (c2) { pr.push(c2); c2 = null; } }
         if (c2) { c2.ongoing = minus(today, 0) === c2.days.at(-1); pr.push(c2); }
         const stormsP = pr.map(x => { const got = x.days.reduce((a, d) => a + pd[d], 0); let s = 0, ok = !!rf;
@@ -197,6 +198,14 @@ export default async (req) => {
         if (gps.length >= 3) { const ratio = gps.reduce((a, x) => a + x.measured, 0) / gps.reduce((a, x) => a + x.snowline, 0);
           plotFix = { fix: r2(clamp(1 + (ratio - 1) * Math.min(1, gps.length / 6), 0.75, 1.25)), storms: gps.length, ratio: r2(ratio) }; }
         if (plotFix) (resort ||= { name: "Mt. Bachelor" }).plotFix = plotFix;
+        // Which models have been right AT the snow plot, on snow (not just water at a SNOTEL): after 10 graded mornings each,
+        // the closer models get more say in tomorrow's blend. Ratio to the average miss, eased in until 20 days, held to 0.5–2x.
+        try {
+          const ml = await sc.get("fc-plot:bachelor:models", { type: "json" }), pac = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+          const sk = Object.entries(modelSkill(ml || {}, plotRaw, pac)).filter(([, o]) => o.days >= 10 && o.snowy >= 3);
+          if (sk.length >= 4) { const mean = sk.reduce((a, [, o]) => a + Math.max(0.2, o.err), 0) / sk.length;
+            (resort ||= { name: "Mt. Bachelor" }).plotW = { n: Math.min(...sk.map(([, o]) => o.days)), w: Object.fromEntries(sk.map(([id, o]) => [id, r2(clamp(1 + (mean / Math.max(0.2, o.err) - 1) * Math.min(1, o.days / 20), 0.5, 2))])) }; }
+        } catch (e) {}
         if (pk.length) (resort ||= { name: "Mt. Bachelor" }).plot = { days: pk.length, since: pk[0], storms: stormsP.slice(0, 6), daily: Object.fromEntries(pk.slice(-7).map(d => [d, pd[d]])),
           record: gp.length ? { storms: gp.length, within: gp.filter(x => Math.abs(x.snowline - x.measured) <= Math.max(2, 0.25 * x.measured)).length, avgErr: r1(gp.reduce((a, x) => a + Math.abs(x.snowline - x.measured), 0) / gp.length) } : null };
       } catch (e) {}

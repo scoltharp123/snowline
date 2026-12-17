@@ -56,7 +56,7 @@ export function buildBoard(fcLog, plot, pill, today, nwsLog = {}, modelLog = {})
   const snowy = last30.filter(r => r.plot >= 1 || r.fc >= 1);
   // Snow history: every finished day the plot covers, measured (whether or not there was a forecast to grade)
   const history = []; for (let back = 1; back <= 60; back++) { const d = addDays(today, -back), m = plotDay(plot, d); if (m != null) history.push({ d, plot: m, pillow: pill[d] ?? null }); }
-  return { history, days: last30.length, hits: last30.filter(r => r.hit).length, snowyDays: snowy.length, snowyHits: snowy.filter(r => r.hit).length, avgErr: err, bias, rows: rows.slice(0, 30), vsNws: headToHead(last30), models: modelSkill(modelLog, plot, today), byConf: byConf(rows) };
+  return { history, days: last30.length, hits: last30.filter(r => r.hit).length, snowyDays: snowy.length, snowyHits: snowy.filter(r => r.hit).length, avgErr: err, bias, rows: rows.slice(0, 30), vsNws: headToHead(last30), models: modelSkill(modelLog, plot, today), snowline: modelSkill(Object.fromEntries(Object.entries(fcLog).map(([i, o]) => [i, Object.fromEntries(Object.entries(o).map(([d, v]) => [d, { snowline: v[0] }]))])), plot, today).snowline || null, byConf: byConf(rows) };
 }
 export default async () => {
   let fc = {}, nws = {}; try { fc = (await store("snowline-score").get("fc-plot:bachelor", { type: "json" })) || {}; } catch (e) {}

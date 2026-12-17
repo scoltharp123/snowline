@@ -99,9 +99,11 @@ const pill = (f,o) => { const d=f-o; return Math.abs(d) <= Math.max(2, .25*o)? `
         <div class="sub" style="margin-top:6px">Over ${V.days} mornings: Snowline off by ${V.snowlineErr}″ on average, the NWS by ${V.nwsErr}″.${V.snowyDays ? ` On days with snow: Snowline closer ${V.snowySnowline}, NWS closer ${V.snowyNws}.` : ""} Losses stay on the board.</div></div>`;
   // Each weather model graded on snow at the plot (shown once each has a week of grades); lowest average miss first
   const NM = {ecmwf:"European (ECMWF)", aifs:"European AI (AIFS)", gfs:"American (GFS)", hrrr:"American HRRR", nbm:"US National Blend", gem:"Canadian (GEM)", icon:"German (ICON)", ukmo:"UK Met Office", jma:"Japanese (JMA)"};
-  const M = Object.entries(B.models || {}).filter(([, o]) => o.days >= 7).sort((a, b) => a[1].err - b[1].err);
-  const mTxt = !M.length ? "" : `<div class="vs"><div class="grp">Each weather model at the snow plot</div><div class="sub">Every model's own morning snow forecast, graded the same way. Snowline blends them, so it should beat most of them.</div>
-    ${M.map(([id, o]) => `<div class="row"><span>${NM[id] || id}</span><small>${o.hits} of ${o.days} within 1″ · off by ${o.err}″ on average</small></div>`).join("")}</div>`;
+  const M = Object.entries({...(B.models || {}), ...(B.snowline ? {snowline: B.snowline} : {})}).filter(([, o]) => o.days >= 7).sort((a, b) => a[1].err - b[1].err);
+  NM.snowline = "<b>Snowline</b>";
+  const rk = M.findIndex(([id]) => id === "snowline"), rankTxt = rk < 0 || M.length < 4 ? "" : `<div class="sub" style="margin-top:4px"><b>Snowline ranks #${rk + 1} of ${M.length}</b> on average miss over the last 30 mornings${rk === 0 ? ", ahead of every single weather model" : ""}.</div>`;
+  const mTxt = !M.length ? "" : `<div class="vs"><div class="grp">Each weather model at the snow plot</div><div class="sub">Every model's own morning snow forecast, graded the same way. Snowline blends them, so it should beat most of them.</div>${rankTxt}
+    ${M.map(([id, o]) => `<div class="row"${id === "snowline" ? ' style="background:color-mix(in srgb,var(--glacier) 10%,transparent);border-radius:8px;padding-left:6px;padding-right:6px"' : ""}><span>${NM[id] || id}</span><small>${o.hits} of ${o.days} within 1″ · off by ${o.err}″ on average</small></div>`).join("")}</div>`;
   // Confidence labels, checked: shown once each label has at least 5 graded days, so a handful of storms can't mislead
   const CF = B.byConf || {}, CL = [["hi","High"],["md","Medium"],["lo","Low"]].filter(([k]) => CF[k]?.days >= 5);
   const cTxt = CL.length < 2 ? "" : `<div class="vs"><div class="grp">Does the confidence label hold up?</div><div class="sub">How often the forecast was within 1″, by the confidence Snowline showed that morning.</div>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Head to head · Snowline (private)</title>
+<link rel="icon" href="/favicon-32.png">
+<style>
+:root{color-scheme:dark;--bg:#07090c;--card:#10141a;--line:#232a34;--text:#eef2f7;--t2:#a3aebd;--ice:#7cc4ff;--good:#5fd39b;--warn:#ffb454}
+@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#f4f6f9;--card:#fff;--line:#e2e7ee;--text:#0d1420;--t2:#56637a;--ice:#1f6fd1;--good:#178a55;--warn:#b86a00}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px 48px}
+h1{font-size:24px;margin:0 0 4px}.sub{color:var(--t2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+label{display:block;font-weight:600;margin-bottom:6px}
+.in{display:flex;gap:8px}input{flex:1;font:inherit;font-size:22px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:0 18px;background:var(--ice);color:#04121f}
+.big{display:flex;gap:10px;margin-top:10px}.big div{flex:1;text-align:center;padding:10px;border-radius:12px;background:var(--bg)}.big b{display:block;font-size:26px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.row:first-child{border-top:0}
+.ok{color:var(--good)}.no{color:var(--warn)}#msg{min-height:20px;font-size:14px;margin-top:8px}
+</style>
+</head>
+<body><main>
+<h1>Snowline vs OpenSnow</h1>
+<div class="sub">Private. Each day, type in OpenSnow's forecast for <b>tomorrow</b> at Mt. Bachelor (day + night added together). It's graded against the West Village snow plot, the same way as Snowline's own forecast made the same morning.</div>
+<div class="card" id="keyBox" hidden><label for="k">Key</label><div class="in"><input id="k" autocomplete="off" placeholder="snow-…"><button id="kGo">Save</button></div></div>
+<div class="card" id="entry" hidden><label for="v" id="vLab">OpenSnow for tomorrow (inches)</label><div class="in"><input id="v" type="number" inputmode="decimal" step="0.5" min="0" max="80" placeholder="0"><button id="go">Log it</button></div><div id="msg" class="sub"></div></div>
+<div class="card" id="rec" hidden></div>
+</main>
+<script>
+const $ = s => document.querySelector(s), K = () => localStorage.getItem("rival_key") || "";
+const day = d => new Date(d + "T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"}), inch = v => v == null ? "—" : (v % 1 ? v.toFixed(1) : v) + "″";
+async function load(){
+  if(!K()){ $("#keyBox").hidden = false; return; }
+  let r; try{ r = await (await fetch("/api/rival?key=" + encodeURIComponent(K()))).json(); }catch(e){ $("#msg").textContent = "Couldn't reach Snowline."; }
+  if(r?.error){ localStorage.removeItem("rival_key"); $("#keyBox").hidden = false; return; }
+  $("#entry").hidden = false;
+  const tm = new Date(Date.parse(r.today + "T12:00:00Z") + 864e5).toISOString().slice(0,10); $("#vLab").textContent = `OpenSnow for ${day(tm)} (inches)`;
+  const p = (r.pending || []).find(x => x.d === tm && x.issued === r.today); if(p){ $("#v").value = p.v; $("#msg").innerHTML = `<span class="ok">✓ Logged ${inch(p.v)} for ${day(tm)}.</span> You can change it until midnight.`; }
+  const R = r.record, el = $("#rec"); el.hidden = false;
+  el.innerHTML = !R.days ? `<b>No graded days yet.</b><div class="sub">The first grade shows the morning after a logged day ends (6am to 6am).</div>`
+    : `<b>${R.days} day${R.days > 1 ? "s" : ""} graded</b>${R.days < 20 ? ` <span class="sub">· too few to call it yet; aim for 20+ including several storms</span>` : ""}
+      <div class="big"><div><b>${R.snowline}</b><span class="sub">Snowline closer</span></div><div><b>${R.ties}</b><span class="sub">ties</span></div><div><b>${R.rival}</b><span class="sub">OpenSnow closer</span></div></div>
+      <div class="sub" style="margin-top:10px">Average miss: Snowline ${R.snowlineErr}″ · OpenSnow ${R.rivalErr}″. Within 1″: Snowline ${R.snowlineHits}, OpenSnow ${R.rivalHits}.${R.snowyDays ? ` Days with snow: Snowline closer ${R.snowySnowline}, OpenSnow closer ${R.snowyRival}.` : ""}</div>
+      <div style="margin-top:10px">${r.rows.map(x => `<div class="row"><span>${day(x.d)}</span><span class="sub">Snowline ${inch(x.fc)} · OpenSnow ${inch(x.nws)} · plot <b style="color:var(--text)">${inch(x.plot)}</b></span></div>`).join("")}</div>`;
+}
+$("#kGo").onclick = () => { localStorage.setItem("rival_key", $("#k").value.trim()); $("#keyBox").hidden = true; load(); };
+$("#go").onclick = async () => { if($("#v").value === "") return; const v = +$("#v").value; $("#msg").textContent = "Saving…";
+  try{ const r = await (await fetch("/api/rival", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({key: K(), v})})).json();
+    $("#msg").innerHTML = r.ok ? `<span class="ok">✓ Logged ${inch(r.v)} for ${day(r.d)}.</span>` : `<span class="no">${r.error}</span>`; }catch(e){ $("#msg").textContent = "Couldn't save. Try again."; } };
+load();
+</script>
+</body></html>
