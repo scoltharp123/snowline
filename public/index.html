@@ -343,7 +343,7 @@ button:active,.li:active,.dl-day:active{transform:scale(.985);transition:transfo
 body:not([data-view="forecast"]) .ibtn.fo{display:none}
 .top{border-bottom-color:transparent;transition:border-color .2s,background .2s;background:color-mix(in srgb,var(--ink-000) 60%,transparent)}
 .top.scrolled{border-bottom-color:var(--line);background:color-mix(in srgb,var(--ink-000) 86%,transparent)}
-.locbtn .t{opacity:0;transform:translateY(5px);transition:opacity .2s,transform .2s}
+.locbtn .t{opacity:1;transform:none}
 .top.scrolled .locbtn .t{opacity:1;transform:none}
 .locbtn img{width:30px;height:30px;border-radius:10px}
 .lt{padding:2px 2px 12px}
@@ -1050,7 +1050,7 @@ canvas{font-variant-numeric:tabular-nums}
 .rate-b .link{padding:0 4px}
 /* The Big 3: pinned spots with today's score and 3-day snow; the best one is marked */
 #favRow{display:block}
-.b3-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:8px}
+.b3-row{display:flex;gap:8px;padding:8px 12px 2px;margin:0 -12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}.b3-row::-webkit-scrollbar{display:none}.b3-row>.b3{flex:0 0 calc((100% - 40px)/3);scroll-snap-align:start}#favRow .b3-add{color:var(--glacier)}#favRow .b3-add .b3-s{color:var(--glacier)}#favRow .b3-more[hidden]{display:none}
 #favRow .b3{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:64px;padding:10px 12px;background:var(--surface-100);border:1px solid var(--line);border-radius:var(--radius-md);color:var(--text);text-align:left;font:inherit;cursor:pointer}
 #favRow .b3.on{background:var(--surface-100);color:var(--text);border-color:var(--glacier);box-shadow:inset 0 0 0 1px var(--glacier)}
 .b3-n{font:600 13px/1.1 var(--font-text)}
@@ -1336,6 +1336,12 @@ details.dtl>summary,details.more-today>summary{min-height:44px;box-sizing:border
   .leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px}
   .chip,.qt button,.wk-sh{min-height:36px}
 }
+
+/* first screen: one header row (name lives in the top bar), no big title, no share/bell up top */
+#shareBtn,#bellBtn{display:none}
+#view-forecast .lt>#ltBtn{display:none}
+.news .nw-sum{display:none}.news.folded .nw-sum{display:block;color:var(--text-2)}.news.folded .nw-sum b{color:var(--precip-snow);font-weight:700}.news.folded .nw-by{display:none}
+.news.folded .nw-h{padding:10px 14px}.news.folded .nw-av{width:28px;height:28px}.news.folded .nw-who b{font-size:14px}.news.folded .nw-live{display:none}
 </style>
 </head>
 <body>

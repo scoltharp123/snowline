@@ -22,7 +22,7 @@ await p.goto('http://127.0.0.1:8822/?s='+encodeURIComponent('Mt. Bachelor, OR'),
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 const fail = m => errs.push(m);
 await p.waitForTimeout(1500);
-const b3 = await p.evaluate(()=>[...document.querySelectorAll('#favRow .b3')].map(b=>b.dataset.fav));
+const b3 = await p.evaluate(()=>[...document.querySelectorAll('#favRow .b3[data-fav]')].map(b=>b.dataset.fav));
 if(JSON.stringify(b3) !== JSON.stringify(["Mt. Bachelor, OR","Mt. Bachelor Nordic Center, OR","Meissner Nordic (Bend), OR"])) fail("Big 3 row wrong: "+JSON.stringify(b3));
 const ql = await p.evaluate(()=>[...document.querySelectorAll('.ql a')].map(a=>a.href));
 if(ql.length) fail("quick links should be gone: "+JSON.stringify(ql));

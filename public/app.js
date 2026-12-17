@@ -2942,7 +2942,10 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 function countUp(el, ms = 650){ const m = el.textContent.match(/^(\D*)(\d+)(.*)$/s); if(!m) return; const to = +m[2]; if(to < 2) return; const t0 = performance.now();
   const step = now => { const f = Math.min(1, (now - t0)/ms), e = 1 - Math.pow(1 - f, 3); el.textContent = m[1] + Math.round(to*e) + m[3]; if(f < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 function introAnim(){
-  if(!S.grown && !reduceMotion() && !$("#app").classList.contains("stale")){ const ss = $("#snowCard .ss"); if(ss){ S.grown = true; ss.classList.add("grow"); countUp(ss.querySelector(".ss-big")); ss.querySelectorAll(".t-tot").forEach(t => { if(t.childElementCount === 0) countUp(t); }); setTimeout(()=>ss.classList.remove("grow"), 1400); } }
+  if(!S.grown && !reduceMotion() && !$("#app").classList.contains("stale")){ const ss = $("#snowCard .ss"); if(ss){ S.grown = true;
+    const go = () => { ss.classList.add("grow"); countUp(ss.querySelector(".ss-big")); ss.querySelectorAll(".t-tot").forEach(t => { if(t.childElementCount === 0) countUp(t); }); setTimeout(()=>ss.classList.remove("grow"), 1400); };
+    // grow when it's on screen (right away on first open; on scroll if it starts below the fold)
+    if("IntersectionObserver" in window){ const io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)){ io.disconnect(); go(); } }, {threshold: 0.35}); io.observe(ss); } else go(); } }
   measuredBurst();
   barsTip();
 }
@@ -3084,10 +3087,10 @@ function favRowRender(){
       <span class="b3-r"><span class="b3-s${x && x.snow3 >= 0.5? " sn" : ""}">${x? (x.snow3 >= 0.5? `<i>❄</i>${fmtSnow(x.snow3, 0)} <small>by ${b3By()}</small>` : `<small>Dry thru ${b3By()}</small>`) : `<small>updating</small>`}</span></span>
       </button>`; };
   const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
-  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}</div>${`<div class="b3-more">${rest.map(chip).join("")}<button class="b3-add" data-add aria-label="Find or add a spot">${ico(ICONS.plus || ICONS.search || ICONS.map, 14)} More spots</button></div>`}`;
+  el.innerHTML = `<div class="b3-row">${big.map(card).join("")}${P.filter(f=>!BIG3.includes(f.name)).map(card).join("")}<button class="b3 b3-add" data-add aria-label="Find or add a spot"><span class="b3-n">More spots</span><span class="b3-r"><span class="b3-s">${ico(ICONS.map || ICONS.search, 18)}</span></span></button></div>${`<div class="b3-more" hidden>`}`;
   el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
   el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
-  const on = el.querySelector(".b3-more .on"); if(on) on.parentElement.scrollTo({left: on.offsetLeft - on.parentElement.clientWidth/2 + on.offsetWidth/2});
+  const on = el.querySelector(".b3-row .on"); if(on && on.offsetLeft + on.offsetWidth > on.parentElement.clientWidth) on.parentElement.scrollTo({left: on.offsetLeft - 12});
 }
 function favStep(dir){
   const F = pinList(); if(F.length < 2) return; let i = F.findIndex(f=>f.name===S.loc?.name);
@@ -5930,12 +5933,14 @@ function renderNews(R){
   const stat = (v, l) => isNum(+v) && v !== null && v !== ""? `<span><b>${+v}″</b> ${l}</span>` : "";
   const stats = [stat(R.overnight, "overnight"), stat(R.h24, "24 hr"), stat(R.base, "base")].filter(Boolean).join("");
   const paras = String(R.text).split(/\n\n+/).map(p => p.trim()).filter(Boolean);
-  const folded = store.get("nwFold", "") === d0;
+  // starts compact (one line with Bachelor's numbers); tap to open. Stays open for the day once you open it
+  const folded = store.get("nwOpen", "") !== d0;
+  const statTxt = [[R.overnight, "overnight"], [R.h24, "24 hr"], [R.base, "base"]].filter(([v]) => v !== null && v !== "" && isNum(+v)).map(([v, l]) => `<b>${+v}″</b> ${l}`).join(" · ");
   el.hidden = false;
   el.classList.toggle("folded", folded);
   el.innerHTML = `<button class="nw-h" type="button" aria-expanded="${!folded}">
       ${R.authorImg? `<img class="nw-av" src="${esc(R.authorImg)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="nw-av nw-ini">${esc((R.from||"M")[0])}</span>`}
-      <span class="nw-who"><b>${esc(R.from || "Mt. Bachelor")} report</b><small>${R.author? esc(R.author) + " · " : ""}${posted}${updated? ` · updated ${updated}` : ""}</small></span>
+      <span class="nw-who"><b>${esc(R.from || "Mt. Bachelor")} report</b><small class="nw-by">${R.author? esc(R.author) + " · " : ""}${posted}${updated? ` · updated ${updated}` : ""}</small>${statTxt? `<small class="nw-sum">${posted} · ${statTxt}</small>` : ""}</span>
       <span class="nw-live">Today</span><i class="nw-chev" aria-hidden="true"></i></button>
     <div class="nw-b">
       ${R.head? `<div class="nw-hd">${esc(R.head)}</div>` : ""}
@@ -5943,7 +5948,7 @@ function renderNews(R){
       <div class="nw-t">${paras.map((p, k) => `<p${k? ' class="nw-x"' : ""}>${esc(p)}</p>`).join("")}</div>
       <div class="nw-f">${paras.length > 1 || paras[0]?.length > 260? `<button class="link nw-more" type="button">Read the full report</button>` : "<span></span>"}<a class="link" href="${R.from === "Nordic Center"? "https://www.mtbachelor.com/nordic/conditions-grooming-report/" : "https://www.mtbachelor.com/the-mountain/lift-trail-report/"}" target="_blank" rel="noopener">mtbachelor.com ↗</a></div>
     </div>`;
-  el.querySelector(".nw-h").onclick = () => { const f = !el.classList.contains("folded"); el.classList.toggle("folded", f); el.querySelector(".nw-h").setAttribute("aria-expanded", String(!f)); store.set("nwFold", f? d0 : ""); };
+  el.querySelector(".nw-h").onclick = () => { const f = !el.classList.contains("folded"); el.classList.toggle("folded", f); el.querySelector(".nw-h").setAttribute("aria-expanded", String(!f)); store.set("nwOpen", f? "" : d0); };
   const m = el.querySelector(".nw-more"); if(m) m.onclick = () => { const o = el.classList.toggle("nw-open"); m.textContent = o? "Show less" : "Read the full report"; };
   return true;
 }
