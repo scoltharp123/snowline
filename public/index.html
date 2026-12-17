@@ -1342,6 +1342,12 @@ details.dtl>summary,details.more-today>summary{min-height:44px;box-sizing:border
 #view-forecast .lt>#ltBtn{display:none}
 .news .nw-sum{display:none}.news.folded .nw-sum{display:block;color:var(--text-2)}.news.folded .nw-sum b{color:var(--precip-snow);font-weight:700}.news.folded .nw-by{display:none}
 .news.folded .nw-h{padding:10px 14px}.news.folded .nw-av{width:28px;height:28px}.news.folded .nw-who b{font-size:14px}.news.folded .nw-live{display:none}
+
+/* first-look polish: storm flakes fall onto the chart, never across the words */
+.sm-st>*:not(.sm-fl){z-index:1}.sm-fl{z-index:0;top:auto!important;height:48%;bottom:0}.sm-fl i{opacity:.35!important}
+.gsec #hourCard>.card-h,.gsec #dailyCard>.card-h{display:none}
+details.more-today>summary{display:flex;align-items:center}
+#toDetailed{display:block;margin:6px auto 0;white-space:nowrap;font-weight:600}
 </style>
 </head>
 <body>

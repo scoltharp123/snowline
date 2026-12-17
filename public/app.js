@@ -120,6 +120,7 @@ const cTxt = t => !imp()? t : String(t).replace(/([−+-]?\d+)(°C)?( to )([−+
 const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function dateAdd(d, n){ const t = new Date(d+"T12:00:00Z"); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); }
 function dow(d){ return DOW[new Date(d+"T12:00:00Z").getUTCDay()]; }
+function spanTxt(a, b){ const M = d => new Date(d+"T12:00:00Z").toLocaleDateString("en-US", {month:"short", day:"numeric", timeZone:"UTC"}); if(!b || a === b) return M(a); const x = M(a), y = M(b); return x.split(" ")[0] === y.split(" ")[0]? `${x}–${y.split(" ")[1]}` : `${x}–${y}`; }
 function md(d){ const t=new Date(d+"T12:00:00Z"); return (t.getUTCMonth()+1)+"/"+t.getUTCDate(); }
 function periodOf(t){ let d=t.slice(0,10), h=+t.slice(11,13); if(h<6) return [dateAdd(d,-1),"night"]; return [d, h<18?"day":"night"]; }
 function pct(arr,p){ if(!arr.length) return null; const a=[...arr].sort((x,y)=>x-y); const i=(a.length-1)*p, lo=Math.floor(i), hi=Math.ceil(i); return a[lo]+(a[hi]-a[lo])*(i-lo); }
@@ -893,7 +894,7 @@ async function loadBachLive(L0){
       ${L.map(x => { const big = isNum(x.g) && x.g >= 64; return `<div class="lv-r${big? " lv-hot" : ""}"><span>${esc(x.name)}${isNum(x.depthIn) && P && P.new24 >= 1? ` <small>${fmtSnow(x.depthIn, 0)} deep</small>` : ""}</span><b class="num">${fmtT(x.tC)}</b><span class="num">${isNum(x.depthIn) && !isNum(x.w)? (P && P.new24 >= 1? `+${fmtSnow(P.new24, 0)} <small>in 24 hr</small>` : `${fmtSnow(x.depthIn, 0)} <small>deep</small>`) : isNum(x.w)? `${isNum(x.dir)? `<i class="arr" style="transform:rotate(${x.dir+180}deg)">↑</i>` : ""}${fmtWind(x.w)}${isNum(x.g)? `<small> g${fmtWind(x.g)}</small>` : ""} <small>${windU()}</small>` : "—"}</span></div>`; }).join("")}
       ${pillowRow(o.j)}</details>
       ${P && P.new3 >= 1? `<div class="lv-n lv-sn">❄️ Snow plot up ${fmtSnow(P.new3, 0)} in the last 3 hours. Piling up.</div>` : ""}
-      ${L.some(x => isNum(x.g) && x.g >= 64)? `<div class="lv-n">${ico(ICONS.wind)} Gusts over 40 mph up top: wind holds are likely on upper lifts (estimate). <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Lift status ›</a></div>` : ""}</div>`; lvWire();
+      ${(g => g? `<div class="lv-n">${ico(ICONS.wind)} Gusts to ${fmtWind(g.g)} ${windU()} at ${esc(g.name)}: wind holds are likely on upper lifts (estimate). <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Lift status ›</a></div>` : "")(L.filter(x => isNum(x.g) && x.g >= 64).sort((a,b)=>b.g-a.g)[0])}</div>`; lvWire();
     return true;
   }catch(e){ return false; }
 }
@@ -933,8 +934,8 @@ function renderRightNow(C, SIM, e){
   const lh = liftHold(c.RW, c.G); const W = !isAlp() ? wax(now, c) : null;
   el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2><span class="muted">${fmtEl(e)}</span></div>
     <div class="rn">
-      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}, feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return `<div class="rn-cal" title="${Math.abs(b) >= 1? `The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models (${fmtT(raw)}), so this temperature leans toward the stations` : "Checked against the mountain's own weather stations"}">✓ Station-checked</div>`; })() : `<div class="rn-cal fc">Forecast for this hour</div>`}</div></div>
-      <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}${S.mode==="alpine" && isBach() && isNum(c.RW)? ` · ridge ${fmtWind(c.RW)}` : ""}</div></div>
+      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}</div><div class="muted">Feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return `<div class="rn-cal" title="${Math.abs(b) >= 1? `The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models (${fmtT(raw)}), so this temperature leans toward the stations` : "Checked against the mountain's own weather stations"}">✓ Station-checked</div>`; })() : `<div class="rn-cal fc">Forecast for this hour</div>`}</div></div>
+      <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}</div></div>
     </div>
     <div class="kv kv-now">
       ${W? `<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide.replace(/\s*\((.*)\)$/, '<small class="wx-r">$1</small>')}</div></div>${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
@@ -955,7 +956,7 @@ function renderHourStrip(C, SIM){
   for(let i=C.nowIdx; i<Math.min(C.time.length, C.nowIdx+48); i++){
     const c = C.cons[i]; if(!c) continue; const t = C.time[i], hr = +t.slice(11,13);
     const pp = C.pop.get(t); const pc = pp && pp[1] ? Math.round(100*pp[0]/pp[1]) : null; const ty = ptype(c);
-    h += `<div class="hc">${(()=>{ const wet = c.P >= 0.1 || c.snow >= 0.02, k = !wet? "" : ty==="none"? "snow" : ty; const prev = C.cons[i-1], cross = prev && isNum(prev.sl) && isNum(c.sl) && i > C.nowIdx && ((prev.sl <= S.loc.base/FT) !== (c.sl <= S.loc.base/FT));
+    h += `<div class="hc">${(()=>{ const wet = c.P >= 0.1 || c.snow >= 0.02, k = !wet? "" : ty==="none"? "snow" : ty; const prev = C.cons[i-1], cross = prev && (c.P >= 0.1 || prev.P >= 0.1 || (pc ?? 0) >= 30) && isNum(prev.sl) && isNum(c.sl) && i > C.nowIdx && ((prev.sl <= S.loc.base/FT) !== (c.sl <= S.loc.base/FT));
       return `<div class="hc-b ${k}" ${k? `title="${k}"` : ""}></div>${cross? `<div class="hc-x">${c.sl > S.loc.base/FT? "rain line ↑" : "snow line ↓"}</div>` : ""}`; })()}<div class="hc-t">${i===C.nowIdx?"Now":hl(hr).replace("a","am").replace("p","pm")}</div><div class="hc-d">${i===C.nowIdx || hr===0? dow(t.slice(0,10)) : "&nbsp;"}</div>
       <div class="hc-p" style="border-color:${pc==null? "transparent" : pc>=20?PT[ty==="none"?"snow":ty]:tk("line")};color:${pc>=20?PT[ty==="none"?"snow":ty]:"var(--mute)"}">${pc==null? "&nbsp;" : pc+"%"}</div>
       <div class="hc-i" style="color:${ty==="none"?tk("text"):PT[ty]}">${wxIcon(c, hr, 24)}</div><div class="hc-v">${fmtT(c.Te)}</div>
@@ -5184,11 +5185,11 @@ function recapData(){
   const ps = (v?.resort?.plot?.storms||[]).find(x=>x.snowline!=null && !x.ongoing);   // Bachelor's snow plot sensor: a real measurement, so it comes first
   if(ps){ const said = ps.snowline, got = ps.measured, miss = said - got, close = Math.abs(miss) <= Math.max(2, .25*got), nailed = Math.abs(miss) <= Math.max(1, .1*got);
     return {st:{obsSnow: got, start: ps.start, end: ps.end}, said, who:"Snowline said", fell:"Snow plot measured", verdict: nailed? "NAILED IT" : close? "RIGHT ON TARGET" : miss < 0? "MORE THAN FORECAST" : "LESS THAN FORECAST",
-      nailed, close, range: ps.start===ps.end? `${dow(ps.start)} ${md(ps.start)}` : `${dow(ps.start)}–${dow(ps.end)} ${md(ps.start)}`, station: null, source: "Mt. Bachelor's snow plot sensor", record: v.resort.plot.record}; }
+      nailed, close, range: spanTxt(ps.start, ps.end), station: null, source: "Mt. Bachelor's snow plot sensor", record: v.resort.plot.record}; }
   const rs = (v?.resort?.storms||[]).find(x=>x.snowline!=null && !x.ongoing);
   if(rs){ const said = rs.snowline, miss = said - rs.reported, close = Math.abs(miss) <= Math.max(2, .25*rs.reported), nailed = Math.abs(miss) <= Math.max(1, .1*rs.reported);
     return {st:{obsSnow: rs.reported, start: rs.start, end: rs.end}, said, who:"Snowline said", fell:`${v.resort.name} reported`, verdict: nailed? "NAILED IT" : close? "RIGHT ON TARGET" : miss < 0? "MORE THAN FORECAST" : "LESS THAN FORECAST",
-      nailed, close, range: rs.start===rs.end? `${dow(rs.start)} ${md(rs.start)}` : `${dow(rs.start)}–${dow(rs.end)} ${md(rs.start)}`, station: null, source: `${v.resort.name}'s own snow report`, record: v.resort.record}; }
+      nailed, close, range: spanTxt(rs.start, rs.end), station: null, source: `${v.resort.name}'s own snow report`, record: v.resort.record}; }
   const st = (v?.storms||[]).filter(x=>!x.ongoing)[0]; if(!st) return null;
   const said = isNum(st.snowline?.s)? st.snowline.s : st.fcstSnow, who = isNum(st.snowline?.s)? "Snowline said" : "Forecast said";
   const miss = said - st.obsSnow, close = Math.abs(miss) <= Math.max(2, .25*st.obsSnow), nailed = Math.abs(miss) <= Math.max(1, .1*st.obsSnow);
@@ -5788,7 +5789,7 @@ function renderStormMini(){
     const W = 330, H = 64, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
     const line = T.map((_,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(sTot(k)).toFixed(1)}`).join("");
     const area = band.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v[1]).toFixed(1)}`).join("") + band.map((_,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(band[k][0]).toFixed(1)}`).join("") + "Z";
-    const f = v => fxSnowFmt(v).replace(/"$/,"″"), rng = lo !== hi && f(lo) !== f(hi)? `most runs ${f(lo)}–${f(hi)}` : "the runs agree";
+    const f = v => fxSnowFmt(v).replace(/"$/,"″"), lo2 = Math.min(lo, tot), hi2 = Math.max(hi, tot), rng = f(lo2) !== f(hi2)? `likely ${f(lo2).replace("″","")}–${f(hi2)}` : "models agree";
     // Storm tracker: a countdown to the first flakes, and how the forecast moved since you last looked
     const arrIso = T[a], arrMs = Date.parse(arrIso + ":00Z") - S.data.offset*1000, key = "stTrack:" + S.loc.name, now = Date.now();
     let tr = store.get(key, []).filter(x => now - x.t < 5*86400e3 && isNum(x.v));
@@ -5800,7 +5801,7 @@ function renderStormMini(){
       return same? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" AM","am").replace(" PM","pm") : y? "yesterday" : d.toLocaleDateString([], {weekday:"short"}); };
     let look = "";
     if(prev){ const dd = st.tot - prev.v, big = Math.abs(dd) >= Math.max(1, prev.v*0.1);
-      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : `<span class="sm-lk st">Forecast holding since ${ago(prev.t)}</span>`; }
+      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : ""; }
     const spark = tr.length >= 3? (() => { const v = tr.map(x => x.v), mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1, w = 64, h = 20;
       const pts = v.map((x, j) => [(j/(v.length - 1))*w, h - 3 - (x - mn)/r*(h - 6)]);
       return `<svg class="sm-sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="How the forecast changed"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.4" fill="currentColor"/></svg>`; })() : "";
@@ -5812,13 +5813,13 @@ function renderStormMini(){
     for(let i = st.a; i <= st.b; i++){ const c = C.cons[i]; if(!c) continue; if(c.P > 0.2 && isNum(c.sl)) slMin = Math.min(slMin, c.sl); if(c.snow > 0.02 && isNum(c.slr)){ slrA += c.slr*c.snow; slrW += c.snow; } }
     const ratio = slrW? slrA/slrW : 10, facts = [];
     if(st.peak?.v > 0 && fxIn(st.tot) >= (imp()? 2 : 5)) facts.push(`<span>${ico(ICONS.snow || ICONS.spark, 13)}Heaviest ${tLabel(C, st.peak.i)}</span>`);
-    if(isFinite(slMin)) facts.push(`<span>Snow to ${fmtEl(slMin)}</span>`);
+    if(isFinite(slMin)) facts.push(`<span>Snow level to ${fmtEl(Math.round(slMin*FT/500)*500/FT)}</span>`);
     facts.push(st.rainMm > 3? `<span class="wet">Some rain mixed in</span>` : `<span>${ratio >= 15? "Light & dry" : ratio >= 11? "Medium density" : "Dense & heavy"}</span>`);
     // the days under the chart, so "Wed night" lines up with the climb
     const ticks = T.map((t, k) => +t.slice(11,13) === 0 && k > 0 && k < T.length - 3? k : -1).filter(k => k >= 0);
     const tickSvg = ticks.map(k => `<line x1="${Xp(k).toFixed(1)}" x2="${Xp(k).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.12)}" stroke-dasharray="2 3"/>`).join("");
     // day names sit under each day's own stretch (at noon, or the middle of what's shown of it)
-    const days = [...new Set(T.map(t => t.slice(0,10)))].map(d => { const ks = T.map((t,k) => t.startsWith(d)? k : -1).filter(k => k >= 0); return {d, m: (ks[0] + ks.at(-1))/2, n: ks.length}; }).filter(x => x.n >= 5);
+    const days = [...new Set(T.map(t => t.slice(0,10)))].map(d => { const ks = T.map((t,k) => t.startsWith(d)? k : -1).filter(k => k >= 0); return {d, m: (ks[0] + ks.at(-1))/2, n: ks.length}; }).filter(x => x.n >= 5).filter((x, j, A) => j === A.length - 1 || (A[j+1].m - x.m)/(T.length-1) >= 0.12);
     const tickTxt = days.map(x => `<span style="left:${Math.min(94, Math.max(6, x.m/(T.length-1)*100)).toFixed(1)}%">${dow(x.d)}</span>`).join("");
     // flakes drift through the card once the storm is close
     const near = aNow <= 48, nFl = near? Math.min(16, 5 + Math.round(fxIn(st.tot))) : 0;
@@ -5826,7 +5827,7 @@ function renderStormMini(){
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
 ${flakes}
-      ${look || spark? `<div class="sm-lr">${look}${spark}</div>` : ""}
+      ${look? `<div class="sm-lr">${look}${spark}</div>` : ""}
       <div class="sm-fx">${facts.join("")}</div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
@@ -5846,7 +5847,7 @@ async function renderTrendTag(){
   const c1 = pick(1); if(!c1) return; const dd = c1[0] - c1[1], big = Math.abs(dd) >= Math.max(1, c1[1]*0.15);
   const txt = !big? "→ steady" : `${dd > 0? "↑ +" : "↓ −"}${fxSnowFmt(Math.abs(dd)).replace(/"$/,"″")}`, cls = !big? "st" : dd > 0? "up" : "dn";
   const t = $("#trendTag"); if(t && !big){ t.className = ""; t.textContent = ""; } else if(t){ t.className = "tt " + cls; t.textContent = txt; t.title = big? `${dd > 0? "More" : "Less"} snow than yesterday's forecast for the same days. Tap for the trend.` : "About the same as yesterday's forecast."; t.onclick = () => openFX("trend"); }
-  const sm = $("#smTrend"); if(sm && big){ sm.className = "sm-tr " + cls; sm.textContent = dd > 0? "↑ Growing" : "↓ Shrinking"; sm.title = "Compared with yesterday's forecast for the same hours"; }
+  const sm = $("#smTrend"); if(sm && big && !document.querySelector(".sm-lk")){ sm.className = "sm-tr " + cls; sm.textContent = dd > 0? "↑ Growing" : "↓ Shrinking"; sm.title = "Compared with yesterday's forecast for the same hours"; }
 }
 function renderChange(C, complete){
   const el = $("#chgStrip"); if(!S.loc) return; if(el) el.innerHTML = "";
