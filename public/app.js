@@ -5845,11 +5845,11 @@ function renderStormMini(){
       <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
 ${flakes}
       ${look? `<div class="sm-lr">${look}${spark}</div>` : ""}
-      <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}</div>
+      <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
-    if(aNow <= 18) el.insertAdjacentHTML("beforeend", `<button class="sm-rad" id="smRad" type="button"><span class="sm-rd"><i></i></span><span>Radar</span><em>›</em></button>`);
-    const rb = $("#smRad"); if(rb) rb.onclick = () => radarView();
+    // radar sits in the card's chip row, a quiet link of its own (the rest of the card opens the storm chart)
+    const rb = $("#smRad"); if(rb){ const go = e => { e.stopPropagation(); e.preventDefault(); radarView(); }; rb.onclick = go; rb.onkeydown = e => { if(e.key === "Enter" || e.key === " ") go(e); }; }
     $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
     clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);
   }catch(e){ el.innerHTML = ""; }
