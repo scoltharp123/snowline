@@ -697,7 +697,7 @@ function render(){
   ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   </details>
   <div class="promise"><b>Free · no ads · no account</b> · <a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Tip ☕</a></div>
-  <div class="muted" style="text-align:center;margin:8px 0 4px;font-size:12px">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How it works</a> · <button class="link fb-link" id="fbOpen">Tell us</button></div>`;
+  <div class="foot-l">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How it works</a> · <button class="link fb-link" id="fbOpen">Tell us</button></div>`;
 
   if(fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches){ const A = $("#app"); A.classList.remove("fresh"); void A.offsetWidth; A.classList.add("fresh"); clearTimeout(window.__frT); window.__frT = setTimeout(() => A.classList.remove("fresh"), 900); }
   document.querySelectorAll("#snowCard .ss-r").forEach(r=>{ const s = r.querySelector("svg[data-off]"); if(s && +s.dataset.off) r.scrollLeft = +s.dataset.off; });   // open on today; past is a swipe away
