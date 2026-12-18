@@ -1397,6 +1397,11 @@ details.more-today>summary::after{margin-left:4px}
 #app .qkey{flex-direction:column;align-items:center;gap:4px}
 #app .qkey .qk-i{display:flex!important;flex-wrap:nowrap;justify-content:center;gap:12px}
 .wk li>b{white-space:nowrap}
+
+/* slim NWS alert: one line, tap for the details */
+.nws-al{padding:10px 14px!important}.nws-al summary{flex-direction:row!important;align-items:center;gap:8px!important;flex-wrap:wrap}
+.nws-al summary b{font-size:15px}.nws-al summary span{font-size:13px}
+.nws-al summary::after{content:"›";margin-left:auto;color:var(--text-3);font-size:16px}.nws-al[open] summary::after{transform:rotate(90deg)}
 </style>
 </head>
 <body>

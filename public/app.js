@@ -631,7 +631,7 @@ function render(){
   if(verdict && (isAlp() || S.mode==="bc")){ const a = aspectSoften(C); if(a) verdict = verdict.replace(/<\/div>$/, `<div class="v-sub as-l"><span class="ico">${ico(ICONS.sun || ICONS.spark, 14)}</span><span class="vs-t">${a}</span>${tipI("aspect")}</div></div>`); }
   // the best window this week when it's on another day: a time to aim for, never a number
   if(verdict && bestK>=0 && days7[bestK]!==vDay){ const b = sums[bestK];
-    verdict = verdict.replace(/<\/div>$/, `<div class="v-sub"><svg width="12" height="12" viewBox="0 0 24 24" fill="${tk("glacier")}"><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18.1 5.6 21.6 7 14.5 1.7 9.5l7.2-.9z"/></svg><span class="vs-t">Best this week: <b>${(l=>/\d/.test(l)? new Date(days7[bestK]+"T12:00").toLocaleDateString([], {weekday:"short"}) : l)(dayLabel(days7[bestK]))} ${hl(b.best.from)}–${hl(b.best.to)}</b></span></div></div>`); }
+    void 0; }
   bestK = -1;
   S.bestDay = bestK>=0 ? days7[bestK] : null;
 
@@ -947,7 +947,7 @@ function renderRightNow(C, SIM, e){
   const lh = liftHold(c.RW, c.G); const W = !isAlp() ? wax(now, c) : null;
   el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2><span class="muted">${fmtEl(e)}</span></div>
     <div class="rn">
-      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}</div><div class="muted">Feels like ${fmtT(now.feels)}</div>${isNum(S.liveT[S.loc?.name]?.now)? (()=>{ const L = S.liveT[S.loc.name], b = L.now, raw = c.Te - b; return `<div class="rn-cal" title="${Math.abs(b) >= 1? `The mountain's weather stations read ${b > 0? "warmer" : "colder"} than the weather models (${fmtT(raw)}), so this temperature leans toward the stations` : "Checked against the mountain's own weather stations"}">✓ Station-checked</div>`; })() : `<div class="rn-cal fc">Forecast for this hour</div>`}</div></div>
+      <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}</div><div class="muted">Feels like ${fmtT(now.feels)}</div></div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}</div></div>
     </div>
     <div class="kv kv-now">
@@ -1393,7 +1393,7 @@ function weekHTML(C, SIM){
     // one calm word for how much to trust the week: High, Mixed or Low. Never the scary full spread
     const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
     const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
-    return `<div class="wk-ag cf-${cls}"><i></i><b>Confidence: ${lv}</b> · ${why}&nbsp;${tipI("conf")}</div>`; })();
+    return ""; })();   // the week sentence already says how sure ("models agree" / "models split")
   return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${afdLine}${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
@@ -3674,8 +3674,8 @@ function renderNwsAlerts(){
   if(!A.length){ box.innerHTML = ""; return; }
   const when = t => t? new Date(t).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) : "";
   const sev = s => /Extreme|Severe/.test(s)? tk("signal-danger") : /Moderate/.test(s)? tk("signal-warn") : tk("quality-great");
-  box.innerHTML = A.map((a,i)=>`<details class="nws-al" style="border-color:${sev(a.severity)}"><summary><b style="color:${sev(a.severity)}">${ico(ICONS.warn,14)} ${esc(a.event)}</b><span>${a.ends? "until "+when(a.ends) : a.onset? "from "+when(a.onset) : ""} · ${nwsName(N.office)}</span></summary>
-    <p>${esc(a.desc)}</p>${a.instr? `<p class="muted">${esc(a.instr)}</p>`:""}<p class="muted" style="font-size:11px">Issued by the National Weather Service.</p></details>`).join("");
+  box.innerHTML = A.map((a,i)=>`<details class="nws-al" style="border-color:${sev(a.severity)}"><summary><b style="color:${sev(a.severity)}">${ico(ICONS.warn,14)} ${esc(a.event)}</b><span>${a.ends? "until "+when(a.ends) : a.onset? "from "+when(a.onset) : ""}</span></summary>
+    <p>${esc(a.desc)}</p>${a.instr? `<p class="muted">${esc(a.instr)}</p>`:""}<p class="muted" style="font-size:11px">Issued by the National Weather Service · ${nwsName(N.office)}.</p></details>`).join("");
 }
 // open the "Storm & elevation" section and bring the forecasters' discussion into view
 function openAFD(){ const c = $("#afdCard"); if(!c) return; const g = c.closest("details"); if(g) g.open = true; setTimeout(()=>{ c.scrollIntoView({behavior:"smooth", block:"start"}); $("#afdMore")?.click(); }, 80); }
@@ -5808,7 +5808,7 @@ function renderStormMini(){
     const startsTxt = aNow > 3? `${T[a].slice(0,10)===todayStr()? "Today" : dow(T[a].slice(0,10))} ${hl(+T[a].slice(11,13))} → ` : "by ";
     // chart: the storm's own running total (zero before it starts), with the spread between runs as a band
     const sTot = k => Math.max(0, at(X.blend, k) - base0), band = T.map((_,k) => { const r = X.members.map(m => at(m, k) - at(m, a)).filter(isNum).sort((x,y)=>x-y); return k < a || r.length < 5? [sTot(k), sTot(k)] : [Math.max(0, Math.min(sTot(k), r[Math.floor(r.length*.2)]*rS)), Math.max(sTot(k), r[Math.floor(r.length*.8)]*rS)]; });
-    const W = 330, H = 64, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
+    const W = 330, H = 40, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
     const line = T.map((_,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(sTot(k)).toFixed(1)}`).join("");
     const area = band.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v[1]).toFixed(1)}`).join("") + band.map((_,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(band[k][0]).toFixed(1)}`).join("") + "Z";
     const f = v => fxSnowFmt(v).replace(/"$/,"″"), lo2 = lo, hi2 = hi, rng = f(lo2) !== f(hi2)? `likely ${f(lo2).replace("″","")}–${f(hi2)}` : "models agree";
