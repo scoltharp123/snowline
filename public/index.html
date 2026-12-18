@@ -1392,6 +1392,11 @@ details.mx-rep[open]>summary::after{transform:rotate(-135deg)}
 #app .foot-l a,#app .foot-l .fb-link,#app .promise .tip-l{display:inline!important;min-height:0!important;width:auto!important;padding:0!important;margin:0!important;border:0!important;background:none!important;font:inherit!important;font-weight:500!important;color:var(--glacier)!important;text-decoration:none!important;white-space:nowrap}
 #app .promise{font-size:14px}#app .promise .tip-l{font-size:14px!important}
 details.more-today>summary::after{margin-left:4px}
+
+/* key: snow on one row, how-it-skis on the next, both centered; week labels never break */
+#app .qkey{flex-direction:column;align-items:center;gap:4px}
+#app .qkey .qk-i{display:flex!important;flex-wrap:nowrap;justify-content:center;gap:12px}
+.wk li>b{white-space:nowrap}
 </style>
 </head>
 <body>
