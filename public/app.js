@@ -3141,23 +3141,39 @@ function favRowRender(){
   const best = scored.length >= 2 && facts[scored[0].name].sc - facts[scored[1].name].sc >= 0.5 && facts[scored[0].name].sc >= 5? scored[0].name : null;
   const card = f => { try{ return card0(f); }catch(e){ return `<button class="b3" data-fav="${esc(f.name)}"><span class="b3-n">${esc(BIG3_SHORT[f.name] || dispName(f.name))}</span></button>`; } };
   const card0 = f => { const x = facts[f.name], on = f.name === S.loc?.name, when = x?.d && x.d !== todayStr()? "tmrw" : "today";
-    return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}">
+    // a small dot when this spot's number moved 2″+ since you last opened it (same "by" day, so it's a real change)
+    const by = b3By(), sk = "seen:" + f.name, seen = store.get(sk, null); if(on && x) store.set(sk, {v: +x.snow3.toFixed(1), by});
+    const moved = !on && x && seen && seen.by === by && Math.abs(x.snow3 - seen.v) >= 2;
+    return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}${moved? " · changed since you looked" : ""}">${moved? `<i class="b3-dot"></i>` : ""}
       <span class="b3-n">${BIG3_SHORT[f.name] || esc(dispName(f.name))}</span>
       <span class="b3-r"><span class="b3-s${x && x.snow3 >= 0.5? " sn" : ""}">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>by ${b3By()}</small>` : `<small>Dry thru ${b3By()}</small>`) : `<small>updating</small>`}</span></span>
       </button>`; };
   const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
   el.innerHTML = `<div class="b3-row">${big.map(card).join("")}${P.filter(f=>!BIG3.includes(f.name)).map(card).join("")}<button class="b3 b3-add" data-add aria-label="Find or add a spot"><span class="b3-n">More spots</span><span class="b3-r"><span class="b3-s">${ico(ICONS.map || ICONS.search, 18)}</span></span></button></div>${`<div class="b3-more" hidden>`}`;
-  el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ scrollTo({top:0}); load(f); } });
+  el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ keepPlace(() => load(f)); } });
   el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
   try{ localStorage.setItem("snowline_favrowHTML", el.innerHTML.replace(/ on"/g, '"')); }catch(e){}   // so the next open can show the row before the app loads
   const on = el.querySelector(".b3-row .on"); if(on && on.offsetLeft + on.offsetWidth > on.parentElement.clientWidth) on.parentElement.scrollTo({left: on.offsetLeft - 12});
 }
 setTimeout(() => { try{ favRowRender(); }catch(e){} }, 0);   // at startup, without waiting for a location or a forecast
+// Switching spots keeps you at the same card (Snow Summary, the storm, Right Now…) so two spots compare at a glance;
+// from near the top it simply stays at the top.
+const KEEP_IDS = ["snowCard", "stormMini", "stakeCard", "groomCard", "nowCard", "hourCard", "dailyCard"];
+function keepPlace(go){
+  const hb = $("header")?.getBoundingClientRect().bottom || 0;
+  let anchor = null; if(scrollY > 250) for(const id of KEEP_IDS){ const e = document.getElementById(id); if(!e || !e.offsetParent) continue; const r = e.getBoundingClientRect();
+    if(r.bottom > hb + 60 && (!anchor || Math.abs(r.top - hb) < Math.abs(anchor.dy - hb))) anchor = {id, dy: r.top}; }   // the card nearest the top of the screen
+  if(!anchor) scrollTo({top: 0});
+  const p = go(); if(!anchor) return p;
+  const back = () => { const e = document.getElementById(anchor.id); if(e && e.offsetParent) scrollTo({top: Math.max(0, scrollY + e.getBoundingClientRect().top - anchor.dy)}); };
+  Promise.resolve(p).then(() => { back(); setTimeout(back, 120); setTimeout(back, 600); }).catch(() => {});
+  return p;
+}
 function favStep(dir){
   const F = pinList(); if(F.length < 2) return; let i = F.findIndex(f=>f.name===S.loc?.name);
   const f = F[i < 0? 0 : (i + dir + F.length) % F.length]; const a = $("#app");
   a.classList.remove("sw-l","sw-r"); void a.offsetWidth; a.classList.add(dir > 0? "sw-l" : "sw-r");
-  scrollTo({top:0}); load(f); toast(dispName(f.name));
+  keepPlace(() => load(f)); toast(dispName(f.name));
 }
 (()=>{ let x0 = null, y0 = 0, t0 = 0;
   const skip = "#bigmap,.ss-r,.hs,.dh,.tablewrap,.fav-row,.leaflet-container,iframe,.np-f,.gl-strip,.jtabs,.elv,.seg,.cf-bar,canvas,.mx-cam,input,.sheet";
@@ -3534,7 +3550,7 @@ function renderGroomTop(card, G){
     ${head}${list}
     ${bach && D?.groomed && D?.all?.length? `<div class="grp gt-map">Groomed trails</div><div class="gm-w"><div class="gm" id="grMap"><div class="np-ph"><div class="spin"></div><span>Drawing the trails…</span></div></div></div>
       <div class="gm-leg"><span><i class="gm-k now"></i>Today</span><span><i class="gm-k old"></i>Earlier</span><span><i class="gm-k off"></i>Not marked groomed</span></div><div class="gm-last" id="grLast"></div>` : ""}
-    ${npEmbed(name)}
+    ${navigator.onLine === false? `<p class="muted gr-off">No signal: Nordic Pulse's live map needs a connection.${bach && D?.groomed? ` The map above is Mt. Bachelor's trail report as of ${D.latest? grWhen(D.latest) : "your last connection"}, saved on this phone.` : ""}</p>` : npEmbed(name)}
     `;
   wireNP(card); if(bach && D?.groomed && D?.all?.length) renderGroomMap(D);
 }
@@ -3543,6 +3559,17 @@ function renderGroomTop(card, G){
    a trail the report doesn't name stays grey, never guessed. */
 const gmNorm = s => String(s||"").toLowerCase().replace(/\b(loop|trail)\b/g,"").replace(/[^a-z]/g,"");
 let grMapObj = null;
+// Keep the satellite tiles under the trails on the phone (zoom 13–16, about 100 small images, once a week), so the
+// groomed-trails map still draws with no signal out on the trails. The service worker keeps them.
+function saveTilesFor(pts){
+  try{ if(!navigator.onLine || navigator.connection?.saveData || Date.now() - (store.get("tilesAt", 0)) < 7*864e5 || !pts.length) return; store.set("tilesAt", Date.now());
+    const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), n = Math.max(...la), s = Math.min(...la), e = Math.max(...lo), w = Math.min(...lo);
+    const tx = (lo, z) => Math.floor((lo + 180)/360*2**z), ty = (la, z) => { const r = la*Math.PI/180; return Math.floor((1 - Math.log(Math.tan(r) + 1/Math.cos(r))/Math.PI)/2*2**z); };
+    const urls = []; for(let z = 13; z <= 16; z++) for(let x = tx(w, z); x <= tx(e, z); x++) for(let y = ty(n, z); y <= ty(s, z); y++) urls.push(SAT_TILES.replace("{z}", z).replace("{x}", x).replace("{y}", y));
+    if(urls.length > 260) return;
+    let i = 0; const next = () => { if(i >= urls.length) return; fetch(urls[i++], {mode: "no-cors"}).catch(() => {}).finally(() => setTimeout(next, 60)); }; setTimeout(next, 3000);
+  }catch(e){}
+}
 async function renderGroomMap(D){
   const el = $("#grMap"); if(!el) return; const L0 = S.loc;
   const rep = new Map((D.all||[]).map(t => [gmNorm(t.name), t]));
@@ -3570,6 +3597,7 @@ async function renderGroomMap(D){
     pl.bindPopup(`<b>${esc(r.name || "Trail")}</b><br>${t?.groom? `${esc(t.groom.replace(/ And /g," & "))}${t.updated? ` · ${grWhen(t.updated)}` : ""}` : "Not marked groomed"}`);
     all.push(...r.pts); }));
   const fit = () => { if(m !== grMapObj || !el.isConnected || !m._mapPane) return; try{ m.invalidateSize(); m.fitBounds(L.latLngBounds(all), {padding:[16,16]}); }catch(e){} };
+  saveTilesFor(all);
   fit(); setTimeout(fit, 250); if("ResizeObserver" in window){ const ro = new ResizeObserver(() => { if(!el.isConnected) return ro.disconnect(); fit(); ro.disconnect(); }); ro.observe(el); }
   // the trail most recently marked groomed, unless the report updated everything at once
   const recent = (D.all||[]).filter(t => t.groom && t.updated).sort((a,b) => b.updated - a.updated), last = $("#grLast");
@@ -3728,6 +3756,10 @@ async function renderCamLapse(o){
   sl.oninput = () => { warmUp(); clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; show(+sl.value); };
   pl.onclick = () => { warmUp(); if(timer){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } if(i >= F.length-1) show(0); pl.innerHTML = PAUSE_SVG;
     timer = setInterval(()=>{ if(i >= F.length-1){ clearInterval(timer); timer=null; pl.innerHTML = PLAY_SVG; return; } show(i+1); }, 350); };
+  // the snow stake plays its last 24 hours once on its own when it comes into view (once a visit; not on Save-Data or reduced motion)
+  if(o.p === "stake" && !S.stakeAuto && "IntersectionObserver" in window && !navigator.connection?.saveData && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const io = new IntersectionObserver(es => { if(es[0].isIntersecting && !S.stakeAuto && !timer && card.isConnected){ S.stakeAuto = 1; io.disconnect(); setTimeout(() => { if(!timer) pl.onclick(); }, 400); } }, {threshold: 0.6});
+    io.observe(card); }
 }
 
 /* ================= Free "pro" extras: NWS meteorologists, warnings, top/mid/bottom table, cloud base ================= */
@@ -5890,7 +5922,8 @@ function renderStormMini(){
     let tr = store.get(key, []).filter(x => now - x.t < 5*86400e3 && isNum(x.v));
     if(tr.length && Math.abs(Date.parse(tr.at(-1).a + ":00Z") - Date.parse(arrIso + ":00Z")) > 36*3600e3) tr = [];   // a different storm now
     const prev = [...tr].reverse().find(x => now - x.t >= 45*60e3);
-    if(!tr.length || now - tr.at(-1).t >= 45*60e3) tr.push({t: now, v: +st.tot.toFixed(2), a: arrIso}); else tr[tr.length - 1] = {...tr.at(-1), v: +st.tot.toFixed(2), a: arrIso};
+    let slNow = Infinity; for(let i = st.a; i <= st.b; i++){ const c = C.cons[i]; if(c && c.P > 0.2 && isNum(c.sl)) slNow = Math.min(slNow, c.sl); } slNow = isFinite(slNow)? Math.round(slNow) : null;
+    if(!tr.length || now - tr.at(-1).t >= 45*60e3) tr.push({t: now, v: +st.tot.toFixed(2), a: arrIso, sl: slNow}); else tr[tr.length - 1] = {...tr.at(-1), v: +st.tot.toFixed(2), a: arrIso, sl: slNow};
     tr = tr.slice(-12); store.set(key, tr);
     const ago = t => { const d = new Date(t), td = new Date(); const same = d.toDateString() === td.toDateString(), y = new Date(td - 86400e3).toDateString() === d.toDateString();
       return same? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" AM","am").replace(" PM","pm") : y? "yesterday" : d.toLocaleDateString([], {weekday:"short"}); };
@@ -5903,7 +5936,12 @@ function renderStormMini(){
       if(Math.abs(v1 - v0) >= Math.max(2, v0*0.25)) grew = `<span class="sm-lk ${v1 > v0? "up" : "dn"}">${v1 > v0? "Grew" : "Shrank"} ${dks.slice(-4).map(k => `${dow(k)} ${f(sd.d[k])}`).join(" → ")}</span>`; }
     let look = "";
     if(prev){ const dd = st.tot - prev.v, big = Math.abs(dd) >= Math.max(1, prev.v*0.1);
-      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : ""; }
+      // why it moved, in plain words: timing and how cold (the snow level) are the two things that swing totals most
+      const why = []; if(big){ const sh = (Date.parse(arrIso + ":00Z") - Date.parse((prev.a || arrIso) + ":00Z"))/36e5;
+        if(Math.abs(sh) >= 2) why.push(`arrives ${Math.round(Math.abs(sh))} h ${sh < 0? "earlier" : "later"}`);
+        if(isNum(prev.sl) && isNum(slNow) && Math.abs(slNow - prev.sl) >= 150) why.push(slNow < prev.sl? "colder" : "warmer");
+        if(!why.length) why.push(dd > 0? "wetter models" : "drier models"); }
+      look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span><small class="sm-why">${why.join(", ")}</small>` : ""; }
     const spark = tr.length >= 3? (() => { const v = tr.map(x => x.v), mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1, w = 64, h = 20;
       const pts = v.map((x, j) => [(j/(v.length - 1))*w, h - 3 - (x - mn)/r*(h - 6)]);
       return `<svg class="sm-sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="How the forecast changed"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.4" fill="currentColor"/></svg>`; })() : "";

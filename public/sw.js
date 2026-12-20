@@ -4,6 +4,13 @@ const TRAILMAPS = "sl-trailmaps";   // official trail maps the user chose to dow
 const SHELL = ["/", "/index.html", "/app.js?v=__APPV__", "/more.js?v=__APPV__", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest", "/fonts/inter.woff2", "/fonts/space-grotesk.woff2"];
 const WEATHER = /(^|\.)open-meteo\.com$/;
 const STATIC_CDN = /(cdnjs\.cloudflare\.com)$/;
+const TILES = "sl-tiles";   // satellite tiles under the groomed-trails map, kept across app updates so it works with no signal
+const TILE_HOST = /(^|\.)arcgisonline\.com$/;
+async function tileCache(req) {
+  const c = await caches.open(TILES), hit = await c.match(req); if (hit) return hit;
+  const r = await fetch(req); if (r && (r.ok || r.type === "opaque")) { c.put(req, r.clone()).then(async () => { const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - 600))) await c.delete(k); }).catch(() => {}); }
+  return r;
+}
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith("snowline-")).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -58,6 +65,7 @@ self.addEventListener("fetch", (e) => {
   }
   if (WEATHER.test(u.hostname)) { e.respondWith(networkFirst(req, 15000)); return; }
   if (STATIC_CDN.test(u.hostname)) { e.respondWith(cacheFirst(req)); return; }
+  if (TILE_HOST.test(u.hostname) && /\/tile\//.test(u.pathname)) { e.respondWith(tileCache(req)); return; }
 });
 
 self.addEventListener("push", (e) => {
