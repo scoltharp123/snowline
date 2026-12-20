@@ -1449,6 +1449,11 @@ details.al-more[open]>summary::after{transform:rotate(90deg)}
 /* groomer map: Nordic Pulse's page laid out 20% bigger, then shown at 83%, so their logo and timestamp come out smaller
    while the map re-fits the trails to the same space. Nothing of theirs is cropped or hidden. */
 .npl iframe{width:120%!important;height:120%!important;transform:scale(.8333);transform-origin:0 0}
+
+/* groomer map, awake: zoom and pan in place; a Done chip puts it back */
+.npl.live{cursor:auto;border-color:var(--glacier)}.npl.live iframe{pointer-events:auto}
+.npl-done{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:3;border:0;border-radius:999px;padding:7px 14px;font:600 13px/1 inherit;background:var(--glacier);color:#04121f;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.npl.live .npl-done{display:block}
 </style>
 </head>
 <body>

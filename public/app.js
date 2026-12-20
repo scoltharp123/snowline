@@ -3402,7 +3402,13 @@ function wireNP(root){
   root.querySelectorAll(".np-tile").forEach(b => { b.onclick = () => npOpen(b.dataset.np); });
   root.querySelectorAll("[data-npgo]").forEach(b => b.onclick = e => { if(e.target.closest("a")) return; npOpen(b.dataset.npgo); });
   root.querySelectorAll(".npl").forEach(el => {
-    const go = () => npOpen(el.dataset.npn); el.onclick = go; el.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
+    // one tap wakes the map right here (pinch to zoom, drag to pan); "Done" or scrolling it away puts it back to sleep so the
+    // page scrolls normally. "Explore ›" below still opens it full screen.
+    const wake = () => { if(el.classList.contains("live") || !el.classList.contains("ok")) return; el.classList.add("live");
+      if(!el.querySelector(".npl-done")){ const d = document.createElement("button"); d.type = "button"; d.className = "npl-done"; d.textContent = "Done";
+        d.onclick = e => { e.stopPropagation(); el.classList.remove("live"); }; el.appendChild(d); }
+      const io = new IntersectionObserver(es => { if(!es[0].isIntersecting){ el.classList.remove("live"); io.disconnect(); } }, {threshold: 0.2}); io.observe(el); };
+    const go = () => el.classList.contains("ok")? wake() : npOpen(el.dataset.npn); el.onclick = go; el.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
     const fr = el.querySelector("iframe"), load = () => { if(fr.src) return; fr.src = fr.dataset.src;
       const t = setTimeout(() => { if(!el.classList.contains("ok")) el.classList.add("slow"); }, 15000);
       fr.onload = () => { clearTimeout(t); el.classList.remove("slow"); el.classList.add("ok"); }; };
