@@ -718,7 +718,7 @@ function render(){
   <div class="folds">
   ${!isAlp() && !groomTop()? grp("f-groom", "Grooming", `<section class="card" id="groomCard" hidden></section>`) : ""}
   ${grp("f-hour", "Hourly", `<section class="card" id="hourCard"><div class="card-h"><h2>Hourly Forecast${tipI("hourly")}</h2><span class="muted">${fmtEl(e)}</span></div><div class="hs" id="hourStrip"></div><button class="link" id="toDetailed">Detailed hourly forecast</button></section>`)}
-  ${grp("f-daily", "Daily", `<section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>`)}
+  ${grp("f-daily", "Daily", `<section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 ›</button></section>`)}
   ${grp("f-cams", "Cams", `<section class="card" id="camCard"></section>`)}
   </div>
   <details class="more-all" id="moreAll"${S.moreOpen? " open" : ""}><summary><span>More for this spot</span><small>${isAlp()? "Trail maps · plan · elevations · season · accuracy" : "Trail maps · plan · season · wax · accuracy"}</small></summary>
@@ -1996,6 +1996,7 @@ const AVY = {1:["Low","#50b848"],2:["Moderate","#fff200"],3:["Considerable","#f7
 /* ================= Maps ================= */
 let bigMap, gridLayer, radarLayers = [], radarTimer, avyLayer, mapLegend;
 function initBigMap(){
+  if(!(window.L && window.L.map)){ needMap().then(()=>{ if(S.view==="maps") initBigMap(); }, ()=>{}); return; }
   if(!bigMap){
     bigMap = L.map("bigmap", {zoomControl:true, maxZoom:16}).setView([S.loc?.lat||44, S.loc?.lon||-121.6], 9);
     bigMapChrome();
