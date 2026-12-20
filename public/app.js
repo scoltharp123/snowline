@@ -1352,7 +1352,10 @@ function weekHTML(C, SIM){
   // group runs of the same weather (snow and mix together count as one storm)
   const grp = x => x.kind === "mix" ? "snow" : x.kind;
   const runs = []; for(const x of day){ const r = runs.at(-1); if(r && grp(r.xs[0]) === grp(x)) r.xs.push(x); else runs.push({ xs:[x] }); }
-  const when = xs => { const a = xs[0], b = xs.at(-1), nm = x => x.k === 0? "Today" : x.k === 1? "Tomorrow" : dow(x.d); return xs.length === 1? nm(a) : `${a.k === 0? "Today" : dow(a.d)}–${dow(b.d)}`; };
+  // names follow the calendar: before 6am the first snow day is still yesterday's, so it reads "Overnight", not "Today"
+  const tdS = todayStr(), tmS = dateAdd(tdS, 1), nm = x => x.d === tdS? "Today" : x.d === tmS? "Tomorrow" : x.d < tdS? "Overnight" : dow(x.d);
+  const when = xs => { const a = xs[0], b = xs.at(-1); if(xs.length === 1) return nm(a);
+    const A = a.d <= tdS? "Today" : dow(a.d), B = b.d <= tdS? "Today" : dow(b.d); return A === B? A : `${A}–${B}`; };   // the overnight hours before 6am count as today
   const amt = snowRangeTxt;
   const lines = [];
   for(const r of runs){
@@ -1392,7 +1395,7 @@ function weekHTML(C, SIM){
   // The best day to go: the best 3-hour ski window in the next week, by the same score as the hourly chart
   let best = null;
   if(SIM) for(const x of day){ const ds = daySummary(C, SIM, x.d); if(ds?.best && (!best || ds.best.avg > best.b.avg + 0.2)) best = { x, b: ds.best }; }
-  const bestHTML = best ? `<div class="wk-best"><span class="wk-star">★</span><span><b>Best: ${best.x.k === 0? "Today" : best.x.k === 1? "Tomorrow" : dow(best.x.d)} ${hl(best.b.from)}–${hl(best.b.to)}</b>${tipI("best")}</span></div>` : "";
+  const bestHTML = best ? `<div class="wk-best"><span class="wk-star">★</span><span><b>Best: ${best.x.d === todayStr()? "Today" : best.x.d === dateAdd(todayStr(),1)? "Tomorrow" : dow(best.x.d)} ${hl(best.b.from)}–${hl(best.b.to)}</b>${tipI("best")}</span></div>` : "";
   // beyond the week: one honest line about the pattern
   const lrIdx = C.consDays.slice(N, 15).findIndex(d => d.n && d.day + d.night >= 1);
   const lr = C.consDays.slice(N, 15).reduce((a, d) => a + (d.n? d.day + d.night : 0), 0);
