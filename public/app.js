@@ -692,6 +692,7 @@ function render(){
   </section>
   ${verdict? "" : `<div id="ncStrip"></div>`}
   <i id="stormMiniHome" hidden></i><div id="stormMini"></div>
+  ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card stake-top" id="stakeCard"></section>`:""}
   ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
   ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
@@ -709,7 +710,6 @@ function render(){
   <details class="more-all" id="moreAll"${S.moreOpen? " open" : ""}><summary><span>More for this spot</span><small>${isAlp()? "Mountain report · plan · storm · season · models" : "Report · plan · storm · season · wax · models"}</small></summary>
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
     <section class="card" id="reportCard"></section>
-    ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card" id="stakeCard"></section>`:""}
     <section class="card" id="tmCard"></section>
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}`)}
   ${grp("g-plan", "Plan your day", `<section class="card" id="workCard"></section><section class="card" id="roadCard"></section>
@@ -1348,7 +1348,7 @@ function weekHTML(C, SIM){
     rain /= 25.4;
     const kind = snow >= 0.5 ? (rain >= 0.15 ? "mix" : "snow") : rain >= 0.1 ? "rain" : snow >= 0.2 ? "flurry" : "dry";   // 0.5″ rounds to 1″ on the bars, so it counts as a snow day here too
     return { d, k, snow, mv, rain, slMin, slMax, wet, kind, tmax: cd.tmaxD ?? cd.tmax };
-  });
+  }).filter(x => !(x.d < todayStr() && (x.kind === "dry" || x.kind === "flurry")));   // the last dry hours before 6am aren't worth a row
   // group runs of the same weather (snow and mix together count as one storm)
   const grp = x => x.kind === "mix" ? "snow" : x.kind;
   const runs = []; for(const x of day){ const r = runs.at(-1); if(r && grp(r.xs[0]) === grp(x)) r.xs.push(x); else runs.push({ xs:[x] }); }
@@ -3128,7 +3128,7 @@ function favRowRender(){
   const card0 = f => { const x = facts[f.name], on = f.name === S.loc?.name, when = x?.d && x.d !== todayStr()? "tmrw" : "today";
     return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}">
       <span class="b3-n">${BIG3_SHORT[f.name] || esc(dispName(f.name))}</span>
-      <span class="b3-r"><span class="b3-s${x && x.snow3 >= 0.5? " sn" : ""}">${x? (x.snow3 >= 0.5? `<i>❄</i>${fmtSnow(x.snow3, 0)} <small>by ${b3By()}</small>` : `<small>Dry thru ${b3By()}</small>`) : `<small>updating</small>`}</span></span>
+      <span class="b3-r"><span class="b3-s${x && x.snow3 >= 0.5? " sn" : ""}">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>by ${b3By()}</small>` : `<small>Dry thru ${b3By()}</small>`) : `<small>updating</small>`}</span></span>
       </button>`; };
   const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
   el.innerHTML = `<div class="b3-row">${big.map(card).join("")}${P.filter(f=>!BIG3.includes(f.name)).map(card).join("")}<button class="b3 b3-add" data-add aria-label="Find or add a spot"><span class="b3-n">More spots</span><span class="b3-r"><span class="b3-s">${ico(ICONS.map || ICONS.search, 18)}</span></span></button></div>${`<div class="b3-more" hidden>`}`;
@@ -3647,7 +3647,7 @@ function newBy(j, t){ const ts = Object.keys(j.depth || {}).map(Number).sort((a,
   const v = ts.map(x => j.depth[x]), s = v.map((_, i) => { const w = v.slice(Math.max(0,i-1), i+2).sort((a,b)=>a-b); return w[Math.floor(w.length/2)]; });
   let lo = s[0], best = 0; for(const x of s){ lo = Math.min(lo, x); best = Math.max(best, x - lo); } return best; }
 async function renderLapseHero(){
-  let el = $("#lapseHero"); if(!el) return; if(!hasStake()){ el.innerHTML = ""; return; }
+  let el = $("#lapseHero"); if(!el) return; if(!hasStake() || $("#stakeCard")){ el.innerHTML = ""; return; }
   const L0 = S.loc; let j; try{ j = await stakeData(); }catch(e){ return; } if(S.loc !== L0) return; el = $("#lapseHero"); if(!el) return;   // the card may have redrawn while waiting
   const F = nightFrames(j), n = j.night?.new || 0, hr = new Date().getHours();
   if(!F || n < 2 || hr < 5 || hr > 15){ el.innerHTML = ""; return; }   // after a real snowy night, in the morning and midday
@@ -3678,6 +3678,9 @@ async function renderCamLapse(o){
   const card = $("#"+o.card); if(!card) return;
   if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>${o.title}</h2><span class="muted">${o.sub}</span></div><div id="${o.p}Box"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
   let j; try{ j = o.q? await api("/stake" + o.q) : await stakeData(); }catch(e){ card.remove(); return; }
+  if(o.p === "stake"){ const t6 = new Date(); t6.setHours(6, 0, 0, 0); if(Date.now() < t6) t6.setDate(t6.getDate() - 1);
+    const n = newBy({...j, night: {from: +t6 + 3600e3}}, Date.now()), sub = card.querySelector(".card-h .muted");
+    if(sub && n >= 0.5) sub.innerHTML = `<b class="stk-new">+${fmtSnow(n, 0)}</b> since ${t6.getDate() === new Date().getDate()? "6am" : "6am yesterday"}`; }
   const F = j.frames || []; if(F.length < 3){ $("#"+o.p+"Box").innerHTML = `<p class="muted">Snowline saves this camera's picture every 30 minutes. The time-lapse fills in over the first few hours.</p>`; return; }
   let i = F.length-1, timer = null;
   const box = $("#"+o.p+"Box");
