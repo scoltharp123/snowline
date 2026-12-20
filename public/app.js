@@ -650,7 +650,7 @@ function render(){
       // Conditions, not a verdict: what the surface will be, and the facts that shape the day. No score, no "go".
       const wet = rain >= 2, gale = gust >= 72, cd = C.consDays[C.days.indexOf(d)] || {}, hi = (() => {   // today: the warmest of the daylight still ahead, not a reading from before dawn
         if(d !== todayStr()) return isNum(cd.tmaxD)? cd.tmaxD : null;
-        const T = C.time.map((t, i) => i >= C.nowIdx && t.slice(0, 10) === d && +t.slice(11, 13) >= 8 && +t.slice(11, 13) <= 17? C.cons[i]?.T : null).filter(isNum);
+        const T = C.time.map((t, i) => i >= C.nowIdx && t.slice(0, 10) === d && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 17? C.cons[i]?.T : null).filter(isNum);
         return T.length? Math.max(...T) : isNum(cd.tmaxD)? cd.tmaxD : null; })();
       const cap = t => t? t[0].toUpperCase() + t.slice(1) : t;
       // the headline is the weather, never a guess at the snow surface (Bachelor's report says what the snow is like)
@@ -729,7 +729,7 @@ function render(){
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}`)}
   ${grp("g-plan", "Plan your day", `<section class="card" id="workCard"></section><section class="card" id="roadCard"></section>
     ${S.loc?.name === "Birkie Trail (Cable, WI)"? `<section class="card" id="birkiePanel"></section>`:""}`)}
-  ${grp("g-storm", "Elevations", `<section class="card" id="elevCard"></section><section class="card" id="afdCard" hidden></section>`)}
+  ${S.mode==="skate" || S.mode==="classic"? `<section class="card" id="afdCard" hidden></section>` : grp("g-storm", "Elevations", `<section class="card" id="elevCard"></section><section class="card" id="afdCard" hidden></section>`)}
   ${grp("g-season", "Season so far", `<section class="card" id="seasonCard"></section>`)}
   ${grp("g-acc", "Forecasters & accuracy", `<section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
     <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card acc-links"><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
@@ -2937,7 +2937,7 @@ function nordicBriefHTML(C){
   for(let k = i0; k < Math.min(C.time.length, i0 + 40); k++){ const h = H(k), t = T(k); if(!isNum(t) || D(k) !== dayD || h < 7 || h > 17) continue; if(thaw == null && t > 0.5) thaw = h; peak = peak == null? t : Math.max(peak, t); }
   const rows = [];
   if(isNum(lo)) rows.push([late? "Tonight" : "Last night", lo <= -1? `${late? "Freezes" : "Refroze"} · low ${fmtT(lo)}` : lo <= 0.5? `${late? "Barely freezes" : "Barely froze"} · low ${fmtT(lo)}` : `No refreeze · low ${fmtT(lo)}`]);
-  if(isNum(peak)) rows.push([late? "Tomorrow" : "Today", peak <= 0? `Stays below freezing · high ${fmtT(peak)}` : thaw != null? `Softens around ${hl(thaw)} · high ${fmtT(peak)}` : `High ${fmtT(peak)}`]);
+  if(isNum(peak)) rows.push([late? "Tomorrow" : "Today", peak <= 0? `Stays below freezing` : thaw != null? `Softens around ${hl(thaw)}` : `Right around freezing`]);   // the high is in the card's headline
   if(!rows.length) return "";
   return `<div class="nb">${rows.map(([k, v]) => `<div class="nb-r"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
 }
@@ -3416,6 +3416,7 @@ function wireNP(root){
 function mxGroomLine(){ const m = new Date().getMonth(); return (m===11 || m<=2)? "7 days a week through March" : "Daily Dec–Mar, snow permitting"; }
 function renderMeissner(){
   const el = $("#mxCard"); if(!el || !S.loc) return; const M = extrasFor(S.loc).mx; if(!M) return;
+  if(!(M.stations||[]).some(x => !x.error) && !M.cam){ el.remove(); return; }   // nothing reporting: no empty card
   const ago2 = s => { const m = String(s).match(/(\d+)\/(\d+)\/(\d{4})\s+(\d+):(\d+)\s*([ap])m/i); let ms = m? new Date(+m[3], m[1]-1, +m[2], (+m[4]%12)+(m[6].toLowerCase()==="p"?12:0), +m[5]).getTime() : Date.parse(s); return isFinite(ms)? ago(ms) : s; };
   const tF = v => v==null? "—" : imp()? `${Math.round(v)}°` : `${Math.round((v-32)*5/9)}°`, wnd = v => v==null? "—" : imp()? `${Math.round(v)}` : `${Math.round(v*1.609)}`;
   const spark = sr => { if(!sr || sr.length < 4) return ""; const v = sr.map(r=>r[1]), lo = Math.min(...v), hi = Math.max(...v), W = 110, H = 28;
@@ -3482,7 +3483,8 @@ const GROOM_SPOTS = ["Mt. Bachelor, OR", "Mt. Bachelor Nordic Center, OR", "Meis
 // Nordic: grooming one tap from the top. Bachelor's own trail count when it's posted; Nordic Pulse's live map always.
 function renderGrLine(){ const el = $("#grLine"); if(!el || !S.loc) return;
   if(isAlp()){ el.innerHTML = S.mode==="alpine"? liftLineHTML(extrasFor(S.loc).groom?.lifts) : ""; const b = el.querySelector("button"); if(b) b.onclick = () => revealCard("groomCard", "details.nb"); return; }
-  if(groomTop()){ const D = extrasFor(S.loc).groom?.nordic, bach = S.loc.name.startsWith("Mt. Bachelor");
+  if(groomTop()){ el.innerHTML = ""; return; }   // the Grooming card sits right below the Today card: no second line saying the same
+  if(false){ const D = extrasFor(S.loc).groom?.nordic, bach = S.loc.name.startsWith("Mt. Bachelor");
     const fresh = D?.latest && new Date(D.latest).toDateString() === new Date().toDateString();
     // Bachelor Nordic posts grooming on Nordic Pulse; its own trail feed often isn't updated, so an empty feed means
     // "not posted there", never "not groomed".
