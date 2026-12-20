@@ -648,7 +648,10 @@ function render(){
     if(x){ const sc = x.best.avg, when = `${hl(x.best.from)}–${hl(x.best.to)}`, lab = x.best.sim.label.toLowerCase(), who = vk? "Tomorrow" : "Today";
       let rain = 0, gust = 0; for(let h=8; h<=16; h++){ const q = at(C,SIM,d,h); if(q?.c){ if(q.c.P>0.2 && (q.c.frac??1)<0.5) rain += q.c.P; gust = Math.max(gust, q.c.G||0); } }
       // Conditions, not a verdict: what the surface will be, and the facts that shape the day. No score, no "go".
-      const wet = rain >= 2, gale = gust >= 72, cd = C.consDays[C.days.indexOf(d)] || {}, hi = isNum(cd.tmaxD)? cd.tmaxD : null;
+      const wet = rain >= 2, gale = gust >= 72, cd = C.consDays[C.days.indexOf(d)] || {}, hi = (() => {   // today: the warmest of the daylight still ahead, not a reading from before dawn
+        if(d !== todayStr()) return isNum(cd.tmaxD)? cd.tmaxD : null;
+        const T = C.time.map((t, i) => i >= C.nowIdx && t.slice(0, 10) === d && +t.slice(11, 13) >= 8 && +t.slice(11, 13) <= 17? C.cons[i]?.T : null).filter(isNum);
+        return T.length? Math.max(...T) : isNum(cd.tmaxD)? cd.tmaxD : null; })();
       const cap = t => t? t[0].toUpperCase() + t.slice(1) : t;
       // the headline is the weather, never a guess at the snow surface (Bachelor's report says what the snow is like)
       const head = wet? `Rain at ${fmtEl(e)}` : gale? `Windy ${who.toLowerCase()}` : daySky(C, d);
@@ -725,12 +728,12 @@ function render(){
     <section class="card" id="tmCard"></section>
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}`)}
   ${grp("g-plan", "Plan your day", `<section class="card" id="workCard"></section><section class="card" id="roadCard"></section>
-    ${S.mode==="skate"? `<section class="card" id="birkiePanel"></section>`:""}`)}
+    ${S.loc?.name === "Birkie Trail (Cable, WI)"? `<section class="card" id="birkiePanel"></section>`:""}`)}
   ${grp("g-storm", "Elevations", `<section class="card" id="elevCard"></section><section class="card" id="afdCard" hidden></section>`)}
   ${grp("g-season", "Season so far", `<section class="card" id="seasonCard"></section>`)}
   ${grp("g-acc", "Forecasters & accuracy", `<section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
     <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card acc-links"><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
-  ${SECTIONS.filter(s=>!s.nordic || !isAlp()).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
+  ${SECTIONS.filter(s=>(!s.nordic || !isAlp()) && !(s.id==="avy" && (S.mode==="skate" || S.mode==="classic"))).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   </details>
   <div class="promise"><b>Free · no ads · no account</b> · <a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Tip ☕</a></div>
   <div class="foot-l">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How it works</a> · <button class="link fb-link" id="fbOpen">Tell us</button></div>`;
@@ -755,7 +758,7 @@ function render(){
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
   if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); try{ renderStormLog(); }catch(e){} renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
-  if(S.mode==="skate") renderBirkie();
+  if(S.loc?.name === "Birkie Trail (Cable, WI)") renderBirkie();   // race mode only on the Birkie's own page
   const ensT = ensWindowTotals(C, N), LR = ensT.length? likelyRange(ensT, winTot) : null; const lo = LR? LR[0] : Math.min(...modelTots), hi = LR? LR[1] : Math.max(...modelTots);
   renderDisc(C, e, winTot, lo, hi, modelTots, SIM);
   renderReport(); renderStorm(C, SIM, e);
@@ -1449,7 +1452,7 @@ function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
     parts.push(`<p><b>Dry stretch.</b> Models show little or no snow at ${fmtEl(e)} over the next ${N} days. ${nextStorm? `The next real chance shows up around <b>${dow(C.days[nextStorm.s])} ${md(C.days[nextStorm.s])}</b>, with about ${fmtSnow(nextStorm.tot)} in the consensus. That's far enough out that confidence is low.` : `Nothing significant shows up through the end of the 15-day window.`}</p>`);
   } else {
     const s0 = storms[0];
-    if(s0) parts.push(`<p><b>${s0.e>s0.s? `${dow(C.days[s0.s])}–${dow(C.days[s0.e])}`: dow(C.days[s0.s])+" "+md(C.days[s0.s])}:</b> the consensus brings about <b>${fmtSnow(s0.tot)}</b> to ${fmtEl(e)}. The ${N}-day consensus is ${fmtSnow(winTot)}, ${fmtSnow(lo)!==fmtSnow(hi)? `, likely ${fmtSnow(lo)}–${fmtSnow(hi)}` : ""}. ${conf.lvl==="hi"?"The models agree closely, so this is a solid forecast.":conf.lvl==="md"?"The models agree on the overall picture but differ on amounts.":"The models disagree a lot. Expect this forecast to change."}</p>`);
+    if(s0) parts.push(`<p><b>${s0.e>s0.s? `${dow(C.days[s0.s])}–${dow(C.days[s0.e])}`: dow(C.days[s0.s])+" "+md(C.days[s0.s])}:</b> the consensus brings about <b>${fmtSnow(s0.tot)}</b> to ${fmtEl(e)}. The ${N}-day consensus is ${fmtSnow(winTot)}${fmtSnow(lo)!==fmtSnow(hi)? `, likely ${fmtSnow(lo)}–${fmtSnow(hi)}` : ""}. ${conf.lvl==="hi"?"The models agree closely, so this is a solid forecast.":conf.lvl==="md"?"The models agree on the overall picture but differ on amounts.":"The models disagree a lot. Expect this forecast to change."}</p>`);
     // model extremes
     const ranked = Object.keys(D.models).filter(id=>S.enabled[id]).map(id=>({id, v:modelWindow(C,id,N)})).filter(x=>isNum(x.v)).sort((a,b)=>b.v-a.v);
     if(ranked.length>=3){ const nm = id=>MODELS.find(m=>m.id===id).name; parts.push(`<p><b>Model check:</b> ${nm(ranked[0].id)} is the most aggressive at ${fmtSnow(ranked[0].v)}; ${nm(ranked.at(-1).id)} is the lightest at ${fmtSnow(ranked.at(-1).v)}. ${D.models.ecmwf && isNum(modelWindow(C,"ecmwf",N))? `The ECMWF, usually the most skillful global model, has ${fmtSnow(modelWindow(C,"ecmwf",N))}.`:""}</p>`); }
@@ -3594,7 +3597,7 @@ function renderGroom(){
     ${npHere? npEmbed(S.loc.name) + (D.preseason && !shut? "" : `<div class="grp">From Mt. Bachelor</div>`) : ""}${npHere && D.preseason && !shut? "" : head2}${kinds? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${kinds}</div>` : ""}
     ${!nordic && !shut? liftsHTML(G.lifts) : ""}
     ${D.trails?.length? `<details class="nb" style="margin-top:8px"><summary>See groomed ${nordic? "trails" : "runs"}</summary><div class="list">${D.trails.map(x=>`<div class="li" style="min-height:38px"><span class="nm"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}${x.updated? " · "+ago(x.updated) : ""}</small></span></div>`).join("")}</div></details>` : ""}
-    ${R && !nordic? `<div class="grp">Resort snow report</div><div class="fr"><div><b class="num">${R.overnight ?? "—"}″</b><small>Overnight</small></div><div><b class="num">${R.h24 ?? "—"}″</b><small>24 hours</small></div><div><b class="num">${R.base ?? "—"}″</b><small>Base</small></div></div>
+    ${R && !nordic && !/^Mt\. Bachelor/.test(S.loc?.name||"")? `<div class="grp">Resort snow report</div><div class="fr"><div><b class="num">${R.overnight ?? "—"}″</b><small>Overnight</small></div><div><b class="num">${R.h24 ?? "—"}″</b><small>24 hours</small></div><div><b class="num">${R.base ?? "—"}″</b><small>Base</small></div></div>
       ${R.text && !fresh? `<p class="muted clamp3" style="margin:8px 0 0;font-size:13px">${esc(R.text)}</p>` : ""}` : ""}
 `;
   wireNP(card);
@@ -3694,7 +3697,7 @@ function renderStormLog(){
     <div class="lg-top"><div><b class="num">${fmtSnow(Z.total, 0)}</b><small>since ${day(Z.since)}</small></div>${Z.biggest? `<div><b class="num">${fmtSnow(Z.biggest.v, 0)}</b><small>biggest day · ${day(Z.biggest.d)}</small></div>` : ""}<div><b class="num">${Z.storms.length}</b><small>storm${Z.storms.length > 1? "s" : ""}</small></div></div>
     <div class="lg-l">${Z.storms.map(x => `<div class="lg-r"><span>${span(x)}${x.ongoing? ` <i class="lg-on">ongoing</i>` : ""}</span><b class="num">${fmtSnow(x.measured, 0)}</b><small>${x.snowline != null? `Snowline said ${fmtSnow(x.snowline, 0)}` : "&nbsp;"}</small></div>`).join("")}</div>`;
 }
-async function renderStakeCard(){ return renderCamLapse({card:"stakeCard", p:"stake", q:"", title:"Snow stake · last 24 h", sub: isAlp()? "Mt. Bachelor" : "West Village, by the Nordic Center", credit:"Mt. Bachelor's snow stake camera", alt:"Snow stake"}); }
+async function renderStakeCard(){ return renderCamLapse({card:"stakeCard", p:"stake", q:"", title:"Snow stake · last 24 h", sub: "West Village", credit:"Mt. Bachelor's snow stake camera", alt:"Snow stake"}); }
 // A 24-hour time-lapse card for a camera Snowline saves every 30 minutes (snow stake, Clearing Rock patio)
 async function renderCamLapse(o){
   const card = $("#"+o.card); if(!card) return;
