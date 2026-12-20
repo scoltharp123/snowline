@@ -50,6 +50,8 @@ export default async (req) => {
       seen.add(name); lifts.push({ name, rank: hit < 0 ? 99 : hit, ...x, hist });
     }
     lifts.sort((a, b) => a.rank - b.rank);
+    // the last 48 hours of plot depth (hour → inches), so the app can count snow since a storm began
+    if (plot) { try { const all = { ...(await readPlot()), ...h }, cut = Object.keys(all).sort().slice(-48); plot.hrs = cut.map(k => [k, all[k]]); } catch (e) {} }
     const pillow = await pillowNow();
     if (pillow && !pillow.error) { try { pillow.cmp = compareSensors(pillow, { ...(await readPlot()), ...h }); } catch (e) {} }   // same 24 h at both sensors  try { await logPillowDay(pillow); } catch (e) {}  try { await logPillowDays(await pillowSeries()); } catch (e) {}                                                   // the OSU snow pillow, when Synoptic access is set up
     return json({ lifts, plot, pillow: pillow && !pillow.error ? pillow : null, at: Date.now(), link: "https://www.mtbachelor.com/the-mountain/live-24-hour-weather/" }, { cache: 300 });

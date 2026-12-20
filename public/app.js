@@ -370,6 +370,8 @@ function computeAt(e){
     if(!ws) return null;
     return { frz:fz/ws, snow:s/ws, Te:te/ws, sl:sl/ws, slr:r/ws, P:P/ws, frac:fr/ws, W: ww? W/ww:null, G: ww? G/ww:null, CC: cw? cc/cw:null, SW: swW? sw/swW:null, RW: rwW? rw/rwW:null, RH: rhW? rh/rhW:null, WD: (wu||wv)? (Math.atan2(wu,wv)*180/Math.PI+360)%360 : null };
   });
+  // storm-type correction at Bachelor, future hours only (does nothing until a type has enough graded snowy days)
+  if(S.learnOn && !S.noStormFix) for(let i = nowIdx; i < cons.length; i++){ const c = cons[i]; if(c && c.snow > 0){ const f = stormFix(c); if(f !== 1) c.snow *= f; } }
   // days
   const startDate = periodOf(time[nowIdx])[0];
   const days = Array.from({length:15},(_,k)=>dateAdd(startDate,k));
@@ -421,6 +423,23 @@ function rawAt(id, t){
 function ensScale(v, center){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5 || !isNum(center)) return 1; const m = s[Math.floor(s.length/2)]; return m > 0.05? Math.min(1.6, Math.max(0.6, center/m)) : 1; }
 function likelyRange(v, center, lo=.2, hi=.8){ const s = v.filter(isNum).sort((a,b)=>a-b); if(s.length < 5) return null; const r = ensScale(s, center), q = p => s[Math.min(s.length-1, Math.floor(s.length*p))]*r;
   return [Math.min(center, q(lo)), Math.max(center, q(hi))]; }
+// A day's storm type at the snow plot, from that morning's forecast: warm (snow level within ~1,000 ft of the plot or
+// above it) or cold, and the flow it comes in on (southwest, northwest, other), each weighted by where the precipitation falls.
+// New snow in a run of hourly plot depths (same rule as the server): the biggest rise above the lowest point before it,
+// after a 3-hour median so one bad reading can't invent snow. Settling never counts as new snow.
+function plotNew(v){ v = v.filter(isNum); if(v.length < 2) return 0; const m = v.map((_, i) => { const w = v.slice(Math.max(0, i-1), i+2).sort((a,b)=>a-b); return w[Math.floor(w.length/2)]; });
+  let lo = m[0], best = 0; for(const x of m){ lo = Math.min(lo, x); best = Math.max(best, x - lo); } return Math.round(best*10)/10; }
+function stormType(Cp, d){
+  let P = 0, sl = 0, u = 0, v = 0;
+  Cp.time.forEach((t, i) => { const c = Cp.cons[i]; if(!c || !(c.P > 0) || periodOf(t)[0] !== d) return; P += c.P; if(isNum(c.sl)) sl += c.sl*c.P; if(isNum(c.WD)){ const r = c.WD*Math.PI/180; u += Math.sin(r)*c.P; v += Math.cos(r)*c.P; } });
+  if(P < 1) return null;
+  const warm = sl/P > PLOT_FT/FT - 300, dir = (Math.atan2(u, v)*180/Math.PI + 360) % 360;
+  return `${warm? "w" : "c"}-${dir >= 180 && dir < 260? "sw" : dir >= 260 || dir < 20? "nw" : "ot"}`;
+}
+// Storm-type correction, learned at the snow plot (see verify): only once a type has enough graded snowy days
+function stormFix(c){ if(!c || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return 1; const F = S.extras[S.loc.name]?.verify?.resort?.stormFix; if(!F) return 1;
+  const warm = isNum(c.sl) && c.sl > PLOT_FT/FT - 300, d = isNum(c.WD)? c.WD : null; if(d == null) return 1;
+  const k = `${warm? "w" : "c"}-${d >= 180 && d < 260? "sw" : d >= 260 || d < 20? "nw" : "ot"}`; return F[k]?.f || 1; }
 function windowTotal(daysArr, N, key){ let s=0; for(let k=0;k<N && k<daysArr.length;k++){ s += key? key(daysArr[k]) : daysArr[k]; } return s; }
 function modelWindow(C, id, N){
   const md = C.modelDays[id]; let s=0;
@@ -900,6 +919,7 @@ async function loadBachLive(L0){
     const now = Date.now(), L = (o.j?.lifts || []).filter(x => isNum(x.tC) && !(x.at && now - new Date(x.at) > 3*3600e3));
     if(L.length < 2 || S.loc !== L0 || !$("#rnLive")) return false;
     const P = o.j?.plot; setLiveT(L0.name, L.map(x => ({ft: BACH_FT[x.name], h: x.hist?.length? x.hist : []})));
+    if(P?.hrs?.length && $("#stormMini .sm-cd.now")) try{ renderStormMini(); }catch(e){}   // a live storm: now the plot can count what's fallen
     { const ef = (S.ctx?.e || 0)*FT, pick = L.filter(x => x.hist?.length >= 6 && BACH_FT[x.name]).sort((a,b)=>Math.abs(BACH_FT[a.name]-ef) - Math.abs(BACH_FT[b.name]-ef))[0];
       if(pick) renderTrend({label: pick.name, ft: BACH_FT[pick.name], hist: pick.hist}); }
     const t0 = L.map(x => x.at && new Date(x.at)).filter(d => d && !isNaN(d)).sort((a,b)=>b-a)[0];
@@ -918,6 +938,7 @@ async function loadLiveStn(){
   const el = $("#rnLive"), L0 = S.loc, st = LIVE_STN[L0?.name]; if(!el || !st) return;
   if(L0?.name === "Mt. Bachelor, OR" && await loadBachLive(L0)) return;
   const bf = /^Mt\. Bachelor/.test(L0?.name||"")? await bachFeed().catch(()=>null) : null;
+  if(bf?.j?.plot?.hrs?.length && $("#stormMini .sm-cd.now") && !$("#stormMini .sm-live")) try{ renderStormMini(); }catch(e){}
   const plot = bf?.j?.lifts?.find(x => x.name==="Snow plot" && x.hist?.length), PJ = bf?.j?.plot;
   try{
     let o = LIVE_C[st.id]; if(!o || Date.now() - o.at > 10*60e3){
@@ -2558,10 +2579,11 @@ function saveScore(loc){
     // The daily scoreboard: Snowline's forecast at the snow plot's height (~Base), in Snowline's own 6am–6am days,
     // saved the first time anyone opens Bachelor each day, then graded against the plot (and the pillow) once each day is over
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-plot-bachelor") !== issued){
-      const Cp = computeAt(PLOT_FT/FT), wat = {}; Cp.time.forEach((t,i)=>{ const c = Cp.cons[i]; if(c) { const [pd] = periodOf(t); wat[pd] = (wat[pd]||0) + (c.P||0)/25.4; } });
+      S.noStormFix = 1; let Cp; try{ Cp = computeAt(PLOT_FT/FT); } finally { S.noStormFix = 0; }   // graded before the storm-type correction, so it learns from the raw misses
+      const wat = {}; Cp.time.forEach((t,i)=>{ const c = Cp.cons[i]; if(c) { const [pd] = periodOf(t); wat[pd] = (wat[pd]||0) + (c.P||0)/25.4; } });
       const fp = Cp.days.slice(1, 4).map((d, k) => { const cd = Cp.consDays[k+1]; // the confidence label shown that morning rides along, so the accuracy page can check that "High" really is more reliable
         const conf = confidence(Object.keys(Cp.modelDays).map(id=>{ const m = Cp.modelDays[id][k+1]; return m && m.n >= m.exp*0.75? m.day + m.night : null; })).lvl;
-        return cd?.n >= 20? [d, Math.round((cd.day + cd.night)*10)/10, Math.round((wat[d]||0)*100)/100, conf] : null; }).filter(Boolean);
+        return cd?.n >= 20? [d, Math.round((cd.day + cd.night)*10)/10, Math.round((wat[d]||0)*100)/100, conf, stormType(Cp, d)] : null; }).filter(Boolean);
       if(fp.length) fetch(API+"/score", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({station:"plot:bachelor", issued, fc:fp})}).then(r=>{ if(r.ok) store.set("score-plot-bachelor", issued); }).catch(()=>{});
     }
     if(/^Mt\. Bachelor/.test(loc.name) && store.get("score-resort-bachelor2") !== issued){
@@ -3223,12 +3245,15 @@ function renderNowcast(){
   const n = ncAnalyze(c.m, c.off); const hard = r => r >= 1? "heavy" : r >= 0.4? "steady" : "light";
   let h = "";
   const line = (cls, ic, t, x) => `<div class="nc ${cls}"><div class="nc-i">${ic}</div><div class="nc-t">${t}${x? `<span class="nc-x"> · ${x}</span>` : ""}</div></div>`;
-  if(n?.state==="soon" && (n.totIn >= 0.3)) h = line("nc-soon", "❄️", `Snow in <b class="num" data-nc="${n.startMs}">${ncIn(n.startMs)}</b>`, n.totIn >= 0.5? `about ${fmtSnow(n.totIn, n.totIn<1?1:0)}${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : "");
+  if(n?.state==="soon" && (n.totIn >= 0.3)){   // when it starts (a countdown inside 90 min, the clock time after), when it's heaviest, how much by when
+    const far = n.startMs - Date.now() > 90*60e3, pk = n.peakRate >= 0.4 && n.peakMs > n.startMs + 30*60e3? `heaviest around ${ncClock(n.peakMs)}` : "";
+    const amt = n.totIn >= 0.5? `about ${fmtSnow(n.totIn, n.totIn<1?1:0)}${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : "";
+    h = line("nc-soon", "❄️", far? `Snow starts around <b class="num">${ncClock(n.startMs)}</b>` : `Snow in <b class="num" data-nc="${n.startMs}">${ncIn(n.startMs)}</b>`, [pk, amt].filter(Boolean).join(" · ")); }
   else if(n?.state==="now"){
     // Live storm tracker: what's measured so far (snow plot at Bachelor, the nearest snow sensor elsewhere, only when it's
     // near this elevation) + what's still coming + when it comes down hardest
     const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx.e*FT) <= 1500)? ob0 : null;
-    const fell = !document.querySelector(".storm-h") && ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}` : "";
+    const fell = !document.querySelector(".storm-h, .sm-live") && ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}` : "";
     const more = n.totIn >= 0.3? `${fmtSnow(n.totIn, n.totIn<1?1:0)} more${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : hard(n.nowRate);
     const peak = n.peakRate >= 0.4 && n.peakMs > Date.now() + 30*60e3 ? `heaviest around ${ncClock(n.peakMs)}` : "";
     h = `<div class="nc nc-now nc-live"><div class="nc-i">❄️</div><div class="nc-t"><span class="nc-live-h"><span class="nc-dot"></span>Snowing now</span><span class="nc-x">${[fell, more, peak].filter(Boolean).join(" · ")}</span></div></div>`;
@@ -5846,8 +5871,24 @@ function renderStormMini(){
     // flakes drift through the card once the storm is close
     const near = aNow <= 48, nFl = near? Math.min(16, 5 + Math.round(fxIn(st.tot))) : 0;
     const flakes = nFl && !matchMedia("(prefers-reduced-motion: reduce)").matches? `<span class="sm-fl" aria-hidden="true">${Array.from({length: nFl}, (_, j) => `<i style="left:${((j*37 + 11) % 100)}%;animation-delay:-${((j*1.7) % 6).toFixed(1)}s;animation-duration:${(5 + (j % 4)*1.3).toFixed(1)}s;opacity:${(0.35 + (j % 3)*0.2).toFixed(2)};font-size:${8 + (j % 3)*3}px">❄\uFE0E</i>`).join("")}</span>` : "";
-    el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
-      <div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>
+    // Storm Live (Bachelor spots, at the snow plot's height): once it's snowing, the card counts what the plot has
+    // measured since the storm began, the pace with what's still forecast, and what Snowline said before it started
+    const e0 = Math.round(S.ctx.e), preK = "stPre:" + S.loc.name;
+    if(cd) store.set(preK, {a: arrIso, v: +st.tot.toFixed(2), e: e0, t: now});
+    let liveH = "";
+    const P = LIVE_C.bach?.j?.plot;
+    if(!cd && /^Mt\. Bachelor/.test(S.loc.name) && P?.hrs?.length && Math.abs(S.ctx.e*FT - PLOT_FT) <= 600 && Date.now() - (P.at||0) < 3*3600e3){
+      let s0 = C.nowIdx, gap = 0;
+      for(let i = C.nowIdx - 1; i >= Math.max(0, C.nowIdx - 48); i--){ const c = C.cons[i]; if(c && (c.snow >= 0.05 || c.P >= 0.3)){ s0 = i; gap = 0; } else if(++gap > 6) break; }
+      const sk = C.time[s0].slice(0, 13), dep = P.hrs.filter(([k]) => k >= sk).map(([, d]) => d);
+      if(dep.length >= 3){
+        const so = plotNew(dep), pace = so + tot, pre = store.get(preK, null);
+        const preOk = pre && pre.e === e0 && Math.abs(Date.parse(pre.a + ":00Z") - Date.parse(C.time[s0] + ":00Z")) <= 8*3600e3;
+        liveH = `<div class="sm-h sm-live"><b class="num">${so < 0.5? "0″" : f(so)}</b><span>${so < 0.5? "just starting at the snow plot" : "so far at the snow plot"}<small>on pace for ${f(pace)}${preOk? ` · forecast was ${f(fxIn(pre.v))}` : ""}</small></span></div>`;
+      }
+    }
+    el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
+      ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
       ${look? `<div class="sm-lr">${look}${spark}</div>` : ""}
       <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>

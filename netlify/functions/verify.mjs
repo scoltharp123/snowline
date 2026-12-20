@@ -198,6 +198,17 @@ export default async (req) => {
         if (gps.length >= 3) { const ratio = gps.reduce((a, x) => a + x.measured, 0) / gps.reduce((a, x) => a + x.snowline, 0);
           plotFix = { fix: r2(clamp(1 + (ratio - 1) * Math.min(1, gps.length / 6), 0.75, 1.25)), storms: gps.length, ratio: r2(ratio) }; }
         if (plotFix) (resort ||= { name: "Mt. Bachelor" }).plotFix = plotFix;
+        // Storm-type learning: which kinds of storms Snowline runs high or low on at the plot (warm or cold for the plot,
+        // southwest or northwest flow), from the type saved with each morning's forecast. A type needs 5 graded snowy days;
+        // full weight at 12, never more than ±40%. The forecasts graded here are saved before this correction, so it can't chase itself.
+        try {
+          const fp = (await sc.get("fc-plot:bachelor", { type: "json" })) || {}, by = {};
+          for (const d of Object.keys(pd)) { const v = fp[minus(d, 1)]?.[d]; const t = v?.[3]; if (!v || !/^[wc]-(sw|nw|ot)$/.test(t || "")) continue;
+            if (!(v[0] >= 1 || pd[d] >= 1)) continue; const b = (by[t] ||= { m: 0, f: 0, n: 0 }); b.m += pd[d]; b.f += v[0]; b.n++; }
+          const fix = Object.fromEntries(Object.entries(by).filter(([, b]) => b.n >= 5 && b.f > 0.5).map(([t, b]) => [t, { f: r2(clamp(1 + (b.m / b.f - 1) * Math.min(1, b.n / 12), 0.6, 1.4)), n: b.n }]));
+          if (Object.keys(fix).length) (resort ||= { name: "Mt. Bachelor" }).stormFix = fix;
+          (resort ||= { name: "Mt. Bachelor" }).stormTypes = Object.fromEntries(Object.entries(by).map(([t, b]) => [t, b.n]));   // progress, for the accuracy page
+        } catch (e) {}
         // Which models have been right AT the snow plot, on snow (not just water at a SNOTEL): after 10 graded mornings each,
         // the closer models get more say in tomorrow's blend. Ratio to the average miss, eased in until 20 days, held to 0.5–2x.
         try {

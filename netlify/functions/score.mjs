@@ -20,6 +20,8 @@ export default async (req) => {
     if (!Array.isArray(r) || !isDate(r[0]) || r[0] <= issued) continue;
     const s = +r[1], w = +r[2]; if (!isFinite(s) || !isFinite(w) || s < 0 || s > 80 || w < 0 || w > 8) continue;
     day[r[0]] = [Math.round(s * 10) / 10, Math.round(w * 100) / 100]; if (["hi", "md", "lo", "na"].includes(r[3])) day[r[0]].push(r[3]);
+    // the storm's type that morning (warm or cold for the plot, southwest or northwest flow), so misses can be learned by type
+    if (/^[wc]-(sw|nw|ot)$/.test(r[4] || "")) { if (day[r[0]].length < 3) day[r[0]].push("na"); day[r[0]].push(r[4]); }
   }
   if (!Object.keys(day).length) return json({ error: "nothing to save" }, { status: 400 });
   const st = store("snowline-score"), key = `fc-${station}`, skey = `subs-${station}`;
@@ -39,7 +41,9 @@ export default async (req) => {
   for (const d of [...new Set(list.flatMap(x => Object.keys(x)))].sort()) {
     const rows = list.map(x => x[d]).filter(Boolean); if (!rows.length) continue;
     const r = [Math.round(med(rows.map(x => x[0])) * 10) / 10, Math.round(med(rows.map(x => x[1])) * 100) / 100];
-    const lab = rows.map(x => x[2]).filter(Boolean); if (lab.length) { const c = {}; lab.forEach(l => c[l] = (c[l] || 0) + 1); r.push(Object.entries(c).sort((p, q) => q[1] - p[1])[0][0]); }
+    const mode = a => { const c = {}; a.forEach(l => c[l] = (c[l] || 0) + 1); return Object.entries(c).sort((p, q) => q[1] - p[1])[0][0]; };
+    const lab = rows.map(x => x[2]).filter(Boolean); if (lab.length) r.push(mode(lab));
+    const typ = rows.map(x => x[3]).filter(Boolean); if (typ.length) { if (r.length < 3) r.push("na"); r.push(mode(typ)); }
     out[d] = r;
   }
   all[issued] = out;
