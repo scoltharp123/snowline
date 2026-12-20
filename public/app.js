@@ -494,6 +494,13 @@ const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW",
 const compass = deg => isNum(deg) ? COMPASS[Math.round(((deg%360)+360)%360/22.5)%16] : "";
 const PT = { get snow(){ return tk("precip-snow"); }, get mix(){ return tk("precip-mix"); }, get rain(){ return tk("precip-rain"); }, get none(){ return tk("text-3"); } };
 function ptype(c){ if(!c || !isNum(c.P) || c.P < 0.05) return "none"; const f = isNum(c.frac)? c.frac : 1; return f >= 0.85 ? "snow" : f <= 0.15 ? "rain" : "mix"; }
+function trimKey(){   // explain only what the chart actually shows: fewer pixels, same meaning
+  const c = document.getElementById("snowCard"); if(!c) return;
+  const fills = new Set([...c.querySelectorAll("rect.sb")].map(r => r.getAttribute("fill"))), qs = new Set([...c.querySelectorAll("rect[data-q]")].map(r => r.dataset.q));
+  c.querySelectorAll(".qkey [data-k]").forEach(e => { e.hidden = !fills.has(e.dataset.k); });
+  c.querySelectorAll(".qkey [data-kq]").forEach(e => { e.hidden = !qs.has(e.dataset.kq); });
+  c.querySelectorAll(".qkey .qk-i").forEach(g => { if(![...g.children].some(x => !x.hidden)){ g.hidden = true; if(g.previousElementSibling?.classList.contains("qk-t")) g.previousElementSibling.hidden = true; } });
+}
 function barColor(inch){ return inch >= 12 ? "#f39a44" : inch >= 6 ? "#a58bff" : "#3d8bfd"; }
 function skyKind(c){ const t = ptype(c); if(t!=="none" && c.P >= 0.1) return t; const cc = c?.CC; if(!isNum(cc)) return "clear"; return cc < 25 ? "clear" : cc < 70 ? "partly" : "cloudy"; }
 const SKY_TEXT = { clear:"Clear", partly:"Partly cloudy", cloudy:"Cloudy", snow:"Snow", rain:"Rain", mix:"Rain & snow" };
@@ -540,7 +547,7 @@ function snowBarsSVG(vals, dates, o={}){
   });
   let hh = top + H + 36;
   if(o.labels) dates.forEach((d,i)=>{ if(d) g += `<rect data-bd="${d}" x="${i*cw}" y="0" width="${cw}" height="${top+H+60}" fill="transparent" style="cursor:pointer"/>`; });
-  if(o.q){ o.q.forEach((sc,i)=>{ if(!isNum(sc)) return; g += `<rect x="${i*cw+8}" y="${hh+8}" width="${cw-16}" height="5" rx="2.5" style="fill:${dashColor(sc)}"/>`; }); hh += 18; }   // calm: only good days light up
+  if(o.q){ o.q.forEach((sc,i)=>{ if(!isNum(sc) || sc < 5) return; g += `<rect data-q="${sc>=8? "Epic" : sc>=6.5? "Great" : "Good"}" x="${i*cw+8}" y="${hh+8}" width="${cw-16}" height="5" rx="2.5" style="fill:${dashColor(sc)}"/>`; }); hh += 18; }   // calm: only good days light up
   // Past days sit to the left, off-screen at first: swipe right to see what already fell (OpenSnow-style).
   let pg = "";
   if(P){ const tot = past.reduce((s,p)=>s+(p.v||0),0), x1 = 4, x2 = off-4, xm = (x1+x2)/2;
@@ -692,8 +699,8 @@ function render(){
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
     <div id="trustLine"></div>
     ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), sun: bluebird(C), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
-    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mix</span>` : ""}${bluebird(C).slice(0,15).some(Boolean)? `<span><b class="qk-sun">☀\uFE0E</b>Sunny after</span>` : ""}</span>
-    ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
+    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span data-k="${barColor(7)}"><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span data-k="${barColor(13)}"><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mix</span>` : ""}${bluebird(C).slice(0,15).some(Boolean)? `<span><b class="qk-sun">☀\uFE0E</b>Sunny after</span>` : ""}</span>
+    ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span data-kq="${l}"><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
     <details class="dtl" id="dtl"${S.dtlOpen? " open" : ""}><summary><span>Details</span><small>Longer range · forecasters · elevations · charts</small></summary>
@@ -764,7 +771,7 @@ function render(){
   renderReport(); renderStorm(C, SIM, e);
   S.open.forEach(id=>{ if($("#sb-"+id)) renderSection(id); const g = document.querySelector(`details.gsec[data-sec="${id}"]`); if(g) g.querySelectorAll('[id^="sb-"]').forEach(x=>renderSection(x.id.slice(3))); });
   if($("#dhSheet").classList.contains("on")) renderSection("hourly");
-  renderAvy(); updateSeasonSummary();
+  renderAvy(); updateSeasonSummary(); trimKey();
   if((location.hash||'')==='#maps') initBigMap();
 }
 
@@ -981,7 +988,7 @@ function renderRightNow(C, SIM, e){
   const hr = +C.time[C.nowIdx].slice(11,13), sc = scoreOf(now);
   const t = todayStr(); const ts = daySummary(C,SIM,t) || daySummary(C,SIM,dateAdd(t,1)); const tsDay = daySummary(C,SIM,t)? "today" : "tomorrow";
   const lh = liftHold(c.RW, c.G); const W = !isAlp() ? wax(now, c) : null;
-  el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2><span class="muted">${fmtEl(e)}</span></div>
+  el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2></div>
     <div class="rn">
       <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}</div><div class="muted">Feels like ${fmtT(now.feels)}</div></div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}</div></div>
@@ -3536,7 +3543,7 @@ function renderGroomTop(card, G){
       ${D.latest? `<span class="gt-pill ${fresh? "ok" : old? "old" : ""}"><i></i>${old? "Not updated since " : ""}${grWhen(D.latest)}</span>` : ""}</div>
       ${kinds? `<div class="gt-k">${kinds}</div>` : ""}`;
     const T = (D.trails||[]), top = T.slice(0, 5);
-    const row = x => `<div class="gt-r"><span class="gt-t"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}</small></span><span class="gt-w">${x.updated? grWhen(x.updated) : ""}</span></div>`;
+    const row = x => `<div class="gt-r"><span class="gt-t"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}</small></span><span class="gt-w">${x.updated && grWhen(x.updated) !== grWhen(D.latest)? grWhen(x.updated) : ""}</span></div>`;
     list = `<div class="gt-l">${top.map(row).join("")}</div>${T.length > 5? `<details class="gt-more"><summary>All ${T.length} groomed trails</summary><div class="gt-l">${T.slice(5).map(row).join("")}</div></details>` : ""}`;
   } else if(bach && D && !D.groomed){
     // Not "not groomed": Bachelor Nordic reports grooming through Nordic Pulse, and its website trail feed is often left blank.
