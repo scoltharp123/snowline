@@ -2937,7 +2937,7 @@ function nordicBriefHTML(C){
   for(let k = i0; k < Math.min(C.time.length, i0 + 40); k++){ const h = H(k), t = T(k); if(!isNum(t) || D(k) !== dayD || h < 7 || h > 17) continue; if(thaw == null && t > 0.5) thaw = h; peak = peak == null? t : Math.max(peak, t); }
   const rows = [];
   if(isNum(lo)) rows.push([late? "Tonight" : "Last night", lo <= -1? `${late? "Freezes" : "Refroze"} · low ${fmtT(lo)}` : lo <= 0.5? `${late? "Barely freezes" : "Barely froze"} · low ${fmtT(lo)}` : `No refreeze · low ${fmtT(lo)}`]);
-  if(isNum(peak)) rows.push([late? "Tomorrow" : "Today", peak <= 0? `Stays below freezing` : thaw != null? `Softens around ${hl(thaw)}` : `Right around freezing`]);   // the high is in the card's headline
+  if(isNum(peak)) rows.push([late? "Tomorrow" : "Today", peak <= 0? `Stays below freezing` : thaw != null && (lo > 0.5 || (!late && thaw <= H(i0)))? (lo > 0.5? "Above freezing from the start" : "Above freezing now") : thaw != null? `Softens around ${hl(thaw)}` : `Right around freezing`]);   // no "softens at 10" after a night that never froze   // the high is in the card's headline
   if(!rows.length) return "";
   return `<div class="nb">${rows.map(([k, v]) => `<div class="nb-r"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
 }
