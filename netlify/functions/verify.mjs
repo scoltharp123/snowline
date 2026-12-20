@@ -219,6 +219,11 @@ export default async (req) => {
         } catch (e) {}
         if (pk.length) (resort ||= { name: "Mt. Bachelor" }).plot = { days: pk.length, since: pk[0], storms: stormsP.slice(0, 6), daily: Object.fromEntries(pk.slice(-7).map(d => [d, pd[d]])),
           record: gp.length ? { storms: gp.length, within: gp.filter(x => Math.abs(x.snowline - x.measured) <= Math.max(2, 0.25 * x.measured)).length, avgErr: r1(gp.reduce((a, x) => a + Math.abs(x.snowline - x.measured), 0) / gp.length) } : null };
+        // the season's storm log: every storm since Oct 1 at the plot (newest first), its biggest day, and the season's total
+        if (resort?.plot) { const y = +today.slice(0, 4) - (+today.slice(5, 7) < 8 ? 1 : 0), s0 = `${y}-10-01`;
+          const sd = pk.filter(d => d >= s0), big = sd.reduce((b, d) => pd[d] > (b ? pd[b] : 0) ? d : b, null);
+          resort.plot.season = { since: s0, total: r1(sd.reduce((a, d) => a + pd[d], 0)), biggest: big ? { d: big, v: pd[big] } : null,
+            storms: stormsP.filter(x => x.start >= s0).slice(0, 40) }; }
       } catch (e) {}
     }
     // Temperature: the models' day-before highs and lows vs the station's measured ones over the last 30 days. Shrunk toward

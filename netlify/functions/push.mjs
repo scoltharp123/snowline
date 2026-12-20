@@ -24,6 +24,7 @@ export default async (req, context) => {
     rec.prefs.nowcast = b.prefs?.nowcast !== false;
     rec.prefs.eve = b.prefs?.eve !== false;
     rec.prefs.pmorn = b.prefs?.pmorn !== false;
+    rec.prefs.lock = b.prefs?.lock !== false;
     rec.prefs.groom = b.prefs?.groom === true;                                       // opt-in
     rec.prefs.band = ["base", "mid", "summit"].includes(b.prefs?.band) ? b.prefs.band : "summit";
     await s.setJSON(subKey(b.sub.endpoint), rec);

@@ -21,6 +21,7 @@ const CHECKS = {
     const st = store("snowline-sendlog"), day = k => new Date(Date.now() - k * 864e5).toISOString().slice(0, 10);
     const keys = [...(await st.list({ prefix: day(0) + "/" })).blobs, ...(await st.list({ prefix: day(1) + "/" })).blobs].map(b => b.key).filter(k => Date.now() - +k.split("/")[1].split("-")[0] < 864e5);
     const old = (await st.list()).blobs.map(b => b.key).filter(k => k.slice(0, 10) < day(8)).slice(0, 200); for (const k of old) await st.delete(k).catch(() => {});
+    { const cs = store("snowline-sendcap"), oc = (await cs.list()).blobs.map(b => b.key).filter(k => k.slice(0, 10) < day(3)).slice(0, 300); for (const k of oc) await cs.delete(k).catch(() => {}); }
     const rs = (await Promise.all(keys.slice(-300).map(k => st.get(k, { type: "json" }).catch(() => null)))).filter(Boolean);
     const okN = rs.filter(r => r.res === "ok").length, bad = rs.filter(r => /^error/.test(r.res));
     ok(!bad.length || bad.length < okN, `${bad.length} of ${rs.length} alerts failed in the last day (${[...new Set(bad.map(r => r.kind + " " + r.res))].slice(0, 3).join("; ")})`);

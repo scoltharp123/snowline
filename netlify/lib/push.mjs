@@ -24,10 +24,16 @@ async function logSend(res, payload) {
     await store("snowline-sendlog").setJSON(`${d}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, { res: String(res).slice(0, 60), kind }); } catch (e) {}
   return res;
 }
+// Never more than 2 alerts a day per phone (Bend's calendar day), whatever mix of alerts someone has on.
+// Test pushes and the owner's health notices don't count. The first two of the day win (powder mornings come first at ~7am).
+const DAILY_CAP = 2;
 export async function send(sub, payload) {
-  const wp = vapid();
+  const wp = vapid(), exempt = /^snowline-(test|health)/.test(String(payload?.tag || ""));
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()), ck = `${day}/${subKey(sub?.endpoint || "")}`, cap = store("snowline-sendcap");
+  let n = 0; if (!exempt) { try { n = +((await cap.get(ck, { type: "json" }))?.n || 0); } catch (e) {} if (n >= DAILY_CAP) return logSend("capped", payload); }
   try {
     await wp.sendNotification(sub, JSON.stringify(payload), { TTL: 6 * 3600, urgency: "normal" });
+    if (!exempt) try { await cap.setJSON(ck, { n: n + 1 }); } catch (e) {}
     return logSend("ok", payload);
   } catch (e) {
     return logSend(e.statusCode === 404 || e.statusCode === 410 ? "gone" : "error:" + (e.statusCode || e.message), payload);

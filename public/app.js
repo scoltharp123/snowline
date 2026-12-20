@@ -427,6 +427,16 @@ function likelyRange(v, center, lo=.2, hi=.8){ const s = v.filter(isNum).sort((a
 // above it) or cold, and the flow it comes in on (southwest, northwest, other), each weighted by where the precipitation falls.
 // New snow in a run of hourly plot depths (same rule as the server): the biggest rise above the lowest point before it,
 // after a 3-hour median so one bad reading can't invent snow. Settling never counts as new snow.
+// The first clear morning after a big storm: 6″+ over the snow days just before, then a day with little new snow, no real
+// rain, and a mostly clear 8am–noon (cloud cover 30% or less). Forecast snow and sky only; never a verdict on how it skis.
+function bluebird(C){
+  const out = C.consDays.map(() => false), td = todayStr();
+  C.days.forEach((d, k) => { if(k < 1 || d < td) return; const cd = C.consDays[k]; if(!cd || cd.day + cd.night >= 0.5 || (cd.pRain || 0) > 2) return;
+    let tot = 0; for(let j = k - 1; j >= 0; j--){ const p = C.consDays[j], v = p? p.day + p.night : 0; if(v < 0.5) break; tot += v; } if(tot < 6) return;
+    let cc = 0, n = 0; C.time.forEach((t, i) => { if(t.slice(0, 10) !== d) return; const h = +t.slice(11, 13), c = C.cons[i]; if(h >= 8 && h < 12 && isNum(c?.CC)){ cc += c.CC; n++; } });
+    if(n >= 3 && cc/n <= 30) out[k] = true; });
+  return out;
+}
 function plotNew(v){ v = v.filter(isNum); if(v.length < 2) return 0; const m = v.map((_, i) => { const w = v.slice(Math.max(0, i-1), i+2).sort((a,b)=>a-b); return w[Math.floor(w.length/2)]; });
   let lo = m[0], best = 0; for(const x of m){ lo = Math.min(lo, x); best = Math.max(best, x - lo); } return Math.round(best*10)/10; }
 function stormType(Cp, d){
@@ -524,6 +534,7 @@ function snowBarsSVG(vals, dates, o={}){
     g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${val<0.05 ? tk("text") : barColor(inch)}" ${val<0.05?'opacity=".8"':''}/>`;
     if(mix) g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="url(#mixP)"/>`; }
     if(o.labels && v!=null){ const lab = v<0.5? "0" : String(Math.round(v)); g += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" ${inch>=12?'fill="var(--signal-warn)"':''}>${lab}</text>`; }
+    if(o.sun?.[i] && v != null) g += `<text x="${x+bw/2}" y="${top+H-h-(o.labels? 20 : 6)}" class="t-sun" text-anchor="middle">☀\uFE0E</text>`;   // the first clear morning after a big storm
     const d = dates[i]; const wd = new Date(d+"T12:00:00Z").getUTCDay(); const we = wd===0||wd===6;
     g += `<text x="${i*cw+cw/2}" y="${top+H+15}" class="t-d ${we?"we":""}">${LETTER[wd]}</text><text x="${i*cw+cw/2}" y="${top+H+30}" class="t-d ${we?"we":""}">${+d.slice(8,10)}</text>`;
   });
@@ -677,8 +688,8 @@ function render(){
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><span class="spin"></span></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
     <div id="trustLine"></div>
-    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
-    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mix</span>` : ""}</span>
+    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), sun: bluebird(C), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
+    <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mix</span>` : ""}${bluebird(C).slice(0,15).some(Boolean)? `<span><b class="qk-sun">☀\uFE0E</b>Sunny after</span>` : ""}</span>
     ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
     <div id="lapseHero"></div>
     ${(()=>{ try{ return weekHTML(C, SIM); }catch(err){ return ""; } })()}
@@ -710,6 +721,7 @@ function render(){
   <details class="more-all" id="moreAll"${S.moreOpen? " open" : ""}><summary><span>More for this spot</span><small>${isAlp()? "Mountain report · plan · storm · season · models" : "Report · plan · storm · season · wax · models"}</small></summary>
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
     <section class="card" id="reportCard"></section>
+    ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card" id="logCard" hidden></section>` : ""}
     <section class="card" id="tmCard"></section>
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}`)}
   ${grp("g-plan", "Plan your day", `<section class="card" id="workCard"></section><section class="card" id="roadCard"></section>
@@ -742,7 +754,7 @@ function render(){
   if(!S.amDone && /[?&]am=1\b/.test(location.search)){ S.amDone = true; history.replaceState(history.state, "", location.href.replace(/([?&])am=1&?/, "$1").replace(/[?&]$/, "")); setTimeout(openMorning, 700); }
   introAnim(); try{ tintTop(C, SIM); }catch(e){} try{ widgetPush(); }catch(e){}
   if(!S.openNoted){ S.openNoted = true; noteOpen(); } setTimeout(applyFold, 1500); setTimeout(applyFold, 5000);
-  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
+  if(isBach() && !S.liftwx && !S.liftwxP){ S.liftwxP = api("/liftwx").then(r=>{ S.liftwx = r; if(isBach()) renderMtn(); }).catch(()=>{}); } renderAfterWork(C, SIM); renderOpening(); renderReports(); renderRoads(); renderTrack(); renderCamCard(); renderTrailMaps(); renderBC(); renderNwsAlerts(); renderAFD(); renderGroom(); renderStakeCard(); renderLapseHero(); try{ renderStormLog(); }catch(e){} renderSeasonCard(); renderMeissner(); renderStatus(); updateBell(); renderMiniMap(); renderHourStrip(C, SIM); renderDailyList(C, SIM);
   if(S.mode==="skate") renderBirkie();
   const ensT = ensWindowTotals(C, N), LR = ensT.length? likelyRange(ensT, winTot) : null; const lo = LR? LR[0] : Math.min(...modelTots), hi = LR? LR[1] : Math.max(...modelTots);
   renderDisc(C, e, winTot, lo, hi, modelTots, SIM);
@@ -1961,7 +1973,7 @@ async function renderFinder(force){
 /* ================= Alerts ================= */
 function alertRules(){ return store.get("alerts", []); }
 // "Powder alert" switch turns the any-favorite rules on or off; rules for a specific spot stay as they are
-function activeRules(){ const off = store.get("powderOn", true) === false; return alertRules().filter(r=> !(off && r.spot==="*favs")); }
+function activeRules(){ const off = store.get("powderOn", !bachFollow()) === false; return alertRules().filter(r=> !(off && r.spot==="*favs")); }
 async function checkAlerts(){
   if(!activeRules().length){ $("#alertBanner").innerHTML=""; return; }
   try{ const F = await loadFinder(); const hits = evalAlerts(F);
@@ -2394,7 +2406,7 @@ function loadExtras(loc){
   api(`/obs?${q}`).then(r=>{ X.obs=r; done(); }).catch(()=>{});
   if(loc.name==="Meissner Nordic (Bend), OR") api("/meissner").then(r=>{ X.mx=r; if(S.loc===loc) renderMeissner(); }).catch(()=>{ X.mx={stations:[]}; if(S.loc===loc) renderMeissner(); });
   api(`/season?${q}`).then(r=>{ X.season=r; if(S.loc===loc) renderSeasonCard(); }).catch(()=>{});
-  api(`/verify?${q}`).then(r=>{ X.verify=r; done(); if(S.loc===loc) try{ renderReceipt(); renderTrust(); }catch(err){} setTimeout(()=>saveScore(loc), 1500); }).catch(()=>{});
+  api(`/verify?${q}`).then(r=>{ X.verify=r; done(); if(S.loc===loc) try{ renderReceipt(); renderTrust(); renderStormLog(); }catch(err){} setTimeout(()=>saveScore(loc), 1500); }).catch(()=>{});
   api(`/report?spot=${encodeURIComponent(loc.name)}`).then(r=>{ X.report=r; done(); }).catch(()=>{});
   api(`/avy?${q}`).then(r=>{ X.avy=r; if(S.loc===loc) renderAvy(); }).catch(()=>{ X.avyFailed=true; });
   api(`/nws?${q}`).then(r=>{ X.nws=r; if(S.loc===loc){ renderNwsAlerts(); renderAFD(); } }).catch(()=>{});
@@ -2562,7 +2574,7 @@ async function enableAlerts(fromWelcome){
     if(fromWelcome){ const add = [...W.picks].filter(n=>!S.favs.some(f=>f.name===n)).map(n=>PRESETS.find(p=>p.name===n)).filter(Boolean); if(add.length){ S.favs = S.favs.concat(add.map(p=>({...p}))); store.set("favs", S.favs); } }
     const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("No problem. You can turn alerts on later from the bell."); return false; }
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true), groom: store.get("groomOn", false)}})});
+    await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","off"), units: S.units, watch: store.get("watch", false), health: store.get("health", false), powder: store.get("powderOn", !bachFollow()), band: store.get("alertBand","base"), nowcast: store.get("ncOn", false), eve: store.get("eveOn", false), pmorn: store.get("powOn", true), groom: store.get("groomOn", false), lock: store.get("lockOn", true)}})});
     store.set("pushOn", true); toast("Alerts on"); return true;
   }catch(e){ toast("Couldn't turn on alerts. Try again from the bell."); return false; }
 }
@@ -3672,6 +3684,16 @@ function openLapse(j, F){
   openSheet("lapseSheet"); play();
 }
 
+// The season's storm log at Bachelor's snow plot: every storm, what fell, what Snowline said the day before, and the
+// season's total and biggest day. Measured storms are the facts; Snowline's call sits beside each, hits and misses alike.
+function renderStormLog(){
+  const el = $("#logCard"); if(!el) return; const Z = S.extras[S.loc.name]?.verify?.resort?.plot?.season; if(!Z || !Z.storms?.length){ el.hidden = true; return; }
+  const day = d => new Date(d + "T12:00:00Z").toLocaleDateString([], {month:"short", day:"numeric", timeZone:"UTC"}), span = x => x.start === x.end? day(x.start) : spanTxt(x.start, x.end);
+  el.hidden = false;
+  el.innerHTML = `<div class="card-h"><h2>Storm log</h2><span class="muted">this season at the snow plot</span></div>
+    <div class="lg-top"><div><b class="num">${fmtSnow(Z.total, 0)}</b><small>since ${day(Z.since)}</small></div>${Z.biggest? `<div><b class="num">${fmtSnow(Z.biggest.v, 0)}</b><small>biggest day · ${day(Z.biggest.d)}</small></div>` : ""}<div><b class="num">${Z.storms.length}</b><small>storm${Z.storms.length > 1? "s" : ""}</small></div></div>
+    <div class="lg-l">${Z.storms.map(x => `<div class="lg-r"><span>${span(x)}${x.ongoing? ` <i class="lg-on">ongoing</i>` : ""}</span><b class="num">${fmtSnow(x.measured, 0)}</b><small>${x.snowline != null? `Snowline said ${fmtSnow(x.snowline, 0)}` : "&nbsp;"}</small></div>`).join("")}</div>`;
+}
 async function renderStakeCard(){ return renderCamLapse({card:"stakeCard", p:"stake", q:"", title:"Snow stake · last 24 h", sub: isAlp()? "Mt. Bachelor" : "West Village, by the Nordic Center", credit:"Mt. Bachelor's snow stake camera", alt:"Snow stake"}); }
 // A 24-hour time-lapse card for a camera Snowline saves every 30 minutes (snow stake, Clearing Rock patio)
 async function renderCamLapse(o){
@@ -4404,13 +4426,17 @@ async function pushFc(){ try{
   try{ await send(); }catch(e){ if(e.status !== 404) throw e; await pushSync(); await send(); }
   store.set("fcSyncAt", Date.now());
 }catch(e){} }
-async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true), groom: store.get("groomOn", false)}})}); }catch(e){} }
+setTimeout(() => { try{ if(store.get("pushOn") && !store.get("alertsQuiet1")){ store.set("alertsQuiet1", 1); pushSync(); } }catch(e){} }, 4000);
+async function pushSync(){ if(!store.get("pushOn")) return; try{ const sub = await pushSub(); if(sub) await api("/push", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({action:"subscribe", sub, spots: pushSpots(), rules: pushRules(), prefs:{brief: store.get("brief","off"), units: S.units, watch: store.get("watch", false), health: store.get("health", false), powder: store.get("powderOn", !bachFollow()), band: store.get("alertBand","base"), nowcast: store.get("ncOn", false), eve: store.get("eveOn", false), pmorn: store.get("powOn", true), groom: store.get("groomOn", false), lock: store.get("lockOn", true)}})}); }catch(e){} }
+// Follows Mt. Bachelor or Bachelor Nordic: those people get Bachelor's own alerts (powder mornings, storm locked in) as the
+// recommended pair; the forecast powder alert is the recommended one for everyone else
+function bachFollow(){ return (S.favs || []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||""); }
 function renderAlerts(){
   const el = $("#view-alerts"); const spots = finderSpots(); const on = store.get("pushOn", false);
   if(!alertRules().length && !store.get("alertsSeeded")){ store.set("alerts", [{spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); store.set("alertsSeeded", 1); }
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const sw = (id, title, sub, onv) => `<div class="al-row"><div><b>${title}</b><div class="muted">${sub}</div></div><button class="tog ${onv?"on":""}" id="${id}" role="switch" aria-checked="${onv}" aria-label="${title}"><i></i></button></div>`;
-  const briefOn = store.get("brief","snow") !== "off";
+  const briefOn = store.get("brief","off") !== "off";
   const master = isIOS && !standalone ? `<div class="al-note">To get these on your lock screen, add Snowline to your Home Screen (Share → <b>Add to Home Screen</b>), open it from there, and come back here.<br><button class="link" style="font-weight:600" onclick="openInstall()">Show me how ›</button></div>`
     : !supported ? `<div class="al-note">This browser can't show lock-screen notifications. Alerts still show at the top of the Forecast tab.</div>`
     : `<div class="al-row"><div><b>Lock-screen notifications</b><div class="muted">${on? "On · every alert is optional, switch each one below" : "Off · alerts only show inside the app"}</div></div><button class="btn ${on?"":"primary"}" id="pToggle" style="flex:0 0 auto">${on? "Turn off" : "Turn on"}</button></div>`;
@@ -4418,14 +4444,18 @@ function renderAlerts(){
     el.addEventListener("click", e => { if(e.target.closest(".tog") && !S.iosNudged){ S.iosNudged = 1; setTimeout(() => openInstall(), 250); } }, true); }
   el.innerHTML = `<div class="vh"><h1>Alerts</h1></div>
     <div class="card al-card">${master}
-      ${sw("ncTog", "Snow starting", "A heads-up about an hour before snow starts at a favorite", store.get("ncOn", true))}
-      ${(S.favs.length? S.favs : []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||"")? sw("powTog", "Powder mornings", "Around 7am, when Mt. Bachelor's morning report shows a real refresh", store.get("powOn", true)) : ""}
+      <div class="al-grp">Recommended</div>
+      ${(S.favs.length? S.favs : []).some(f => /^Mt\. Bachelor/.test(f.name)) || /^Mt\. Bachelor/.test(S.loc?.name||"")? sw("powTog", "Powder mornings", "Around 7am, when Mt. Bachelor's morning report shows a real refresh", store.get("powOn", true)) + sw("lockTog", "Storm locked in", "Once per storm, when the weather models agree on 6″ or more at Mt. Bachelor", store.get("lockOn", true)) : ""}
+      ${bachFollow()? "" : sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", !bachFollow()))}
+      <details class="al-more"><summary><b>More alerts</b><span class="muted">optional · never more than 2 a day in all</span></summary>
+      ${bachFollow()? sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", !bachFollow())) : ""}
+      ${sw("ncTog", "Snow starting", "A heads-up about an hour before snow starts at a favorite", store.get("ncOn", false))}
+      ${sw("eveTog", "Night-before call", `Around 8pm, only when ${fmtSnow(4,0)}+ will fall by morning at a favorite: set your alarm`, store.get("eveOn", false))}
+      ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", false))}
       ${(S.favs.length? S.favs : []).some(f => f.name === "Mt. Bachelor Nordic Center, OR") || S.loc?.name === "Mt. Bachelor Nordic Center, OR"? sw("groomTog", "Freshly groomed", "Around 7am, when Bachelor Nordic's grooming report shows a fresh groom on cold, firm snow or new snow", store.get("groomOn", false)) : ""}
-      ${sw("eveTog", "Night-before call", `Around 8pm, only when ${fmtSnow(4,0)}+ will fall by morning at a favorite: set your alarm`, store.get("eveOn", true))}
-      ${sw("watchTog", "Storm watch", "A heads-up when 8″+ is coming to a favorite 2–5 days out, ready to share", store.get("watch", true))}
-      ${sw("powderTog", "Powder alert", `${fmtSnow(4,0)}+ overnight or ${fmtSnow(8,0)}+ in the next 3 days at any favorite`, store.get("powderOn", true))}
       ${sw("briefTog", "Morning brief", "Around 8am: overnight snow, more today, grooming and the temperature up top", briefOn)}
-      ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 8px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","snow")===k?"on":""}">${l}</button>`).join("")}</div><button class="link" id="amPrev" style="margin:0 0 8px;min-height:44px">Preview the morning card ›</button>` : ""}
+      ${briefOn? `<div class="seg sm" id="briefSeg" style="margin:2px 0 8px">${[["snow","Snow days"],["daily","Every day"]].map(([k,l])=>`<button data-b="${k}" class="${store.get("brief","off")===k?"on":""}">${l}</button>`).join("")}</div><button class="link" id="amPrev" style="margin:0 0 8px;min-height:44px">Preview the morning card ›</button>` : ""}
+      </details>
       <div class="al-row al-band"><div><b>Check snow at</b><div class="muted">The elevation alerts and the brief use at each favorite</div></div></div>
       <div class="seg sm" id="bandAl" style="margin:0 0 8px">${[["base","Base"],["mid","Mid"],["summit","Summit"]].map(([k,l])=>`<button data-k="${k}" class="${store.get("alertBand","base")===k?"on":""}">${l}</button>`).join("")}</div>
       ${on? `<button class="link" id="pTest" style="padding-left:0;margin-top:8px">Send a test notification</button>` : ""}
@@ -4450,19 +4480,20 @@ function renderAlerts(){
     if(on){ try{ const sub = await pushSub(); if(sub){ await post({action:"unsubscribe", endpoint:sub.endpoint}).catch(()=>{}); await sub.unsubscribe(); } }catch(e){} store.set("pushOn", false); toast("Lock-screen alerts off"); renderAlerts(); return; }
     try{ const perm = await Notification.requestPermission(); if(perm!=="granted"){ toast("Notifications are blocked in Settings"); return; }
       const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","snow"), units: S.units, watch: store.get("watch", true), health: store.get("health", false), powder: store.get("powderOn", true), band: store.get("alertBand","base"), nowcast: store.get("ncOn", true), eve: store.get("eveOn", true), pmorn: store.get("powOn", true), groom: store.get("groomOn", false)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
+      await post({action:"subscribe", sub, spots:pushSpots(), rules:pushRules(), prefs:{brief: store.get("brief","off"), units: S.units, watch: store.get("watch", false), health: store.get("health", false), powder: store.get("powderOn", !bachFollow()), band: store.get("alertBand","base"), nowcast: store.get("ncOn", false), eve: store.get("eveOn", false), pmorn: store.get("powOn", true), groom: store.get("groomOn", false), lock: store.get("lockOn", true)}}); store.set("pushOn", true); toast("Lock-screen alerts on"); renderAlerts(); post({action:"test", endpoint: sub.endpoint}).catch(()=>{});
     }catch(e){ toast("Couldn't turn on notifications"); } };
   document.querySelectorAll("#briefSeg button").forEach(b=>b.onclick=()=>{ store.set("brief", b.dataset.b); document.querySelectorAll("#briefSeg button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(b.dataset.b==="off"? "Morning brief off" : b.dataset.b==="daily"? "Morning brief every day" : "Morning brief on snow days"); });
   const flip = (id, get, set, msg) => { const b = $("#"+id); if(b) b.onclick = () => { const v = !get(); set(v); b.classList.toggle("on", v); b.setAttribute("aria-checked", v); pushSync(); toast(msg(v)); }; };
-  flip("ncTog", ()=>store.get("ncOn", true), v=>store.set("ncOn", v), v=>v? "Snow-starting alerts on" : "Snow-starting alerts off");
-  flip("eveTog", ()=>store.get("eveOn", true), v=>store.set("eveOn", v), v=>v? "Night-before call on" : "Night-before call off");
+  flip("ncTog", ()=>store.get("ncOn", false), v=>store.set("ncOn", v), v=>v? "Snow-starting alerts on" : "Snow-starting alerts off");
+  flip("eveTog", ()=>store.get("eveOn", false), v=>store.set("eveOn", v), v=>v? "Night-before call on" : "Night-before call off");
   flip("powTog", ()=>store.get("powOn", true), v=>store.set("powOn", v), v=>v? "Powder mornings on" : "Powder mornings off");
   flip("groomTog", ()=>store.get("groomOn", false), v=>store.set("groomOn", v), v=>v? "Groomed alerts on" : "Groomed alerts off");
-  flip("watchTog", ()=>store.get("watch", true), v=>store.set("watch", v), v=>v? "Storm watch on" : "Storm watch off");
-  flip("powderTog", ()=>store.get("powderOn", true), v=>{ store.set("powderOn", v); if(v && !alertRules().some(r=>r.spot==="*favs")) store.set("alerts", [...alertRules(), {spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); checkAlerts(); }, v=>v? "Powder alert on" : "Powder alert off");
+  flip("lockTog", ()=>store.get("lockOn", true), v=>store.set("lockOn", v), v=>v? "Storm locked in alerts on" : "Storm locked in alerts off");
+  flip("watchTog", ()=>store.get("watch", false), v=>store.set("watch", v), v=>v? "Storm watch on" : "Storm watch off");
+  flip("powderTog", ()=>store.get("powderOn", !bachFollow()), v=>{ store.set("powderOn", v); if(v && !alertRules().some(r=>r.spot==="*favs")) store.set("alerts", [...alertRules(), {spot:"*favs", type:"overnight", inches:4, win:"d3"}, {spot:"*favs", type:"forecast", inches:8, win:"d3"}]); checkAlerts(); }, v=>v? "Powder alert on" : "Powder alert off");
   document.querySelectorAll("#bandAl button").forEach(b=>b.onclick=()=>{ store.set("alertBand", b.dataset.k); document.querySelectorAll("#bandAl button").forEach(x=>x.classList.toggle("on", x===b)); pushSync(); toast(`Alerts now check snow at ${b.textContent.toLowerCase()} elevation`); });
   const ap = $("#amPrev"); if(ap) ap.onclick = () => openMorning();
-  const bt = $("#briefTog"); if(bt) bt.onclick = () => { store.set("brief", store.get("brief","snow")==="off"? "snow" : "off"); pushSync(); renderAlerts(); toast(store.get("brief")==="off"? "Morning brief off" : "Morning brief on snow days"); };
+  const bt = $("#briefTog"); if(bt) bt.onclick = () => { store.set("brief", store.get("brief","off")==="off"? "snow" : "off"); pushSync(); renderAlerts(); toast(store.get("brief")==="off"? "Morning brief off" : "Morning brief on snow days"); };
   const tb = $("#pTest"); if(tb) tb.onclick = async () => { try{ const sub = await pushSub(); const r = await post({action:"test", endpoint:sub?.endpoint}); toast(r.ok? "Test sent" : "Test failed"); }catch(e){ toast("Test failed"); } };
 }
 
@@ -5852,6 +5883,13 @@ function renderStormMini(){
     tr = tr.slice(-12); store.set(key, tr);
     const ago = t => { const d = new Date(t), td = new Date(); const same = d.toDateString() === td.toDateString(), y = new Date(td - 86400e3).toDateString() === d.toDateString();
       return same? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" AM","am").replace(" PM","pm") : y? "yesterday" : d.toLocaleDateString([], {weekday:"short"}); };
+    // How the storm grew: the last number seen each day for this storm (kept on this phone), shown once it has moved
+    const dk = "stDay:" + S.loc.name; let sd = store.get(dk, null);
+    if(!sd || Math.abs(Date.parse(sd.a + ":00Z") - Date.parse(arrIso + ":00Z")) > 36*3600e3) sd = {a: arrIso, d: {}};
+    sd.a = arrIso; sd.d[todayStr()] = +fxIn(st.tot).toFixed(1); const dks = Object.keys(sd.d).sort().slice(-7); sd.d = Object.fromEntries(dks.map(k => [k, sd.d[k]])); store.set(dk, sd);
+    let grew = "";
+    if(aNow > 0 && dks.length >= 2){ const v0 = sd.d[dks[0]], v1 = sd.d[dks.at(-1)];
+      if(Math.abs(v1 - v0) >= Math.max(2, v0*0.25)) grew = `<span class="sm-lk ${v1 > v0? "up" : "dn"}">${v1 > v0? "Grew" : "Shrank"} ${dks.slice(-4).map(k => `${dow(k)} ${f(sd.d[k])}`).join(" → ")}</span>`; }
     let look = "";
     if(prev){ const dd = st.tot - prev.v, big = Math.abs(dd) >= Math.max(1, prev.v*0.1);
       look = big? `<span class="sm-lk ${dd > 0? "up" : "dn"}">${dd > 0? "↑ +" : "↓ −"}${f(Math.abs(dd))} since ${ago(prev.t)}</span>` : ""; }
@@ -5899,7 +5937,7 @@ function renderStormMini(){
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
-      ${look? `<div class="sm-lr">${look}${spark}</div>` : ""}
+      ${grew || look? `<div class="sm-lr">${grew || look}${grew? "" : spark}</div>` : ""}
       <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in

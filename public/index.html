@@ -1410,6 +1410,25 @@ details.more-today>summary::after{margin-left:4px}
 
 .stk-new{color:var(--glacier);font-weight:700}
 #stakeCard.stake-top .card-h h2{font-size:18px}
+
+/* storm log */
+.lg-top{display:flex;gap:10px;margin:2px 0 12px}.lg-top>div{flex:1;background:var(--surface-200,var(--surface-100));border-radius:12px;padding:10px 12px}
+.lg-top b{display:block;font-size:22px}.lg-top small{font-size:12px;color:var(--text-3)}
+.lg-r{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:9px 0;border-top:1px solid var(--line)}.lg-r:first-child{border-top:0}
+.lg-r span{font-size:14px}.lg-r b{font-size:16px;text-align:right}.lg-r small{grid-column:1/-1;font-size:12px;color:var(--text-3)}
+.lg-on{font-style:normal;font-size:11px;color:var(--glacier);font-weight:600}
+
+.qk-sun{color:var(--signal-warn,#f2b441);font-size:12px;font-weight:400}
+.bars .t-sun{font-size:12px;fill:var(--signal-warn,#f2b441)}
+
+/* alerts: two recommended up top, the rest folded and optional */
+.al-grp{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin:14px 0 2px}
+details.al-more{margin:8px 0 6px;border-top:1px solid var(--line);padding-top:4px}
+details.al-more>summary{list-style:none;display:flex;flex-direction:column;gap:2px;padding:10px 0;cursor:pointer;position:relative}
+details.al-more>summary::-webkit-details-marker{display:none}
+details.al-more>summary .muted{font-size:13px}
+details.al-more>summary::after{content:"›";position:absolute;right:4px;top:12px;font-size:18px;color:var(--text-3);transition:transform .2s}
+details.al-more[open]>summary::after{transform:rotate(90deg)}
 </style>
 </head>
 <body>
