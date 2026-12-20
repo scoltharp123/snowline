@@ -691,7 +691,7 @@ function render(){
     </details>
   </section>
   ${verdict? "" : `<div id="ncStrip"></div>`}
-  <div id="stormMini"></div>
+  <i id="stormMiniHome" hidden></i><div id="stormMini"></div>
   ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
   ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
@@ -5887,6 +5887,9 @@ function renderStormMini(){
         liveH = `<div class="sm-h sm-live"><b class="num">${so < 0.5? "0″" : f(so)}</b><span>${so < 0.5? "just starting at the snow plot" : "so far at the snow plot"}<small>on pace for ${f(pace)}${preOk? ` · forecast was ${f(fxIn(pre.v))}` : ""}</small></span></div>`;
       }
     }
+    // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
+    { const sc = $("#snowCard"), home = $("#stormMiniHome");
+      if(liveH && sc && el.nextElementSibling !== sc) sc.before(el); else if(!liveH && home && home.nextElementSibling !== el) home.after(el); }
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
