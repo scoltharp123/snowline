@@ -721,9 +721,9 @@ function render(){
   ${grp("f-daily", "Daily", `<section class="card" id="dailyCard"><div class="card-h"><h2>Daily Forecast${tipI("daily")}</h2><span class="muted">tap a day</span></div><div class="dl" id="dailyList"></div><button class="link dl-lr" id="lrOpen">Long range · weeks 1–5 and the season ›</button></section>`)}
   ${grp("f-cams", "Cams", `<section class="card" id="camCard"></section>`)}
   </div>
-  <details class="more-all" id="moreAll"${S.moreOpen? " open" : ""}><summary><span>More for this spot</span><small>${isAlp()? "Mountain report · plan · storm · season · models" : "Report · plan · storm · season · wax · models"}</small></summary>
+  <details class="more-all" id="moreAll"${S.moreOpen? " open" : ""}><summary><span>More for this spot</span><small>${isAlp()? "Trail maps · plan · elevations · season · accuracy" : "Trail maps · plan · season · wax · accuracy"}</small></summary>
   ${grp("g-mtn", "On the mountain", `${isAlp()? `<section class="card" id="groomCard" hidden></section>` : ""}
-    <section class="card" id="reportCard"></section>
+    ${/^Mt\. Bachelor/.test(S.loc?.name||"")? "" : `<section class="card" id="reportCard"></section>`}
     ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card" id="logCard" hidden></section>` : ""}
     <section class="card" id="tmCard"></section>
     ${!isAlp()? `<section class="card" id="openCard"></section>`:""}`)}
@@ -731,8 +731,8 @@ function render(){
     ${S.loc?.name === "Birkie Trail (Cable, WI)"? `<section class="card" id="birkiePanel"></section>`:""}`)}
   ${S.mode==="skate" || S.mode==="classic"? `<section class="card" id="afdCard" hidden></section>` : grp("g-storm", "Elevations", `<section class="card" id="elevCard"></section><section class="card" id="afdCard" hidden></section>`)}
   ${grp("g-season", "Season so far", `<section class="card" id="seasonCard"></section>`)}
-  ${grp("g-acc", "Forecasters & accuracy", `<section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
-    <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section><section class="card acc-links"><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
+  ${grp("g-acc", S.mode==="bc"? "Forecasters & accuracy" : "Accuracy & models", `${S.mode!=="bc"? "" : `<section class="card" id="fxCard"><div class="card-h"><h2>Snowline Forecaster${tipI("forecaster")}</h2><span class="muted" id="discSrc"></span></div>
+    <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section>`}<section class="card acc-links"><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
   ${SECTIONS.filter(s=>(!s.nordic || !isAlp()) && !(s.id==="avy" && (S.mode==="skate" || S.mode==="classic"))).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   </details>
   <div class="promise"><b>Free · no ads · no account</b> · <a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Tip ☕</a></div>
@@ -742,7 +742,7 @@ function render(){
   document.querySelectorAll("#snowCard .ss-r").forEach(r=>{ const s = r.querySelector("svg[data-off]"); if(s && +s.dataset.off) r.scrollLeft = +s.dataset.off; });   // open on today; past is a swipe away
   barPeek($("#snowCard .ss-r"), "peekMain"); try{ renderNews(extrasFor(S.loc).groom?.report); }catch(e){}
   const mr=$("#modelRetry"); if(mr) mr.onclick = ev => { ev.preventDefault(); MEM.delete(S.loc.name); load(S.loc); };
-  $("#discMore").onclick = () => { const d=$("#disc"); d.classList.toggle("clamp"); $("#discMore").textContent = d.classList.contains("clamp")? "Read the full forecast" : "Show less"; };
+  if($("#discMore")) $("#discMore").onclick = () => { const d=$("#disc"); d.classList.toggle("clamp"); $("#discMore").textContent = d.classList.contains("clamp")? "Read the full forecast" : "Show less"; };
   $("#aboutLink").onclick = ev => { ev.preventDefault(); openSheet("setSheet"); };
   const openHourly = () => { openSheet("dhSheet"); renderSection("hourly"); };
   $("#toDetailed").onclick = openHourly; $("#hourStrip").onclick = e => { if(!e.target.closest("button")) openHourly(); };
@@ -994,7 +994,6 @@ function renderRightNow(C, SIM, e){
 ${S.glanceHTML || ""}<div id="rnTrend"></div><div id="rnLive"></div>
     ${(()=>{ const more = [
       `${(()=>{ const an = aspectNote(C, todayStr()) || aspectNote(C, dateAdd(todayStr(),1)); return an? `<div class="full"><div class="l">${byMode("Slopes","Sun vs. shade")} ${aspectNote(C, todayStr())? "today":"tomorrow"}</div><div class="v">${ico(ICONS.sun)} ${an.line}</div></div>` : ""; })()}`,
-      `${(()=>{ const cn = coldNote(c, now); return cn? `<div class="full"><div class="l">Dress for it</div><div class="v">${ico(ICONS.thermo)} ${cn}</div></div>` : ""; })()}`,
       `${!isAlp()? (()=>{ const k = fromKit(c, now); return k && (k.glide||k.kick)? `<div class="full"><div class="l">From your wax box</div><div class="v">${ico(ICONS.tool)} ${[k.glide?.name, k.kick?.name].filter(Boolean).join(" + ")}</div></div>` : ""; })() : ""}`,
       `${!isAlp()? (()=>{ const sg = waxSuggest(c, now); return sg?.text? `<div class="full"><div class="l">Your wax log</div><div class="v">${ico(ICONS.spark)} ${sg.text}</div></div>` : ""; })() : ""}`].join("").trim(); return more? `<details class="more-today"><summary>More for today</summary><div class="kv">${more}</div></details>` : ""; })()}`; loadLiveStn();
 }
@@ -1433,7 +1432,7 @@ function weekHTML(C, SIM){
     const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
     const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
     return ""; })();   // the week sentence already says how sure ("models agree" / "models split")
-  return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${afdLine}${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span>${trustRecord()? "" : `<a class="wk-gr" href="/accuracy.html">Graded daily ›</a>`}</div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${afdLine}${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
@@ -1483,7 +1482,7 @@ function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
   if(winTot < 0.5){ const nx = storms.find(s=>s.s>=N); head = nx? `Dry for now; snow returns around ${dow(C.days[nx.s])}` : `Dry stretch: little snow in the next ${N} days`; }
   else { const s0 = storms[0]; head = s0? `${fmtSnow(s0.tot)} ${s0.e>s0.s? `${dow(C.days[s0.s])}–${dow(C.days[s0.e])}` : dow(C.days[s0.s])}, ${fmtSnow(winTot)} over ${N} days` : `${fmtSnow(winTot)} over the next ${N} days`; }
   if(S.mode==="bc") parts.push(`<p class="bc-alert">${ico(ICONS.warn)} This write-up describes weather only. It does not assess avalanche danger or recommend where or whether to go. Read the avalanche center's forecast.</p>`);
-  $("#disc").innerHTML = `<div class="fx-head"><p>${head}.</p><span class="badge b-${conf.lvl} fx-c">${conf.label}</span></div>
+  if(!$("#disc")) return; $("#disc").innerHTML = `<div class="fx-head"><p>${head}.</p><span class="badge b-${conf.lvl} fx-c">${conf.label}</span></div>
     <div class="fx-more">${parts.join("")}</div>`;
 }
 
