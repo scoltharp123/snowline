@@ -5912,7 +5912,7 @@ function renderXsec(){
   $("#xsSlide").oninput = e => { k = S.xsK = +e.target.value; draw(); };
   el.querySelectorAll("#xsChips button").forEach(b => b.onclick = () => { const w = wins[+b.dataset.i]; k = S.xsK = Math.min(H, w.a + Math.floor((w.b - w.a)/2)); $("#xsSlide").value = k; draw(); });
 }
-function renderStormMini(){
+function renderStormMini(){ document.body.classList.remove("sm-on");
   const el = $("#stormMini"); if(!el || !S.ctx) return;
   try{
     const C = S.ctx.C, st = nextStorm(C); if(!st){ el.innerHTML = ""; return; }
@@ -5994,12 +5994,13 @@ function renderStormMini(){
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${tot >= 0.5? `about ${f(tot)} more on the way` : "storm winding down"} · stake reads more as snow settles</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${tot >= 0.5? `about ${f(tot)} more coming` : "storm winding down"} · stake reads higher as snow settles</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
     { const sc = $("#snowCard"), home = $("#stormMiniHome");
       if(liveH && sc && el.nextElementSibling !== sc) sc.before(el); else if(!liveH && home && home.nextElementSibling !== el) home.after(el); }
+    document.body.classList.toggle("sm-on", !!liveH);   // Storm Live already leads with the snow plot number: the big hero would say it twice
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
