@@ -447,6 +447,10 @@ function bluebird(C){
     if(n >= 3 && cc/n <= 30) out[k] = true; });
   return out;
 }
+// How much the snow plot has risen since a moment (the report's time): so a 7:30am report and a 3pm storm total can be read together
+function plotSince(at){ const P = LIVE_C.bach?.j?.plot; if(!P?.hrs?.length || !isNum(at) || Date.now() - (P.at||0) > 3*3600e3) return 0;
+  const k = new Date(at).toLocaleString("sv-SE", {timeZone: "America/Los_Angeles", hour12: false}).replace(" ", "T").slice(0, 13);
+  const dep = P.hrs.filter(([t]) => t >= k).map(([, d]) => d); return dep.length >= 3? plotNew(dep) : 0; }
 function plotNew(v){ v = v.filter(isNum); if(v.length < 2) return 0; const m = v.map((_, i) => { const w = v.slice(Math.max(0, i-1), i+2).sort((a,b)=>a-b); return w[Math.floor(w.length/2)]; });
   let lo = m[0], best = 0; for(const x of m){ lo = Math.min(lo, x); best = Math.max(best, x - lo); } return Math.round(best*10)/10; }
 function stormType(Cp, d){
@@ -580,7 +584,7 @@ function bucketRanges(C){
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
   const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); const sd = spotDate(d); return DOW[new Date(sd+"T12:00:00Z").getUTCDay()]+" "+(+sd.slice(8,10))+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
-  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
+  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>${(n => n >= 1? `<span class="ss-since">+${fmtSnow(n,0)} since at the snow plot</span>` : "")(o.measAt && Date.now() - o.measAt > 2*3600e3? plotSince(o.measAt) : 0)}` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
 }
 
@@ -6007,7 +6011,7 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${[tot >= 0.5? `${f(tot)} more coming` : "winding down", (r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up since ${tLabel(C, s0).replace(/^(\w+) /, (m, d) => C.time[s0].slice(0,10) === todayStr()? "" : d + " ")}<small>${[tot >= 0.5? `${f(tot)} more coming` : "winding down", (r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
