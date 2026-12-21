@@ -6007,7 +6007,7 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${tot >= 0.5? `about ${f(tot)} more coming` : "storm winding down"} · ${(r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : "stake reads higher as snow settles")(resortObs())}</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${[tot >= 0.5? `${f(tot)} more coming` : "winding down", (r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
@@ -6017,8 +6017,9 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
-      ${grew || look? `<div class="sm-lr">${grew || look}</div>` : ""}
-      <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>
+      ${liveH? `<div class="sm-lr sm-lr2">${grew || look || (facts.find(f => f.includes('class="wet"'))? `<span class="sm-lk st">Some rain mixed in</span>` : "")}<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span></div>`
+      : `${grew || look? `<div class="sm-lr">${grew || look}</div>` : ""}
+      <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>`}
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
     // radar sits in the card's chip row, a quiet link of its own (the rest of the card opens the storm chart)
