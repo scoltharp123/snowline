@@ -523,7 +523,7 @@ const LETTER = ["S","M","T","W","T","F","S"];
 /* ---------- Snow summary bars (inline SVG, OpenSnow style) ---------- */
 function snowBarsSVG(vals, dates, o={}){
   const n = vals.length, cw = o.cw || 26, H = o.h || 70, top = o.labels ? 44 : 30, w = n*cw;
-  const vv = vals.map(v=>isNum(v)? snowNum(v) : null), past = o.past || [], P = past.length, off = P*cw;
+  const vv = vals.map(v=>isNum(v)? snowNum(v) : null), past = (o.past || []).filter(p => !dates.includes(p.d)), P = past.length   /* before 6am yesterday's 6am–6am day is still in the forecast: never show it twice */, off = P*cw;
   const mx = Math.max(imp()? 6 : 15, ...vv.map(v=>v||0), ...past.map(p=>snowNum(p.v||0)));
   let g = "";
   const ti = dates.indexOf(localToday()); if(ti>=0) g += `<rect x="${ti*cw+1}" y="${top-8}" width="${cw-2}" height="${H+46}" rx="7" fill="${tk("surface-200")}"/>`;
@@ -5994,7 +5994,7 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${tot >= 0.5? `about ${f(tot)} more coming` : "storm winding down"} · stake reads higher as snow settles</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${tot >= 0.5? `about ${f(tot)} more coming` : "storm winding down"} · ${(r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : "stake reads higher as snow settles")(resortObs())}</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
