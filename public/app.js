@@ -103,6 +103,16 @@ const S = {
   enabled: store.get("enabled", Object.fromEntries(MODELS.map(m=>[m.id,true]))),
   favs: store.get("favs", []), data: null, charts: {}
 };
+/* Every clock in the app reads in the SPOT's time zone, not the phone's: a skier checking Bachelor from the East Coast
+   must see Bachelor's 6am report as 6am, and "since 6am" must mean 6am on the mountain. Before a forecast loads,
+   Oregon time (every built-in spot but the Birkie is in Oregon). */
+function spotTZ(){ const off = S.data?.offset; if(Number.isFinite(off) && off % 3600 === 0) return off === 0? "UTC" : `Etc/GMT${off < 0? "+" : "-"}${Math.abs(off)/3600}`;
+  return /, (WI|MN)$/.test(S.loc?.name||"")? "America/Chicago" : "America/Los_Angeles"; }
+["toLocaleTimeString","toLocaleDateString","toLocaleString"].forEach(fn => { const o = Date.prototype[fn];
+  Date.prototype[fn] = function(loc, opt){ if(opt && opt.timeZone) return o.call(this, loc, opt); try{ return o.call(this, loc, {...(opt||{}), timeZone: spotTZ()}); }catch(e){ return o.call(this, loc, opt); } }; });
+const spotHour = (t = new Date()) => +t.toLocaleString("en-US", {hour:"numeric", hour12:false}) % 24;
+const spotDate = (t = new Date()) => t.toLocaleDateString("en-CA");
+
 
 /* ================= Helpers ================= */
 const $ = s => document.querySelector(s);
@@ -569,7 +579,7 @@ function bucketRanges(C){
   return [0,5,10].map(a=>{ const sums = C.ensDays.filter(m=>m.cnt.slice(a,a+5).every(c=>c>0)).map(m=>m.tot.slice(a,a+5).reduce((x,y)=>x+y,0)); if(sums.length < 10) return null; const cs = C.consDays.slice(a,a+5).reduce((x,d)=>x+(d? d.day+d.night : 0),0); return likelyRange(sums, cs); });
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
-  const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); return DOW[d.getDay()]+" "+d.getDate()+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
+  const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); const sd = spotDate(d); return DOW[new Date(sd+"T12:00:00Z").getUTCDay()]+" "+(+sd.slice(8,10))+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
   return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
 }
@@ -652,7 +662,7 @@ function render(){
   let verdict = "", vDay = null;
   if(S.mode!=="bc"){
     const hrNow = +C.time[C.nowIdx].slice(11,13), vk = hrNow >= 15 || !(sums[0] && sums[0].best) ? 1 : 0, x = sums[vk], d = days7[vk]; vDay = d;
-    if(x){ const sc = x.best.avg, when = `${hl(x.best.from)}–${hl(x.best.to)}`, lab = x.best.sim.label.toLowerCase(), who = vk? "Tomorrow" : "Today";
+    if(x){ const sc = x.best.avg, when = `${hl(x.best.from)}–${hl(x.best.to)}`, lab = x.best.sim.label.toLowerCase(), who = d <= todayStr()? "Today" : "Tomorrow";   // before 6am the first 6am-day is yesterday's: the next one is today
       let rain = 0, gust = 0; for(let h=8; h<=16; h++){ const q = at(C,SIM,d,h); if(q?.c){ if(q.c.P>0.2 && (q.c.frac??1)<0.5) rain += q.c.P; gust = Math.max(gust, q.c.G||0); } }
       // Conditions, not a verdict: what the surface will be, and the facts that shape the day. No score, no "go".
       const wet = rain >= 2, gale = gust >= 72, cd = C.consDays[C.days.indexOf(d)] || {}, hi = (() => {   // today: the warmest of the daylight still ahead, not a reading from before dawn
@@ -2247,7 +2257,7 @@ if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("messa
   if(performance.now() < 6000 && !window.__touched && (window.scrollY||0) < 80 && !sessionStorage.getItem("sl_autoReload")){ try{ sessionStorage.setItem("sl_autoReload","1"); }catch(_){} location.reload(); return; }
   const b = document.createElement("button"); b.className = "upd-bar"; b.innerHTML = `<b>Snowline was updated</b><span>Tap to refresh</span>`; b.onclick = ()=>location.reload();
   document.body.appendChild(b); setTimeout(()=>b.classList.add("on"), 30); });
-const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const localToday = () => spotDate();
 function miniBars(vals){ const w=4, gap=2, H=18; const mx=Math.max(4,...vals); return `<svg width="${vals.length*(w+gap)}" height="${H}" viewBox="0 0 ${vals.length*(w+gap)} ${H}">${vals.map((v,i)=>{ const h=Math.max(1.5, v/mx*H); return `<rect x="${i*(w+gap)}" y="${H-h}" width="${w}" height="${h}" rx="1" fill="${v<0.05?tk("surface-200"):barColor(v)}"/>`; }).join("")}</svg>`; }
 function a2hsHTML(){
   if(APP.standalone){   // opened from the Home Screen: point to snow alerts if they're off, but only on the forecast when a real storm is coming
@@ -2970,7 +2980,7 @@ function tourStripHTML(C){
 }
 function goodMorningHTML(C, SIM){
   try{
-    const now = new Date(), key = "gm|" + todayStr(); if(now.getHours() >= 10 || now.getHours() < 4) return "";
+    const now = new Date(), key = "gm|" + todayStr(); if(spotHour(now) >= 10 || spotHour(now) < 4) return "";
     S.gmSession ||= String(Date.now()); const seen = store.get(key, null); if(seen && seen !== S.gmSession) return "";   // once per day: only during the visit that first showed it
     store.set(key, S.gmSession);
     const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx?.e*FT) <= 1500)? ob0 : null, c = C.cons[C.nowIdx];
@@ -3199,7 +3209,7 @@ function favStep(dir){
 //    instant and still works offline (answers are kept on the phone for a day as a fallback).
 /* Work out each favorite's forecast in the background with the exact same code as its page, so:
    tapping it opens instantly (ready in memory), its chip shows its snow, and alerts quote the same number. */
-function callFor(C, SIM){ try{ const td = todayStr(), d = new Date().getHours() < 14? td : dateAdd(td, 1), x = daySummary(C, SIM, d);
+function callFor(C, SIM){ try{ const td = todayStr(), d = spotHour() < 14? td : dateAdd(td, 1), x = daySummary(C, SIM, d);
   return x?.best? { d, sc: Math.round(x.best.avg*10)/10, lab: x.best.sim.label, from: x.best.from, to: x.best.to } : null; }catch(e){ return null; } }
 function fcFull(C, name = S.loc?.name){ return { past: pastDaysSnow(C), dates: C.days.slice(0,15), vals: C.consDays.slice(0,15).map(x=>x.n? Math.round((x.day+x.night)*10)/10 : null), p24: meas24(C, false, name), p24m: meas24(C, true, name), hr: hrNext(C) }; }
 // Last 24 h for saved forecasts: measured (snow plot / nearby sensor near this elevation) when Snowline has it, like Snow Summary
@@ -3713,7 +3723,7 @@ function newBy(j, t){ const ts = Object.keys(j.depth || {}).map(Number).sort((a,
 async function renderLapseHero(){
   let el = $("#lapseHero"); if(!el) return; if(!hasStake() || $("#stakeCard")){ el.innerHTML = ""; return; }
   const L0 = S.loc; let j; try{ j = await stakeData(); }catch(e){ return; } if(S.loc !== L0) return; el = $("#lapseHero"); if(!el) return;   // the card may have redrawn while waiting
-  const F = nightFrames(j), n = j.night?.new || 0, hr = new Date().getHours();
+  const F = nightFrames(j), n = j.night?.new || 0, hr = spotHour();
   if(!F || n < 2 || hr < 5 || hr > 15){ el.innerHTML = ""; return; }   // after a real snowy night, in the morning and midday
   el.innerHTML = `<button class="lapse-hero" id="lapseGo" type="button"><span class="lh-play">${ico(ICONS.play,16)}</span>
     <span><b>Replay last night at the snow stake</b><small>${F.length} pictures since ${new Date(j.night.from).toLocaleTimeString([], {hour:"numeric"})} · Mt. Bachelor's stake cam</small></span><img src="${F.at(-1).src}" alt=""></button>`;
@@ -3752,9 +3762,9 @@ async function renderCamLapse(o){
   const card = $("#"+o.card); if(!card) return;
   if(!card.innerHTML) card.innerHTML = `<div class="card-h"><h2>${o.title}</h2><span class="muted">${o.sub}</span></div><div id="${o.p}Box"><div class="loading"><div class="spin"></div>Loading pictures…</div></div>`;
   let j; try{ j = o.q? await api("/stake" + o.q) : await stakeData(); }catch(e){ card.remove(); return; }
-  if(o.p === "stake"){ const t6 = new Date(); t6.setHours(6, 0, 0, 0); if(Date.now() < t6) t6.setDate(t6.getDate() - 1);
+  if(o.p === "stake"){ let t6 = bendMs(spotDate() + " 06:00"), yest = false; if(Date.now() < t6){ t6 = bendMs(dateAdd(spotDate(), -1) + " 06:00"); yest = true; }   // 6am on the mountain
     const n = newBy({...j, night: {from: +t6 + 3600e3}}, Date.now()), sub = card.querySelector(".card-h .muted");
-    if(sub && n >= 0.5) sub.innerHTML = `<b class="stk-new">+${fmtSnow(n, 0)}</b> since ${t6.getDate() === new Date().getDate()? "6am" : "6am yesterday"}`; }
+    if(sub && n >= 0.5) sub.innerHTML = `<b class="stk-new">+${fmtSnow(n, 0)}</b> since ${yest? "6am yesterday" : "6am"}`; }
   const F = j.frames || []; if(F.length < 3){ $("#"+o.p+"Box").innerHTML = `<p class="muted">Snowline saves this camera's picture every 30 minutes. The time-lapse fills in over the first few hours.</p>`; return; }
   let i = F.length-1, timer = null;
   const box = $("#"+o.p+"Box");
@@ -5290,7 +5300,7 @@ function favBodyHTML(view, sp, r){
       <div class="ff-s"><span class="${x.day>=0.5?"y":""}">${fmtSnow(x.day,0)}</span><span class="${x.night>=0.5?"y":""}">${fmtSnow(x.night,0)}</span></div>
       <small>${fmtT(x.hi)} / ${fmtT(x.lo)}</small></div>`).join("")}</div><div class="ff-k"><span>day</span><span>night</span> snow · summit</div>`; }
   if(view==="weather"){ const n=r.now; if(!n) return "";
-    const c={P:n.P, frac:n.T<=0.5?1:0, CC:n.CC}; const hr=new Date().getHours();
+    const c={P:n.P, frac:n.T<=0.5?1:0, CC:n.CC}; const hr=spotHour();
     return `<div class="fw"><div class="fw-now">${wxIcon(c,hr,34)}<div><b class="num">${fmtT(n.T)}</b><small>${SKY_TEXT[skyKind(c)]}</small></div><div class="fw-w"><b>${fmtWind(n.W)} ${windU()}</b><small>${compass(n.WD)} · summit</small></div></div>
       <div class="fw-days">${(r.dn||[]).slice(0,5).map(x=>`<div><b>${x.d===todayStr()?"Today":dow(x.d)}</b>${wxIcon({P:x.day+x.night>0.5?1:0, frac:x.hi<=1?1:0, CC:x.cc},13,22)}<small>${fmtT(x.hi)}<br>${fmtT(x.lo)}</small></div>`).join("")}</div></div>`; }
   if(view==="report"){ const X=S.favRep[sp.name]; if(!X) return `<div class="skel" style="height:64px"></div>`;
@@ -5678,7 +5688,7 @@ function usageSend(){ if(usageOff()) return;
   const diff = f => { const o = {}, s = US.sent[f] ||= {}; for(const k in US[f]) if(!s[k]){ o[k] = 1; s[k] = 1; } return o; };
   const sec = (Date.now() - US.t0) / 1000, dur = sec < 30? "<30s" : sec < 120? "30s-2m" : sec < 300? "2-5m" : "5m+";
   const b = { v:1, first: US.first, home: matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
-    ret: !!store.get("seenBefore", false), hour: new Date().getHours(), dur: US.first? dur : undefined,
+    ret: !!store.get("seenBefore", false), hour: spotHour(), dur: US.first? dur : undefined,
     spots: diff("spots"), modes: diff("modes"), cards: diff("cards"), opens: diff("opens"), tips: diff("tips") };
   if(!b.first && !["spots","modes","cards","opens","tips"].some(f => Object.keys(b[f]).length)) return;
   try{ if(navigator.sendBeacon("/api/usage", new Blob([JSON.stringify(b)], { type: "text/plain" }))) US.first = false; }catch(e){}
@@ -6044,7 +6054,7 @@ function renderChange(C, complete){
   if(days.length < 3) return;
   const diff = days.map(d => [d, cur[d] - base.d[d]]), tot = diff.reduce((s, x) => s + x[1], 0);
   const big = diff.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-  const was = new Date(base.t), when = (now - base.t < 20*3600e3 && was.getDate() === new Date().getDate()? "" : was.toLocaleDateString(undefined, { weekday: "short" }) + " ") + was.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase();
+  const was = new Date(base.t), when = (now - base.t < 20*3600e3 && spotDate(was) === spotDate()? "" : was.toLocaleDateString(undefined, { weekday: "short" }) + " ") + was.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase();
   const total = days.reduce((s, d) => s + cur[d], 0), dayW = d => d === today? "today" : d === dateAdd(today, 1)? "tomorrow" : dow(d);
   let icon, msg, cls = "";
   if(Math.abs(tot) >= 2 && Math.abs(big[1]) >= 1){
@@ -6167,7 +6177,7 @@ document.addEventListener("input", e => { if(e.target.id !== "noteTx") return; c
   if(t) all.unshift({d: td, t}); store.set(notesKey(), all.slice(0, 60)); }, 500); });
 function renderRate(C, SIM){
   const el = $("#rateStrip"); if(!el || !S.loc || S.usedOld) return; el.innerHTML = "";
-  const td = todayStr(), hr = new Date().getHours(), key = d => d + "|" + S.loc.name + "|" + S.mode;
+  const td = todayStr(), hr = spotHour(), key = d => d + "|" + S.loc.name + "|" + S.mode;
   const seen = store.get("seenDays", {}), rated = new Set(store.get("ratings", []).map(r=>r.d + "|" + r.spot + "|" + r.mode)), skip = new Set(store.get("rateSkip", []));
   if(hr >= 6 && hr < 14 && !seen[key(td)]){ const x = daySummary(C, SIM, td); if(x?.best){ seen[key(td)] = {pred: x.best.sim[MODE_KEY[S.mode]], lab: x.best.sim.label};
     const keep = Object.keys(seen).sort().slice(-30); store.set("seenDays", Object.fromEntries(keep.map(k=>[k, seen[k]]))); } }
