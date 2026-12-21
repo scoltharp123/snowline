@@ -67,12 +67,12 @@ async function shareMorning(d, L0, chip){
 async function radarView(){
   const L0 = S.loc; if(!L0) return;
   const d = document.createElement("div"); d.className = "gp-sheet rv-sheet";
-  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>Radar</b><small id="rvT">Loading…</small></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
-    <div class="gp-stage"><div id="rvMap" style="position:absolute;inset:0"></div></div>
-    <div class="rv-c"><button class="rv-p" id="rvP" aria-label="Pause">❚❚</button><input type="range" id="rvS" min="0" max="0" value="0" aria-label="Radar time"><span class="rv-k"><i></i>${esc(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""))}</span></div>
-    <div class="gp-f">Radar © RainViewer · can miss light snow on the peaks</div>`;
+  d.innerHTML = `<div class="np-bar"><span class="cv-t"><b>Radar</b></span><span><button class="np-x" aria-label="Close">Done</button></span></div>
+    <div class="gp-stage"><div id="rvMap" style="position:absolute;inset:0"></div><div class="rv-t" id="rvT" aria-live="polite">Loading…</div></div>
+    <div class="rv-c"><button class="rv-p" id="rvP" aria-label="Pause">❚❚</button><div class="rv-sl"><input type="range" id="rvS" min="0" max="0" value="0" aria-label="Radar time"><div class="rv-ax"><span id="rvA0"></span><span>Now</span></div></div><span class="rv-k"><i></i>${esc(SHORT_NAMES[L0.name] || L0.name.replace(/,\s*\w\w$/,""))}</span></div>
+    <div class="gp-f">Radar can miss light snow on the peaks</div>`;
   let timer = null, m = null;
-  const close = () => { clearInterval(timer); try{ m?.remove(); }catch(e){} d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
+  const close = () => { clearTimeout(timer); try{ m?.remove(); }catch(e){} d.classList.add("out"); setTimeout(() => d.remove(), 220); document.body.style.overflow = ""; removeEventListener("popstate", close); };
   d.querySelector(".np-x").onclick = () => history.state?.rv? history.back() : close();
   history.pushState({...(history.state||{}), rv:1}, ""); addEventListener("popstate", close);
   document.body.appendChild(d); document.body.style.overflow = "hidden";
@@ -80,7 +80,7 @@ async function radarView(){
   try{
     await needMap(); const j = await getJSON("https://api.rainviewer.com/public/weather-maps.json");
     const frames = [...(j.radar?.past||[]), ...(j.radar?.nowcast||[])].slice(-14), nNow = (j.radar?.past||[]).length; if(!frames.length) throw 0;
-    m = L.map(d.querySelector("#rvMap"), {zoomControl:false, attributionControl:true, zoomSnap:0.5}).setView([L0.lat, L0.lon], 7.5); m.attributionControl.setPrefix(false);
+    m = L.map(d.querySelector("#rvMap"), {zoomControl:false, attributionControl:true, zoomSnap:0.5}).setView([L0.lat, L0.lon - 0.45], 7.5); m.attributionControl.setPrefix(false);
     const light = document.documentElement.dataset.theme === "light";
     L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${light? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {maxZoom:12, attribution:"Esri"}).addTo(m);
     L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${light? "Light" : "Dark"}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {maxZoom:12, zIndex:5}).addTo(m);
@@ -88,14 +88,17 @@ async function radarView(){
     L.circleMarker([L0.lat, L0.lon], {radius:7, color:"#fff", weight:3, fillColor:tk("glacier"), fillOpacity:1}).addTo(m);
     const sl = d.querySelector("#rvS"); sl.max = frames.length - 1;
     let k = Math.max(0, nNow - 1);
-    const show = i => { k = i; layers.forEach((l, q) => l.setOpacity(q === k? .75 : 0)); sl.value = k;
-      const t = new Date(frames[k].time*1000), fut = k >= nNow; T.textContent = `${fut? "Nowcast" : "Radar"} · ${t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})}${fut? " (estimate)" : k === nNow - 1? " · latest" : ""}`; };
-    const play = () => { clearInterval(timer); timer = setInterval(() => show((k + 1) % frames.length), 650); d.querySelector("#rvP").textContent = "❚❚"; d.querySelector("#rvP").setAttribute("aria-label","Pause"); };
-    const pause = () => { clearInterval(timer); timer = null; d.querySelector("#rvP").textContent = "▶"; d.querySelector("#rvP").setAttribute("aria-label","Play"); };
+    const show = i => { k = i; layers.forEach((l, q) => l.setOpacity(q === k? .8 : 0)); sl.value = k;
+      const t = new Date(frames[k].time*1000), fut = k >= nNow, ago = Math.round((Date.now() - t) / 60e3);
+      const rel = fut? `in ${Math.max(1, -ago)} min · estimate` : k === nNow - 1? "latest" : ago >= 90? `${Math.round(ago/6)/10} h ago` : `${ago} min ago`;
+      T.innerHTML = `<b>${t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})}</b> ${rel}`; T.classList.toggle("now", k === nNow - 1); T.classList.toggle("fut", fut); };
+    { const a = Math.round((Date.now() - frames[0].time*1000) / 60e3); d.querySelector("#rvA0").textContent = a >= 90? `${Math.round(a/6)/10} h ago` : `${a} min ago`; }
+    const play = () => { clearTimeout(timer); const tick = () => { show((k + 1) % frames.length); timer = setTimeout(tick, k === nNow - 1 || k === frames.length - 1? 1600 : 550); }; timer = setTimeout(tick, 550); d.querySelector("#rvP").textContent = "❚❚"; d.querySelector("#rvP").setAttribute("aria-label","Pause"); };
+    const pause = () => { clearTimeout(timer); timer = null; d.querySelector("#rvP").textContent = "▶"; d.querySelector("#rvP").setAttribute("aria-label","Play"); };
     d.querySelector("#rvP").onclick = () => timer? pause() : play();
     sl.oninput = () => { pause(); show(+sl.value); };
     show(0); play(); setTimeout(() => m.invalidateSize(), 250);
-  }catch(e){ T.textContent = "Radar isn't available right now"; }
+  }catch(e){ console.warn("radar", e); T.textContent = "Radar isn't available right now"; T.classList.add("err"); }
 }
 
 function openWelcome(){ W.step = 0; W.picks = new Set(S.favs.map(f=>f.name)); W.touched = W.picks.size > 0; W.mode = S.mode==="bc"? "alpine" : S.mode; renderWelcome(); openSheet("welcomeSheet"); }
