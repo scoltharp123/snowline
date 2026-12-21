@@ -3101,12 +3101,18 @@ function pinFacts(name){ const r = store.get("fc:" + name, null); if(!r || Date.
 /* Storm moment: after a real dump (3″+ in 24 h), the first thing on screen is the number, counting up, with snow falling.
    Measured at the snow plot / nearby station when there is one; otherwise the models' last 24 h, labeled as such. */
 function stormHeroHTML(C){
-  const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
+  const rO = resortObs(), ob0 = rO || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
   const v = ob? ob.new24 : C.past24; if(!isNum(v) || v < 3 || (ob && ob.disagree)) return "";
-  const src = ob? (ob.confirmed? `${esc(ob.name)} · confirmed by the snow pillow` : `measured · ${esc(ob.name)}`) : "estimated from the weather models";
+  const isPlot = !!ob && !rO && ob.name === "Bachelor's snow plot", K = extrasFor(S.loc).verify?.resort?.settle?.k;
+  // the depth sensor counts how much the snowpack ROSE; fresh snow settles as it piles up, so what fell (the stake,
+  // Bachelor's report) is more. Say so, and when Snowline has learned how much more, give that as an estimate.
+  const est = isPlot && K > 1.05 && v*K - v >= 1? fmtSnow(v*K, 0) : "";
+  const src = isPlot? (est? `Snow plot sensor · settles as it piles up, so about ${est} fell (est.) · Bachelor's report ~6am` : "Snow plot sensor · fresh snow settles, so the stake usually reads more")
+    : ob? (ob.confirmed? `${esc(ob.name)} · confirmed by the snow pillow` : `measured · ${esc(ob.name)}`) : "estimated from the weather models";
+  const ttl = isPlot? "Snowpack up in 24 hours" : rO? "New snow in 24 hours · Bachelor report" : "New snow in 24 hours";
   const n = imp()? Math.round(v) : Math.round(v*2.54), u = imp()? "″" : " cm";
   const flakes = Array.from({length: 16}, (_, i) => `<i style="left:${(i*61)%100}%;animation-delay:${-(i*0.37)%5}s;animation-duration:${4 + (i%5)*0.8}s;--s:${0.6 + (i%3)*0.35}"></i>`).join("");
-  return `<div class="storm-h" data-n="${n}"><div class="sh-fx" aria-hidden="true">${flakes}</div><div class="sh-n"><b class="sh-v">${n}</b><span>${u.trim()}</span></div><div class="sh-t"><b>New snow in 24 hours</b><small>${src}</small></div></div>`;
+  return `<div class="storm-h" data-n="${n}"><div class="sh-fx" aria-hidden="true">${flakes}</div><div class="sh-n"><b class="sh-v">${n}</b><span>${u.trim()}</span></div><div class="sh-t"><b>${ttl}</b><small>${src}</small></div></div>`;
 }
 function stormHeroAnim(){
   const el = $(".storm-h"); if(!el) return; const n = +el.dataset.n, v = el.querySelector(".sh-v"), k = "sh:" + S.loc.name + ":" + todayStr() + ":" + n;
@@ -5316,7 +5322,7 @@ addEventListener("online", ()=>{ updateOnline(); if(S.loc) load(S.loc); }); addE
 /* ---------- Storm recap card: what Snowline said vs what fell ---------- */
 function recapData(){
   const v = extrasFor(S.loc).verify;
-  const ps = (v?.resort?.plot?.storms||[]).find(x=>x.snowline!=null && !x.ongoing);   // Bachelor's snow plot sensor: a real measurement, so it comes first
+  const ps = (v?.resort?.storms||[]).some(x=>x.snowline!=null && !x.ongoing)? null : (v?.resort?.plot?.storms||[]).find(x=>x.snowline!=null && !x.ongoing);   // Bachelor's report is the number of record; the depth sensor (which reads settling snow low) only when there's no report
   if(ps){ const said = ps.snowline, got = ps.measured, miss = said - got, close = Math.abs(miss) <= Math.max(2, .25*got), nailed = Math.abs(miss) <= Math.max(1, .1*got);
     return {st:{obsSnow: got, start: ps.start, end: ps.end}, said, who:"Snowline said", fell:"Snow plot measured", verdict: nailed? "NAILED IT" : close? "RIGHT ON TARGET" : miss < 0? "MORE THAN FORECAST" : "LESS THAN FORECAST",
       nailed, close, range: spanTxt(ps.start, ps.end), station: null, source: "Mt. Bachelor's snow plot sensor", record: v.resort.plot.record}; }
@@ -5988,7 +5994,7 @@ function renderStormMini(){
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>so far at the snow plot<small>on pace for ${f(pace)}${was}</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up at the snow plot<small>${tot >= 0.5? `about ${f(tot)} more on the way` : "storm winding down"} · stake reads more as snow settles</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
@@ -6055,8 +6061,8 @@ try{ navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}
    One line in Snow Summary once there are 3+ graded storms: "Snowline: 8 of 10 storms within 2″ of Mt. Bachelor's
    report". Tap → the full accuracy card. Graded against the resort's own report first, else the nearby snow gauge. */
 function trustRecord(){ const v = extrasFor(S.loc).verify; if(!v) return null;
+  const rr = v.resort?.record; if(rr?.storms >= 3) return {w: rr.within, n: rr.storms, vs: `${v.resort.name}'s report`};   // the number of record
   const pr = v.resort?.plot?.record; if(pr?.storms >= 3) return {w: pr.within, n: pr.storms, vs: "Bachelor's snow plot"};
-  const rr = v.resort?.record; if(rr?.storms >= 3) return {w: rr.within, n: rr.storms, vs: `${v.resort.name}'s report`};
   const R = v.record; if(R?.storms >= 3) return {w: R.within, n: R.storms, vs: "the snow gauge"};
   return null; }
 function renderTrust(){

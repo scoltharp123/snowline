@@ -30,10 +30,10 @@ export function headToHead(rows) {
   return o;
 }
 // modelSkill: every weather model's own morning snow forecast at the plot, graded the same way. Shown only with enough days.
-export function modelSkill(modelLog, plot, today) {
+export function modelSkill(modelLog, plot, today, k = 1) {   // k: settling, so models are graded on what fell
   const out = {};
   for (let back = 1; back <= 30; back++) {
-    const d = addDays(today, -back), m = plotDay(plot, d); if (m == null) continue;
+    const d = addDays(today, -back), m0 = plotDay(plot, d); if (m0 == null) continue; const m = m0 * k;
     const i = Object.keys(modelLog || {}).filter(k => k < d && modelLog[k]?.[d]).sort().pop(); if (!i) continue;
     for (const [id, v] of Object.entries(modelLog[i][d])) { const o = (out[id] ||= { days: 0, hits: 0, err: 0, snowy: 0 }); o.days++; o.err += Math.abs(v - m); if (within(v, m)) o.hits++; if (m >= 1 || v >= 1) o.snowy++; }
   }

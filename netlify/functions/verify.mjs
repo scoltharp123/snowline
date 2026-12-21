@@ -185,6 +185,19 @@ export default async (req) => {
         }
         // Bachelor's snow plot sensor: measured hourly, settles nothing into "new snow". Day D is compared with Snowline's forecast for D made on D-1.
         const plotRaw = await readPlot(), pd = plotDays(plotRaw), pk = Object.keys(pd).sort(), pr = []; let c2 = null;
+        // Settling: the plot sensor reads the rise in total snow depth, and fresh snow packs down as more lands on it, so a
+        // 24 h rise reads less than what fell (what the stake and Bachelor's report count). Learn how much less, from the
+        // days both exist: a report on morning D covers about 18 h of plot day D-1 and 6 h of day D. Needs 5 snowy days
+        // and 8″ at the plot; eased in until 12 days; held to 0.9–1.6. Without it, plot numbers are used as they are.
+        let settle = null;
+        try { const lg = log || {}; let sr = 0, sp = 0, n = 0;
+          for (const d of Object.keys(lg)) { const r = lg[d].h24 ?? lg[d].overnight; const a = pd[minus(d, 1)], b = pd[d];
+            if (!Number.isFinite(r) || !Number.isFinite(a) || !Number.isFinite(b)) continue; const p = 0.75 * a + 0.25 * b;
+            if (r < 1 && p < 1) continue; sr += r; sp += p; n++; }
+          if (n >= 5 && sp >= 8) { const k = sr / sp; settle = { k: r2(clamp(1 + (k - 1) * Math.min(1, n / 12), 0.9, 1.6)), n, raw: r2(k) }; }
+        } catch (e) {}
+        const K = settle?.k || 1;
+        if (settle) (resort ||= { name: "Mt. Bachelor" }).settle = settle;
         for (const d of pk) { if (pd[d] >= 1) { if (!c2 || minus(d, 1) !== c2.days.at(-1)) { c2 && pr.push(c2); c2 = { days: [] }; } c2.days.push(d); } else if (c2) { pr.push(c2); c2 = null; } }
         if (c2) { c2.ongoing = minus(today, 0) === c2.days.at(-1); pr.push(c2); }
         const stormsP = pr.map(x => { const got = x.days.reduce((a, d) => a + pd[d], 0); let s = 0, ok = !!rf;
@@ -195,7 +208,7 @@ export default async (req) => {
         // Learn from the plot itself (hourly, at the base where forecasts start): the same rule as the report fix, 3+ graded
         // storms, full weight at 6, never more than ±25%. When it exists it wins over the report fix.
         let plotFix = null; const gps = gp.filter(x => x.snowline > 0.5);
-        if (gps.length >= 3) { const ratio = gps.reduce((a, x) => a + x.measured, 0) / gps.reduce((a, x) => a + x.snowline, 0);
+        if (gps.length >= 3) { const ratio = K * gps.reduce((a, x) => a + x.measured, 0) / gps.reduce((a, x) => a + x.snowline, 0);   // what fell, not what the depth rose
           plotFix = { fix: r2(clamp(1 + (ratio - 1) * Math.min(1, gps.length / 6), 0.75, 1.25)), storms: gps.length, ratio: r2(ratio) }; }
         if (plotFix) (resort ||= { name: "Mt. Bachelor" }).plotFix = plotFix;
         // Storm-type learning: which kinds of storms Snowline runs high or low on at the plot (warm or cold for the plot,
@@ -204,7 +217,7 @@ export default async (req) => {
         try {
           const fp = (await sc.get("fc-plot:bachelor", { type: "json" })) || {}, by = {};
           for (const d of Object.keys(pd)) { const v = fp[minus(d, 1)]?.[d]; const t = v?.[3]; if (!v || !/^[wc]-(sw|nw|ot)$/.test(t || "")) continue;
-            if (!(v[0] >= 1 || pd[d] >= 1)) continue; const b = (by[t] ||= { m: 0, f: 0, n: 0 }); b.m += pd[d]; b.f += v[0]; b.n++; }
+            if (!(v[0] >= 1 || pd[d] >= 1)) continue; const b = (by[t] ||= { m: 0, f: 0, n: 0 }); b.m += pd[d] * K; b.f += v[0]; b.n++; }
           const fix = Object.fromEntries(Object.entries(by).filter(([, b]) => b.n >= 5 && b.f > 0.5).map(([t, b]) => [t, { f: r2(clamp(1 + (b.m / b.f - 1) * Math.min(1, b.n / 12), 0.6, 1.4)), n: b.n }]));
           if (Object.keys(fix).length) (resort ||= { name: "Mt. Bachelor" }).stormFix = fix;
           (resort ||= { name: "Mt. Bachelor" }).stormTypes = Object.fromEntries(Object.entries(by).map(([t, b]) => [t, b.n]));   // progress, for the accuracy page
@@ -213,7 +226,7 @@ export default async (req) => {
         // the closer models get more say in tomorrow's blend. Ratio to the average miss, eased in until 20 days, held to 0.5–2x.
         try {
           const ml = await sc.get("fc-plot:bachelor:models", { type: "json" }), pac = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
-          const sk = Object.entries(modelSkill(ml || {}, plotRaw, pac)).filter(([, o]) => o.days >= 10 && o.snowy >= 3);
+          const sk = Object.entries(modelSkill(ml || {}, plotRaw, pac, K)).filter(([, o]) => o.days >= 10 && o.snowy >= 3);
           if (sk.length >= 4) { const mean = sk.reduce((a, [, o]) => a + Math.max(0.2, o.err), 0) / sk.length;
             (resort ||= { name: "Mt. Bachelor" }).plotW = { n: Math.min(...sk.map(([, o]) => o.days)), w: Object.fromEntries(sk.map(([id, o]) => [id, r2(clamp(1 + (mean / Math.max(0.2, o.err) - 1) * Math.min(1, o.days / 20), 0.5, 2))])) }; }
         } catch (e) {}
