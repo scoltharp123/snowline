@@ -2,6 +2,7 @@
 // Mt. Bachelor posts its morning report, Bachelor followers who keep "Powder mornings" on hear Bachelor's own 24-hour
 // number, when it's a real refresh (their threshold, 2–6″, default 4″). Bachelor's report is the number of record, so the
 // alert, the app and the widget all say the same thing. Once a day per person, never before the report is out.
+import { fix24 } from "../lib/resort.mjs";
 import { subs, send } from "../lib/push.mjs";
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
@@ -17,7 +18,7 @@ export default async () => {
   const day = today(); let rep = null;
   try {
     const list = await (await fetch("https://api.mtbachelor.com/api/v1/dor/drupal/snow-reports?sort=date&direction=desc", { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(9000) })).json();
-    const R = (Array.isArray(list) ? list : []).find(x => String(x.date || "").slice(0, 10) === day && String(x.location?.name || "") !== "Nordic" && Number.isFinite(+x.computed?.["24_hour"]));
+    const R = (Array.isArray(list) ? list : []).map(fix24).find(x => String(x.date || "").slice(0, 10) === day && String(x.location?.name || "") !== "Nordic" && Number.isFinite(+x.computed?.["24_hour"]));
     if (R) { const [h, m] = String(R.date).slice(11, 16).split(":").map(Number);
       rep = { h24: +R.computed["24_hour"], base: Number.isFinite(+R.base_depth) && R.base_depth !== "" ? +R.base_depth : null, time: `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""}${h < 12 ? "am" : "pm"}` }; }
   } catch (e) { console.log("powder mornings: feed failed", e.message); return; }

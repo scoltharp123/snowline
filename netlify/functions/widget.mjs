@@ -1,6 +1,7 @@
 // /api/widget — the tiny data feed behind the home-screen widget (Scriptable on iPhone, or anything that reads JSON).
 //   POST {spot, d, v:[today, tomorrow, day3], storm, at}: the app saves the Base forecast it is showing (checked for sanity)
 //   GET  ?s=<spot name>: that snapshot (same numbers as the app) plus, for Bachelor, the snow plot and OSU pillow right now
+import { fix24 } from "../lib/resort.mjs";
 import { json, store, getJSON } from "../lib/shared.mjs";
 
 // The avalanche center's danger today for the zone around a spot, from avalanche.org's public map layer (cached an hour,
@@ -41,7 +42,7 @@ export default async (req) => {
   if (/^Mt\. Bachelor/.test(spot)) { try {
     const list = await (await fetch("https://api.mtbachelor.com/api/v1/dor/drupal/snow-reports?sort=date&direction=desc", { headers: { "User-Agent": "Snowline (snowline-forecast.netlify.app)" }, signal: AbortSignal.timeout(6000) })).json();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()), nord = /Nordic/.test(spot);
-    const pick = (Array.isArray(list) ? list : []).filter(x => String(x.date || "").slice(0, 10) === today && isFinite(+x.computed?.["24_hour"]));
+    const pick = (Array.isArray(list) ? list : []).map(fix24).filter(x => String(x.date || "").slice(0, 10) === today && isFinite(+x.computed?.["24_hour"]));
     const R = (nord && pick.find(x => x.location?.name === "Nordic")) || pick.find(x => x.location?.name !== "Nordic");
     if (R) plot = { new24: +R.computed["24_hour"], depth: isFinite(+R.base_depth) ? +R.base_depth : plot?.depth ?? null, at: R.date, reported: true };
   } catch (e) {} }

@@ -1,7 +1,7 @@
 // GET /api/groom?spot=<name> → grooming and trail status published by the area itself.
 // Mt. Bachelor (alpine and Nordic): its own public mountain-report feed (the same one its website and webcams use).
 // Other Nordic areas: links only. Nordic Pulse's terms forbid collecting its data, so Snowline never fetches it.
-import { mergeBachelorLog } from "../lib/resort.mjs";
+import { mergeBachelorLog, fix24 } from "../lib/resort.mjs";
 import { json } from "../lib/shared.mjs";
 
 const BACH = "https://api.mtbachelor.com/api/v1/dor/drupal";
@@ -39,7 +39,7 @@ export default async (req) => {
     const alpine = sum(trails.filter((t) => t.type === "alpine_trail")); delete alpine.all;
     // Bachelor posts two reports: "Primary" (the resort) and "Nordic" (the Nordic Center). Each spot gets its own,
     // falling back to the resort's when the Nordic one isn't up yet that day
-    const list = Array.isArray(reports) ? reports : [], loc = x => String(x?.location?.name || "");
+    const list = (Array.isArray(reports) ? reports : []).map(fix24), loc = x => String(x?.location?.name || "");
     const dayOf = x => String(x?.date || "").slice(0, 10), today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
     const nord = list.find(x => loc(x) === "Nordic"), prim = list.find(x => loc(x) !== "Nordic");
     const r = spot.includes("Nordic") ? (nord && (dayOf(nord) === today || !prim || dayOf(prim) !== today) ? nord : prim) : (prim || list[0] || null);

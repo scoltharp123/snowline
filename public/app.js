@@ -921,7 +921,10 @@ function bendMs(s){ const m = String(s||"").match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d
   const h = +new Date(guess).toLocaleString("en-US", {timeZone:"America/Los_Angeles", hour:"numeric", hour12:false}) % 24;
   return guess - ((h - +m[4] + 24) % 24) * 3600e3; }
 function reportFor(name){ const R = S.extras[name]?.groom?.report, today = new Date().toLocaleDateString("en-CA", {timeZone:"America/Los_Angeles"});
-  return R && String(R.date||"").slice(0,10) === today && R.h24 !== null && R.h24 !== "" && isNum(+R.h24)? R : null; }
+  if(!R || String(R.date||"").slice(0,10) !== today) return null;
+  const ok = v => v !== null && v !== "" && v !== undefined && isNum(+v), h = ok(R.h24)? +R.h24 : null, o = ok(R.overnight)? +R.overnight : null;
+  if(h === null && o === null) return null;
+  return o !== null && (h === null || h < o)? {...R, h24: o} : R; }   // a 24-hour total can't be less than the overnight one
 function resortObs(){ const name = S.loc?.name || ""; if(!/^Mt\. Bachelor/.test(name)) return null; const R = reportFor(name); if(!R) return null;
   const p = plotObs() || {};
   return {...p, name: "Mt. Bachelor's report", new24: +R.h24, at: bendMs(R.date), reported: true, elevFt: undefined, disagree: false, confirmed: false}; }
@@ -6112,6 +6115,7 @@ function aspectSoften(C){
 document.addEventListener("toggle", e => { const d = e.target; if(d.id !== "mxRep" || !d.open || d.querySelector("iframe")) return;
   d.querySelector(".mx-b").innerHTML = `<iframe src="${npUrl("Meissner Nordic (Bend), OR", "report")}" title="Meissner grooming report from Nordic Pulse" referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>`; }, true);
 function renderNews(R){
+  if(R && isNum(+R.overnight) && R.overnight !== "" && R.overnight !== null && !(+R.h24 >= +R.overnight)) R = {...R, h24: +R.overnight};   // "8″ overnight · 0″ 24 hr" can't both be true
   const el = $("#newsCard"); if(!el) return false;
   // the feed's times are Bend clock times written as "2026-12-15 07:00:00" (Safari can't parse that), so read them by hand
   const today = new Date().toLocaleDateString("en-CA", {timeZone:"America/Los_Angeles"}), d0 = String(R?.date || "");

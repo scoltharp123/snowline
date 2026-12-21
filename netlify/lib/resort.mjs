@@ -8,7 +8,7 @@ export async function mergeBachelorLog(list) {
   for (const x of list.slice(0, 60)) {
     if (String(x.location?.name || "") === "Nordic") continue;   // the resort's ("Primary") report only; the Nordic Center posts its own
     const d = String(x.date || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-    const h24 = +(x.computed?.["24_hour"] ?? NaN), ov = +(x.overnight_amount ?? NaN), base = +(x.base_depth ?? NaN);
+    fix24(x); const h24 = +(x.computed?.["24_hour"] ?? NaN), ov = +(x.overnight_amount ?? NaN), base = +(x.base_depth ?? NaN);
     if (!isFinite(h24) && !isFinite(ov)) continue;
     const v = { h24: isFinite(h24) ? h24 : null, overnight: isFinite(ov) ? ov : null, base: isFinite(base) ? base : null };
     if (!log[d]) added++;
@@ -20,3 +20,10 @@ export async function mergeBachelorLog(list) {
   await st.setJSON("resort-bachelor", log);
   return { added, days: Object.keys(log).length };
 }
+
+// A 24-hour total always includes the overnight one. Bachelor's feed sometimes posts the overnight amount before its
+// computed 24-hour number catches up ("8″ overnight · 0″ 24 hr"): never let the smaller number stand.
+export function fix24(x) {
+  try { const ov = +x?.overnight_amount, h = +x?.computed?.["24_hour"];
+    if (x && x.overnight_amount !== "" && x.overnight_amount != null && Number.isFinite(ov) && (!Number.isFinite(h) || h < ov)) x.computed = { ...(x.computed || {}), "24_hour": ov };
+  } catch (e) {} return x; }
