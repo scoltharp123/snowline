@@ -1782,14 +1782,14 @@ function crustCruise(C, SIM, d){
 function wax(sim, c){
   if(!sim || !c) return null;
   const T = c.Te, snowT = Math.min(T, 0), k = sim.key;
-  const wetSnow = ["slush","soft","corn","rain","damp"].includes(k);   // wet snow needs warm wax even if the air is a touch below freezing
+  const wetSnow = ["slush","rain"].includes(k) || (["soft","corn","damp"].includes(k) && T > -2);   // fresh "soft" snow at −3° is dry snow: no warm wax   // wet snow needs warm wax even if the air is a touch below freezing
   const glide = cTxt(wetSnow? (T > 2 || k==="slush" || k==="rain"? "Wet / very warm (+2°C & up)" : "Warm (−1 to +2°C)") : snowT <= -12 ? "Cold (−12°C & colder)" : snowT <= -5 ? "Mid-cold (−12 to −5°C)" : snowT <= -1 ? "Mid (−5 to −1°C)" : T <= 2 ? "Warm (−1 to +2°C)" : "Wet / very warm (+2°C & up)");
   const structure = (T > 0 || ["slush","soft","corn","rain"].includes(k)) ? "coarse structure" : snowT < -10 ? "fine structure" : "medium structure";
   let kick;
   if(k==="rain") kick = "Wet klister, or skin skis";
   else if(k==="ice") kick = "Blue (ice) klister";
   else if(k==="firm") kick = T > 0 ? "Violet / universal klister" : "Blue klister, or klister binder + hard wax";
-  else if(["corn","slush","soft"].includes(k)) kick = "Red / universal (wet) klister";
+  else if(k==="slush" || (["corn","soft"].includes(k) && T > -2)) kick = "Red / universal (wet) klister";
   else if(T < -15) kick = "Polar / extra-green hard wax";
   else if(T < -8) kick = "Green hard wax";
   else if(T < -3) kick = sim.age > 120 ? "Extra blue over binder (old snow)" : "Blue hard wax";
@@ -2864,12 +2864,12 @@ function fallSet(rateInHr, windKmh, fromDeg){
   if(off){ Fall.rate = 0; if(Fall.cv) Fall.cv.style.opacity = 0; cancelAnimationFrame(Fall.raf); Fall.raf = 0; return; }
   if(!Fall.cv){ Fall.cv = document.createElement("canvas"); Fall.cv.id = "flakes"; document.body.prepend(Fall.cv); Fall.ctx = Fall.cv.getContext("2d"); addEventListener("resize", fallSize); fallSize(); }
   Fall.rate = rateInHr; const to = ((fromDeg??270) + 180) * Math.PI/180; Fall.dx = Math.sin(to) * Math.min(1, (windKmh||0)/45);
-  const n = Math.round(rateInHr >= 1? 170 : rateInHr >= 0.4? 100 : 45);
+  const n = Math.round(rateInHr >= 1? 80 : rateInHr >= 0.4? 55 : 30);   // a hint of weather, not static over the numbers
   while(Fall.P.length < n) Fall.P.push(fallFlake(true)); Fall.P.length = n;
   Fall.cv.style.opacity = 1; if(!Fall.raf){ Fall.last = performance.now(); Fall.raf = requestAnimationFrame(fallTick); }
 }
 function fallSize(){ const d = devicePixelRatio || 1; Fall.cv.width = innerWidth*d; Fall.cv.height = innerHeight*d; Fall.ctx.setTransform(d,0,0,d,0,0); }
-function fallFlake(any){ const r = Math.random()*1.8 + 0.8; return {x: Math.random()*innerWidth, y: any? Math.random()*innerHeight : -8, r, v: 28 + r*22 + Math.random()*20, ph: Math.random()*6.28, o: 0.35 + Math.random()*0.5}; }
+function fallFlake(any){ const r = Math.random()*1.8 + 0.8; return {x: Math.random()*innerWidth, y: any? Math.random()*innerHeight : -8, r, v: 28 + r*22 + Math.random()*20, ph: Math.random()*6.28, o: 0.18 + Math.random()*0.3}; }
 function fallTick(now){
   if(now - Fall.last < 30){ Fall.raf = requestAnimationFrame(fallTick); return; }   // ~30 fps: smooth for slow flakes, half the battery
   const dt = Math.min(0.05, (now - Fall.last)/1000); Fall.last = now; const g = Fall.ctx;
@@ -3289,7 +3289,7 @@ function renderNowcast(){
   if(n?.state==="soon" && (n.totIn >= 0.3)){   // when it starts (a countdown inside 90 min, the clock time after), when it's heaviest, how much by when
     const far = n.startMs - Date.now() > 90*60e3, pk = n.peakRate >= 0.4 && n.peakMs > n.startMs + 30*60e3? `heaviest around ${ncClock(n.peakMs)}` : "";
     const amt = n.totIn >= 0.5? `about ${fmtSnow(n.totIn, n.totIn<1?1:0)}${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : "";
-    h = line("nc-soon", "❄️", far? `Snow starts around <b class="num">${ncClock(n.startMs)}</b>` : `Snow in <b class="num" data-nc="${n.startMs}">${ncIn(n.startMs)}</b>`, [pk, amt].filter(Boolean).join(" · ")); }
+    h = line("nc-soon", ico(ICONS.snow,20), far? `Snow starts around <b class="num">${ncClock(n.startMs)}</b>` : `Snow in <b class="num" data-nc="${n.startMs}">${ncIn(n.startMs)}</b>`, [pk, amt].filter(Boolean).join(" · ")); }
   else if(n?.state==="now"){
     // Live storm tracker: what's measured so far (snow plot at Bachelor, the nearest snow sensor elsewhere, only when it's
     // near this elevation) + what's still coming + when it comes down hardest
@@ -3297,7 +3297,7 @@ function renderNowcast(){
     const fell = !document.querySelector(".storm-h, .sm-live") && ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}` : "";
     const more = n.totIn >= 0.3? `${fmtSnow(n.totIn, n.totIn<1?1:0)} more${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : hard(n.nowRate);
     const peak = n.peakRate >= 0.4 && n.peakMs > Date.now() + 30*60e3 ? `heaviest around ${ncClock(n.peakMs)}` : "";
-    h = `<div class="nc nc-now nc-live"><div class="nc-i">❄️</div><div class="nc-t"><span class="nc-live-h"><span class="nc-dot"></span>Snowing now</span><span class="nc-x">${[fell, more, peak].filter(Boolean).join(" · ")}</span></div></div>`;
+    h = `<div class="nc nc-now nc-live"><div class="nc-i">${ico(ICONS.snow,20)}</div><div class="nc-t"><span class="nc-live-h"><span class="nc-dot"></span>Snowing now</span><span class="nc-x">${[fell, more, peak].filter(Boolean).join(" · ")}</span></div></div>`;
   }
   else if(n?.state==="rain") h = line("nc-rain", ico(ICONS.rain,20), `Rain in <b class="num" data-nc="${n.startMs}">${ncIn(n.startMs)}</b>`, n.snowMs? `snow by ${ncClock(n.snowMs)}` : "");
   el.innerHTML = h; fallFromForecast();
@@ -3311,9 +3311,9 @@ function renderReceipt(){
   // Every storm gets its receipt for 3 days, hits and misses alike: showing the misses is what makes the hits believable.
   if(!end || end < dateAdd(todayStr(), -3) || store.get("rcptHide","")===key){ el.innerHTML = ""; return; }
   const got = R.st.obsSnow, mark = R.nailed? "✓ Nailed it" : R.close? "✓ On target" : got > R.said? "More than forecast" : "Less than forecast";
-  el.innerHTML = `<div class="rc"><div class="rc-b"><div class="rc-h">${ico(ICONS.receipt,14)} Storm receipt · ${esc(R.range)}</div>
-      <div class="rc-n"><span>Snowline said <b>${fmtSnow(R.said,0)}</b></span><span>${(f => /measured$/i.test(f)? f : f + " got")(esc((R.fell||"Measured").replace(" reported","")))} <b>${fmtSnow(got,0)}</b></span><span class="rc-v ${R.close? "ok" : ""}">${mark}</span>${(r=>r? `<span>Season <b>${r.w}/${r.n}</b> on target</span>` : "")(trustRecord())}</div></div>
-    <a class="rc-dt" href="/accuracy.html">Details ›</a><button class="rc-x" aria-label="Hide">✕</button></div>`;
+  el.innerHTML = `<div class="rc"><div class="rc-b"><div class="rc-h">${ico(ICONS.receipt,14)} Storm receipt · ${esc(R.range)} · ${esc((R.fell||"measured").replace(" reported","").replace(/ measured$/i,""))}</div>
+      <div class="rc-n"><span>Said <b>${fmtSnow(R.said,0)}</b> · got <b>${fmtSnow(got,0)}</b></span><span class="rc-v ${R.close? "ok" : ""}">${mark}</span></div></div>
+    <a class="rc-dt" href="/accuracy.html" aria-label="How Snowline did, storm by storm">›</a><button class="rc-x" aria-label="Hide">✕</button></div>`;
   el.querySelector(".rc-x").onclick = ()=>{ store.set("rcptHide", key); el.innerHTML = ""; };
 }
 
@@ -5730,7 +5730,8 @@ function skelHTML(){ return `<div class="card skc"><div class="skel sk-h"></div>
 function daySky(C, d){ let sn = 0, cc = [], firstSnow = null;
   for(let h = 9; h <= 16; h++){ const i = C.time.indexOf(`${d}T${String(h).padStart(2,"0")}:00`); const c = C.cons[i]; if(!c) continue;
     sn += c.snow || 0; if((c.snow || 0) >= 0.05 && firstSnow == null) firstSnow = h; if(isNum(c.CC)) cc.push(c.CC); }
-  if(sn >= 0.5) return firstSnow >= 12? `Snow this afternoon · about ${fmtSnow(sn, 0)}` : `Snow today · about ${fmtSnow(sn, 0)}`;
+  const tm = d !== todayStr();   // after 3pm the card is about tomorrow: the headline has to say so too
+  if(sn >= 0.5) return firstSnow >= 12? `Snow ${tm? "tomorrow afternoon" : "this afternoon"} · about ${fmtSnow(sn, 0)}` : `Snow ${tm? "tomorrow" : "today"} · about ${fmtSnow(sn, 0)}`;
   if(sn >= 0.1) return "Flurries";
   const a = cc.length? cc.reduce((p,q)=>p+q,0)/cc.length : 50; return a < 25? "Sunny" : a < 65? "Partly sunny" : "Cloudy"; }
 function qStripHTML(C, SIM){
@@ -5984,7 +5985,10 @@ function renderStormMini(){
       if(dep.length >= 3){
         const so = plotNew(dep), pace = so + tot, pre = store.get(preK, null);
         const preOk = pre && pre.e === e0 && Math.abs(Date.parse(pre.a + ":00Z") - Date.parse(C.time[s0] + ":00Z")) <= 8*3600e3;
-        liveH = `<div class="sm-h sm-live"><b class="num">${so < 0.5? "0″" : f(so)}</b><span>${so < 0.5? "just starting at the snow plot" : "so far at the snow plot"}<small>on pace for ${f(pace)}${preOk? ` · forecast was ${f(fxIn(pre.v))}` : ""}</small></span></div>`;
+        const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
+        liveH = so < 0.5
+          ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>so far at the snow plot<small>on pace for ${f(pace)}${was}</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
@@ -5993,7 +5997,7 @@ function renderStormMini(){
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
-      ${grew || look? `<div class="sm-lr">${grew || look}${grew? "" : spark}</div>` : ""}
+      ${grew || look? `<div class="sm-lr">${grew || look}</div>` : ""}
       <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
