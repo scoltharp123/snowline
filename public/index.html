@@ -1505,6 +1505,13 @@ body.sm-on #rcptStrip{display:none}
 .dp-n>div{display:block;line-height:1.35;padding-left:21px;text-indent:-21px}.dp-n svg{color:var(--text-2);vertical-align:-2px;margin-right:7px}
 .dp-m{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:13.5px}.dp-m .ok{color:var(--quality-great);font-weight:700}.dp-m .off{color:var(--text-2)}
 .hst-sky{display:block;width:100%;height:5px;margin-top:3px;border-radius:2px}
+.lf-h{color:var(--signal-warn);font-weight:600}
+.gt-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--glacier);margin-right:6px;vertical-align:1px}
+#snowCard .ss-l{cursor:pointer}.dp-cam{display:block;width:100%;border-radius:12px;margin-top:10px;aspect-ratio:16/9;object-fit:cover;background:var(--surface-200)}.dp-cr{font-size:11.5px;margin-top:4px}
+.sm-cw{position:relative;touch-action:pan-y}.sm-cur{position:absolute;top:0;bottom:0;width:1.5px;background:var(--text-2);opacity:.6;transform:translateX(-50%);pointer-events:none}
+.sm-rdo{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px var(--font-text);color:var(--text);background:var(--surface-100);border:1px solid var(--line);border-radius:999px;padding:4px 10px;box-shadow:0 2px 10px rgba(0,0,0,.12);pointer-events:none;z-index:3}
+.sm-rdo b{font-weight:700}
+#sinceLine{margin:6px 16px 2px;font:500 13px var(--font-text);color:var(--text-2);display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}#sinceLine b{color:var(--text);font-weight:600}#sinceLine .sl-k{color:var(--glacier);font-weight:600}
 </style>
 </head>
 <body>
@@ -1522,7 +1529,7 @@ body.sm-on #rcptStrip{display:none}
 
 <main>
   <div id="ptr"><div class="spin"></div></div>
-  <div id="view-forecast"><div class="lt"><button id="ltBtn" aria-label="Change location"><span id="ltName">Snowline</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button><div id="ltStatus"></div><div class="lt-sub" id="ltSub"></div><div class="fav-row" id="favRow" hidden></div></div>
+  <div id="view-forecast"><div class="lt"><button id="ltBtn" aria-label="Change location"><span id="ltName">Snowline</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button><div id="ltStatus"></div><div class="lt-sub" id="ltSub"></div><div class="fav-row" id="favRow" hidden></div></div><div id="sinceLine" hidden></div>
 <div class="ctrl" id="ctrl">
   <div class="seg" id="modeSeg"><button data-m="alpine">Alpine</button><button data-m="skate">Skate</button><button data-m="classic">Classic</button><button data-m="bc">Tour</button></div>
   <div class="seg" id="bandSeg" style="display:none"><button data-b="base">Base</button><button data-b="mid">Mid</button><button data-b="summit">Top</button></div>

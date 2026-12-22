@@ -790,7 +790,7 @@ function render(){
   renderReport(); renderStorm(C, SIM, e);
   S.open.forEach(id=>{ if($("#sb-"+id)) renderSection(id); const g = document.querySelector(`details.gsec[data-sec="${id}"]`); if(g) g.querySelectorAll('[id^="sb-"]').forEach(x=>renderSection(x.id.slice(3))); });
   if($("#dhSheet").classList.contains("on")) renderSection("hourly");
-  renderAvy(); updateSeasonSummary(); trimKey(); hourRibbon();
+  renderAvy(); updateSeasonSummary(); trimKey(); hourRibbon(); sinceLine();
   if((location.hash||'')==='#maps') initBigMap();
 }
 
@@ -1781,6 +1781,21 @@ const scoreChip = v => "";   // Snowline shows conditions, not a score: people m
 const hl = h => h===0?"12a":h<12?h+"a":h===12?"12p":(h-12)+"p";
 const todayStr = () => nowKey().slice(0,10);
 const dayLabel = d => d===todayStr()? "Today" : d===dateAdd(todayStr(),1)? "Tomorrow" : dow(d)+" "+md(d);
+// Press and slide across the storm chart: read any hour (snow that hour, running total, temperature, snow level)
+// without leaving the card. A plain tap still opens the full chart.
+function smScrubWire(){
+  const cw = document.querySelector("#stormMini .sm-cw"); if(!cw) return; const cur = cw.querySelector(".sm-cur"), rd = cw.querySelector(".sm-rdo");
+  let x0 = null, on = false, hideT;
+  const show = cx => { const D = S.smScrub, C = S.ctx?.C; if(!D || !C) return; const r = cw.getBoundingClientRect(), fr = Math.min(1, Math.max(0, (cx - r.left)/r.width)), k = Math.round(fr*(D.T.length - 1)), t = D.T[k], i = idxOf(C).get(t), c = i != null? C.cons[i] : null;
+    const day = t.slice(0,10) === todayStr()? "" : dow(t.slice(0,10)) + " ";
+    const bits = [`<b>${day}${hl(+t.slice(11,13))}</b>`, `${D.f(D.cum[k])} by then`];
+    if(c && c.snow >= 0.05) bits.push(`${fmtSnow(c.snow, 1).replace('"', "″")}/hr`); if(c && isNum(c.Te)) bits.push(fmtT(c.Te)); if(c && c.P >= 0.1 && isNum(c.sl)) bits.push(`snow level ${fmtEl(c.sl)}`);
+    rd.innerHTML = bits.join(" · "); cur.style.left = (fr*100) + "%"; cur.hidden = rd.hidden = false; };
+  cw.addEventListener("pointerdown", e => { x0 = e.clientX; on = false; clearTimeout(hideT); });
+  cw.addEventListener("pointermove", e => { if(x0 == null || (e.pointerType === "mouse" && !(e.buttons & 1))) return; if(!on && Math.abs(e.clientX - x0) > 6){ on = true; S.smScrubbed = true; try{ navigator.vibrate?.(4); }catch(_){} } if(on) show(e.clientX); });
+  const end = () => { const was = on; x0 = null; on = false; if(was){ hideT = setTimeout(() => { cur.hidden = rd.hidden = true; }, 1600); setTimeout(() => { S.smScrubbed = false; }, 350); } };
+  cw.addEventListener("pointerup", end); cw.addEventListener("pointercancel", () => { x0 = null; on = false; S.smScrubbed = false; cur.hidden = rd.hidden = true; });
+}
 function idxOf(C){ if(!C._idx) C._idx = new Map(C.time.map((t,i)=>[t,i])); return C._idx; }
 const at = (C, SIM, d, h) => { const i = idxOf(C).get(`${d}T${String(h).padStart(2,"0")}:00`); return i==null? null : {i, sim:SIM[i], c:C.cons[i]}; };
 function daySummary(C, SIM, d){
@@ -3071,6 +3086,23 @@ function hourStrip(C, i0, n, o = {}){
   return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p${pkL? " has-pk" : ""}">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div>${sky? `<svg class="hst-sky" viewBox="0 0 ${W} 5" preserveAspectRatio="none" aria-hidden="true">${sky}</svg>` : ""}<div class="hst-x">${labs}</div></div>`;
 }
 // The next 24 hours, only when snow is actually coming: tap it to open today's (or tomorrow's) full day.
+// "Since you last looked": one line of what changed since your last visit to this spot (snow at the plot, the storm
+// forecast, Bachelor's report, fresh grooming). Only when something did, and only after an hour away.
+function sinceLine(){
+  const el = $("#sinceLine"); if(!el || !S.loc) return; const name = S.loc.name, k = "look:" + name, now = Date.now();
+  S.lookPrev ||= {}; if(!(name in S.lookPrev)) S.lookPrev[name] = store.get(k, null);
+  const stNow = (store.get("stTrack:" + name, []) || []).at(-1), R = extrasFor(S.loc).groom?.report, G = extrasFor(S.loc).groom;
+  store.set(k, {t: now, storm: stNow && now - stNow.t < 3*3600e3? stNow.v : null});
+  const P = S.lookPrev[name]; el.hidden = true; el.innerHTML = ""; if(!P || now - P.t < 3600e3 || now - P.t > 4*86400e3) return;
+  const out = [];
+  const plot = /^Mt\. Bachelor/.test(name)? plotSince(P.t) : 0; if(plot >= 1) out.push(`<b>+${fmtSnow(plot,0).replace('"',"″")}</b> at the snow plot`);
+  if(isNum(P.storm) && stNow && now - stNow.t < 3*3600e3){ const d = fxIn(stNow.v) - fxIn(P.storm); if(Math.abs(d) >= (imp()? 2 : 5)) out.push(`storm forecast <b>${d > 0? "up" : "down"} ${fmtSnow(Math.abs(stNow.v - P.storm),0).replace('"',"″")}</b>`); }
+  if(R?.updated && R.updated > P.t && /^Mt\. Bachelor/.test(name)){ const n = v => isNum(+v) && v !== "" && v != null? +v : -1, v = Math.max(n(R.h24), n(R.overnight)); out.push(`${esc(R.from || "Bachelor")} report posted${v >= 0? `: <b>${fmtSnow(v,0)}</b>` : ""}`); }
+  const gr = (G?.nordic?.trails || G?.trails || []).filter(x => x.updated && +new Date(x.updated) > P.t).length; if(!isAlp() && gr) out.push(`<b>${gr}</b> trail${gr === 1? "" : "s"} groomed`);
+  if(!out.length) return;
+  const t = new Date(P.t), when = spotDate(t) === spotDate()? t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(":00","").replace(" ","").toLowerCase() : spotDate(t) === dateAdd(spotDate(), -1)? "yesterday" : t.toLocaleDateString([], {weekday:"short"});
+  el.innerHTML = `<span class="sl-k">Since ${when}</span><span>${out.join(" · ")}</span>`; el.hidden = false;
+}
 function hourRibbon(){
   const card = $("#snowCard"), C = S.ctx?.C; card?.querySelector(".hst-next")?.remove(); if(!card || !C) return;
   let tot = 0; for(let i = C.nowIdx; i < Math.min(C.time.length, C.nowIdx + 24); i++) tot += C.cons[i]?.snow || 0;
@@ -3120,6 +3152,22 @@ function dayPeekHTML(d){
       return n.length? `<div class="dp-n">${n.map(x => `<div>${x}</div>`).join("")}</div>` : ""; })()}
     ${ds?.best? `<div class="dp-q">Best ${hl(ds.best.from)}–${hl(ds.best.to)}<button class="link dp-full" data-full="${d}">Full day ›</button></div>` : `<div class="dp-q"><button class="link dp-full" data-full="${d}">Full day ›</button></div>`}`;
 }
+// Tap "Last 24 Hours": Bachelor's whole report in place (overnight, 24 h, 48 h, 7 days, base, when it posted),
+// what the snow plot has added since, and the latest snow stake photo. Saves a trip to their site and the stake cam.
+function reportPeek(){
+  const R = extrasFor(S.loc).groom?.report; if(!R || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return false;
+  const card = $("#snowCard"); let box = $("#dayPeek"); if(!box){ box = document.createElement("div"); box.id = "dayPeek"; box.className = "dp"; card.querySelector(".ss")?.after(box); }
+  if(S.peek === "rep" && box.classList.contains("on")){ closePeek(); return true; }
+  const n = v => v !== null && v !== "" && v !== undefined && isNum(+v)? +v : null, ov = n(R.overnight), h24 = Math.max(n(R.h24) ?? -1, ov ?? -1);
+  const cell = (k, v) => v == null || v < 0? "" : `<div class="dp-c"><span>${k}</span><b class="num">${fmtSnow(v, 0)}</b></div>`;
+  const at = R.updated || null, since = at && Date.now() - at > 2*3600e3? plotSince(at) : 0;
+  const cam = (RESORT_CAMS[S.loc.name] || []).find(c => c.id === "mtb-14");
+  box.innerHTML = `<div class="dp-h"><b>${esc(R.from || "Mt. Bachelor")} report</b><span class="muted">${at? new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" ","").toLowerCase() : ""}</span><button class="dp-x" aria-label="Close">✕</button></div>
+    <div class="dp-g">${cell("Overnight", ov)}${cell("24 hours", h24)}${cell("48 hours", n(R.h48))}${cell("7 days", n(R.d7))}${cell("Base", n(R.base))}${cell("Season", n(R.season))}</div>
+    ${since >= 1? `<div class="dp-m">${ico(ICONS.snow,14)} <b>+${fmtSnow(since,0)}</b> at the snow plot since the report</div>` : ""}
+    ${cam? `<img class="dp-cam" src="${camSrc(cam)}" alt="Mt. Bachelor snow stake, latest photo" loading="lazy" onerror="this.remove()"><div class="dp-cr muted">Snow stake · latest photo · Mt. Bachelor</div>` : ""}`;
+  S.peek = "rep"; box.classList.add("on"); card.querySelectorAll("[data-bd].bd-on").forEach(r => r.classList.remove("bd-on")); return true;
+}
 function peekDay(d, keep){
   const card = $("#snowCard"); if(!card || !d) return; let box = $("#dayPeek");
   if(!box){ box = document.createElement("div"); box.id = "dayPeek"; box.className = "dp"; card.querySelector(".ss")?.after(box); }
@@ -3138,6 +3186,7 @@ document.addEventListener("click", e=>{
       if(S.selDay !== d) row.click?.();
       setTimeout(() => scrollTo({top: row.getBoundingClientRect().top + scrollY - 90, behavior: "smooth"}), 80); };
     closePeek(); requestAnimationFrame(go); return; }
+  if(e.target.closest("#snowCard .ss-l") && reportPeek()) return;
   const r = e.target.closest("#snowCard [data-bd]"); if(!r || S.scrubbed) return; peekDay(r.dataset.bd);
 });
 // Scrub: hold a finger on the bars for a moment, then slide; a quick swipe still scrolls the past days into view
@@ -3627,7 +3676,10 @@ function renderGroomTop(card, G){
       ${D.latest? `<span class="gt-pill ${fresh? "ok" : old? "old" : ""}"><i></i>${old? "Not updated since " : ""}${grWhen(D.latest)}</span>` : ""}</div>
       ${kinds? `<div class="gt-k">${kinds}</div>` : ""}`;
     const T = (D.trails||[]), top = T.slice(0, 5);
-    const row = x => `<div class="gt-r"><span class="gt-t"><b>${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}</small></span><span class="gt-w">${x.updated && grWhen(x.updated) !== grWhen(D.latest)? grWhen(x.updated) : ""}</span></div>`;
+    // groomed since your last visit: a dot (the previous visit is read once per session, so re-renders keep the dots)
+    const gk = "grSeen:" + S.loc.name; S.grPrev ||= {}; if(!(S.loc.name in S.grPrev)){ S.grPrev[S.loc.name] = store.get(gk, 0); store.set(gk, Date.now()); }
+    const prevV = S.grPrev[S.loc.name], isNew = x => prevV && x.updated && +new Date(x.updated) > prevV && Date.now() - new Date(x.updated) < 36*3600e3;
+    const row = x => `<div class="gt-r${isNew(x)? " gt-new" : ""}"><span class="gt-t"><b>${isNew(x)? `<i class="gt-dot" aria-label="New since your last visit"></i>` : ""}${esc(x.name)}</b><small>${esc((x.groom||"").replace(/ And /g," & "))}</small></span><span class="gt-w">${x.updated && grWhen(x.updated) !== grWhen(D.latest)? grWhen(x.updated) : ""}</span></div>`;
     list = `<div class="gt-l">${top.map(row).join("")}</div>${T.length > 5? `<details class="gt-more"><summary>All ${T.length} groomed trails</summary><div class="gt-l">${T.slice(5).map(row).join("")}</div></details>` : ""}`;
   } else if(bach && D && !D.groomed){
     // Not "not groomed": Bachelor Nordic reports grooming through Nordic Pulse, and its website trail feed is often left blank.
@@ -3740,8 +3792,10 @@ function revealCard(id, inner){
 /* "4 of 14 lifts spinning": one line under the answer, straight from Mt. Bachelor's lift report. Only while lifts run. */
 function liftLineHTML(L){
   if(!L || !L.length) return ""; const open = L.filter(l=>l.status==="open"); if(!open.length) return "";
-  const hold = L.filter(l=>/hold|delay/i.test(l.status||"")).length;
-  return `<button class="v-sub gr-l lf-l" type="button"><span class="lf-spin" aria-hidden="true"><i></i></span><span class="vs-t"><b>${open.length} of ${L.length} lifts spinning</b>${hold? ` · ${hold} on hold` : ""}${(w => w.length? ` · ${Math.min(...w) === Math.max(...w)? Math.min(...w) : Math.min(...w) + "–" + Math.max(...w)} min waits` : "")(open.map(l => parseInt(String(l.wait||"").match(/\d+/)?.[0])).filter(n => isNum(n) && n < 120))}</span><span class="gr-np">Lifts ›</span></button>`;
+  const held = L.filter(l=>/hold|delay/i.test(l.status||"")), hold = held.length;
+  // name the lifts on hold (that's what people open the lift report to find out); a count only when it's many
+  const holdTxt = !hold? "" : hold <= 2? ` · <span class="lf-h">${held.map(l => esc(String(l.name||"").replace(/\s*(Express|Chair|Lift)$/i, ""))).join(" & ")} on hold</span>` : ` · <span class="lf-h">${hold} on hold</span>`;
+  return `<button class="v-sub gr-l lf-l" type="button"><span class="lf-spin" aria-hidden="true"><i></i></span><span class="vs-t"><b>${open.length} of ${L.length} lifts spinning</b>${holdTxt}${(w => w.length? ` · ${Math.min(...w) === Math.max(...w)? Math.min(...w) : Math.min(...w) + "–" + Math.max(...w)} min waits` : "")(open.map(l => parseInt(String(l.wait||"").match(/\d+/)?.[0])).filter(n => isNum(n) && n < 120))}</span><span class="gr-np">Lifts ›</span></button>`;
 }
 function liftsHTML(L){
   if(!L || !L.length) return "";
@@ -6085,11 +6139,13 @@ ${flakes}
       ${liveH? `<div class="sm-lr sm-lr2">${grew || look || (facts.find(f => f.includes('class="wet"'))? `<span class="sm-lk st">Some rain mixed in</span>` : "")}<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span></div>`
       : `${grew || look? `<div class="sm-lr">${grew || look}</div>` : ""}
       <div class="sm-fx">${(facts.find(f => f.includes('class="wet"')) || facts[0] || "")}${aNow <= 18? `<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span>` : ""}</div>`}
-      <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
+      <div class="sm-cw"><svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" aria-hidden="true">${tickSvg}<path d="${area}" fill="${tka("glacier",0.16)}"/><path d="${line}" fill="none" stroke="${tk("precip-snow")}" stroke-width="3" stroke-linejoin="round"/></svg><i class="sm-cur" hidden></i><span class="sm-rdo" hidden></span></div>${tickTxt? `<div class="sm-dy">${tickTxt}</div>` : ""}</button>`;
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
     // radar sits in the card's chip row, a quiet link of its own (the rest of the card opens the storm chart)
     const rb = $("#smRad"); if(rb){ const go = e => { e.stopPropagation(); e.preventDefault(); radarView(); }; rb.onclick = go; rb.onkeydown = e => { if(e.key === "Enter" || e.key === " ") go(e); }; }
-    $("#smOpen").onclick = () => { S.fxDays = 5; openFX("tot"); };
+    S.smScrub = {T, cum: T.map((_, k) => sTot(k)), f};
+    $("#smOpen").onclick = e => { if(S.smScrubbed){ S.smScrubbed = false; e.preventDefault(); return; } S.fxDays = 5; openFX("tot"); };
+    smScrubWire();
     clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);
   }catch(e){ el.innerHTML = ""; }
 }
