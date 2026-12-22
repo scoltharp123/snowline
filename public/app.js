@@ -539,14 +539,15 @@ function snowBarsSVG(vals, dates, o={}){
   const n = vals.length, cw = o.cw || 26, H = o.h || 70, top = o.labels ? 44 : 30, w = n*cw;
   const vv = vals.map(v=>isNum(v)? snowNum(v) : null), past = (o.past || []).filter(p => !dates.includes(p.d)), P = past.length   /* before 6am yesterday's 6am–6am day is still in the forecast: never show it twice */, off = P*cw;
   const mx = Math.max(imp()? 6 : 15, ...vv.map(v=>v||0), ...past.map(p=>snowNum(p.v||0)));
-  let g = "";
+  let g = "", bkR = "";
   const ti = dates.indexOf(localToday()); if(ti>=0) g += `<rect x="${ti*cw+1}" y="${top-8}" width="${cw-2}" height="${H+46}" rx="7" fill="${tk("surface-200")}"/>`;
   [[0,5,"Next 1–5 Days"],[5,10,"Next 6–10 Days"],[10,15,"Next 11–15 Days"]].forEach(([a,b,lab])=>{
     if(a >= n) return; const bb = Math.min(b,n); const seg = vals.slice(a,bb), tot = seg.reduce((x,y)=>x+(y||0),0);
     const x1 = a*cw+4, x2 = bb*cw-4, xm = (x1+x2)/2, t = seg.filter(v=>v==null).length*2 > seg.length ? "—" : fmtSnow(tot,0);
     const rg = o.ranges?.[a/5], rt = t!=="—" && rg && snowNum(rg[1])-snowNum(rg[0]) >= 1 ? ` <tspan class="t-rg">${Math.round(snowNum(rg[0]))}–${Math.round(snowNum(rg[1]))}</tspan>` : "", half = rt? 34 : 16;
-    if(o.labels) g += `<rect data-bk="${dates[a]}|${dates[bb-1]}" x="${x1}" y="0" width="${x2-x1}" height="26" fill="transparent" style="cursor:pointer"/>`;
     g += `<text x="${xm}" y="10" class="t-l">${lab}</text><path d="M${x1} 15v6M${x2} 15v6M${x1} 18H${xm-half}M${xm+half} 18H${x2}" class="t-br"/><text x="${xm}" y="22" class="t-tot">${t}${rt}</text>`;
+    // the tap target sits on top of the label and total, so a tap on the words themselves opens the block
+    if(o.labels) bkR += `<rect data-bk="${dates[a]}|${dates[bb-1]}" x="${x1-4}" y="0" width="${x2-x1+8}" height="${top - 6}" fill="transparent" style="cursor:pointer"/>`;
   });
   vv.forEach((v,i)=>{
     const x = i*cw + 5, bw = cw - 10; const val = v||0; const h = Math.max(2, val/mx*H);
@@ -561,7 +562,8 @@ function snowBarsSVG(vals, dates, o={}){
     g += `<text x="${i*cw+cw/2}" y="${top+H+15}" class="t-d ${we?"we":""}">${LETTER[wd]}</text><text x="${i*cw+cw/2}" y="${top+H+30}" class="t-d ${we?"we":""}">${+d.slice(8,10)}</text>`;
   });
   let hh = top + H + 36;
-  if(o.labels) dates.forEach((d,i)=>{ if(d) g += `<rect data-bd="${d}" x="${i*cw}" y="0" width="${cw}" height="${top+H+60}" fill="transparent" style="cursor:pointer"/>`; });
+  if(o.labels) dates.forEach((d,i)=>{ if(d) g += `<rect data-bd="${d}" x="${i*cw}" y="${o.labels? top - 6 : 0}" width="${cw}" height="${top+H+60}" fill="transparent" style="cursor:pointer"/>`; });
+  g += bkR;   // block labels on top: a tap on "Next 1–5 Days" or its total opens the block, not a day
   if(o.q){ o.q.forEach((sc,i)=>{ if(!isNum(sc) || sc < 5) return; g += `<rect data-q="${sc>=8? "Epic" : sc>=6.5? "Great" : "Good"}" x="${i*cw+8}" y="${hh+8}" width="${cw-16}" height="5" rx="2.5" style="fill:${dashColor(sc)}"/>`; }); hh += 18; }   // calm: only good days light up
   // Past days sit to the left, off-screen at first: swipe right to see what already fell (OpenSnow-style).
   let pg = "";
