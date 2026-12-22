@@ -583,6 +583,10 @@ function bucketRanges(C){
   return [0,5,10].map(a=>{ const sums = C.ensDays.filter(m=>m.cnt.slice(a,a+5).every(c=>c>0)).map(m=>m.tot.slice(a,a+5).reduce((x,y)=>x+y,0)); if(sums.length < 10) return null; const cs = C.consDays.slice(a,a+5).reduce((x,d)=>x+(d? d.day+d.night : 0),0); return likelyRange(sums, cs); });
 }
 function snowSummaryHTML(last24, vals, dates, o={}){
+  // Before 6am the first 6am–6am column is yesterday's and has only minutes left, so it read "0" on a day it snowed
+  // inches. Move it to the past side (the whole day, from the same model) and start the forecast at today.
+  if(dates?.length > 1 && dates[0] < todayStr()){ const sh = a => Array.isArray(a)? a.slice(1) : a;
+    vals = vals.slice(1); dates = dates.slice(1); o = {...o, q: sh(o.q), mix: sh(o.mix), sun: sh(o.sun), ranges: undefined}; }
   const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); const sd = spotDate(d); return DOW[new Date(sd+"T12:00:00Z").getUTCDay()]+" "+(+sd.slice(8,10))+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
   return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>${(n => n >= 1? `<span class="ss-since">+${fmtSnow(n,0)} since at the snow plot</span>` : "")(o.measAt && Date.now() - o.measAt > 2*3600e3? plotSince(o.measAt) : 0)}` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
