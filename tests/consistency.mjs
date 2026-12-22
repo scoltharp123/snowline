@@ -30,7 +30,8 @@ for (const spot of ['Mt. Bachelor, OR','Mt. Bachelor Nordic Center, OR','Meissne
     const day = k => { const cd = C.consDays[k]; return cd?.n? cd.day + cd.night : 0; };
     // 1. bar labels = the forecast's daily numbers
     const svg = document.querySelector('#snowCard .ss-r svg'), labs = [...svg.querySelectorAll('text.t-v')].filter(t => !t.getAttribute('style')).map(t => +t.textContent);
-    C.days.slice(0, labs.length).forEach((d, k) => ok(labs[k] === (day(k) < 0.5? 0 : n(day(k))), `bar ${d}: label ${labs[k]} vs forecast ${day(k).toFixed(2)}`));
+    const sh = C.days[0] < todayStr()? 1 : 0;   // before 6am yesterday's 6am-day moves to the past side
+    C.days.slice(sh, sh + labs.length).forEach((d, j) => { const k = j + sh; ok(labs[j] === (day(k) < 0.5? 0 : n(day(k))), `bar ${d}: label ${labs[j]} vs forecast ${day(k).toFixed(2)}`); });
     const inRange = (txt, v) => { const m = String(txt).replace(/[″"]/g,'').match(/(\d+)\s*–\s*(\d+)/); if(m) return v >= +m[1] && v <= +m[2];
       const u = String(txt).match(/up to (\d+)/); if(u) return v <= +u[1]; const a = String(txt).match(/(\d+)/); return a? +a[1] === v : v === 0; };
     // 2. day panel snow agrees with the bar
