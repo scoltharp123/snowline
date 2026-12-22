@@ -3125,6 +3125,13 @@ function clearsAt(C, i0){ let was = false; for(let i = i0; i < Math.min(C.time.l
 // Upper-lift wind for the ski day (9a–4p), as an estimate; only when holds are possible
 function liftWindDay(C, i0){ let best = null; for(let i = i0 + 3; i < Math.min(C.time.length, i0 + 10); i++){ const c = C.cons[i]; if(!c) continue; const v = Math.max(isNum(c.RW)? c.RW : 0, isNum(c.G)? c.G*0.9 : 0); if(!best || v > best.v) best = {v, i, g: Math.max(c.RW||0, c.G||0)}; }
   if(!best) return null; const L = liftHold(best.v, null); return L.k === "hi"? null : {...L, g: best.g, h: +C.time[best.i].slice(11,13)}; }
+// The same day at the other two of the Big 3, as plain numbers (never which is better): saves switching spots to compare
+function sameDayHTML(d){
+  if(!BIG3.includes(S.loc?.name)) return ""; const byName = new Map((S.finder?.rows || []).map(r => [r.spot.name, r]));
+  const bits = BIG3.filter(n => n !== S.loc.name).map(n => { const fc = store.get("fc:" + n, null), own = fc?.full && Date.now() - fc.t < 3*3600e3, r0 = byName.get(n);
+    const dates = own? fc.full.dates : r0?.dates15, vals = own? fc.full.vals : r0?.days15; if(!dates || !vals) return null; const i = dates.indexOf(d); if(i < 0 || !isNum(vals[i])) return null;
+    return `${BIG3_SHORT[n]} <b>${vals[i] < 0.5? "0″" : fmtSnow(vals[i], 0).replace('"', "″")}</b>`; }).filter(Boolean);
+  return bits.length? `<div class="dp-o"><span class="muted">Same day</span> ${bits.join(" · ")}</div>` : ""; }
 function pastPeekHTML(d){
   const C = S.ctx?.C; if(!C) return ""; const i6 = C.time.indexOf(d + "T06:00"); let snow = 0; if(i6 >= 0) for(let i = i6; i < i6 + 24 && i < C.time.length; i++) snow += C.cons[i]?.snow || 0;
   return `<div class="dp-h"><b>${dayLabel(d)}</b><span class="muted">6am–6am</span><button class="dp-x" aria-label="Close">✕</button></div>
@@ -3149,6 +3156,7 @@ function dayPeekHTML(d){
       else { const i9 = i6 + 3, w = SIM?.[i9] && C.cons[i9]? wax(SIM[i9], C.cons[i9]) : null;
         if(w) n.push(`${ico(ICONS.tool||ICONS.snow,14)} 9am wax: glide ${esc(String(w.glide).replace(/\s*\(.*\)$/, ""))}${S.mode==="classic" && w.kick? ` · kick ${esc(String(w.kick))}` : ""} <span class="muted">· estimate</span>`); }
       return n.length? `<div class="dp-n">${n.map(x => `<div>${x}</div>`).join("")}</div>` : ""; })()}
+    ${sameDayHTML(d)}
     ${ds?.best? `<div class="dp-q">Best ${hl(ds.best.from)}–${hl(ds.best.to)}<button class="link dp-full" data-full="${d}">Full day ›</button></div>` : `<div class="dp-q"><button class="link dp-full" data-full="${d}">Full day ›</button></div>`}`;
 }
 // Tap "Last 24 Hours": Bachelor's whole report in place (overnight, 24 h, 48 h, 7 days, base, when it posted),
@@ -3210,6 +3218,7 @@ document.addEventListener("click", e=>{
 //    reloads the forecast (and the snow countdown) on its own.
 (()=>{ let hid = 0; document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState === "hidden"){ hid = Date.now(); return; }
+  if(hid && Date.now() - hid > 3600e3){ S.lookPrev = {}; S.grPrev = {}; }   // back after an hour: "since you last looked" and the groomed dots start from that visit
   if(hid && Date.now() - hid > 15*60e3 && (S.view||"forecast") === "forecast" && S.loc && navigator.onLine !== false){ MEM.delete(S.loc.name); load(S.loc).catch(()=>{}); }
   hid = 0; }); })();
 
