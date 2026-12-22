@@ -569,7 +569,8 @@ function snowBarsSVG(vals, dates, o={}){
     past.forEach((p,j)=>{ const v = snowNum(p.v||0), x = j*cw+5, bw = cw-10, h = Math.max(2, v/mx*H), wd = new Date(p.d+"T12:00:00Z").getUTCDay();
       pg += `<rect x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${v<0.05? tk("surface-200") : tk("text-3")}"/>`;
       if(o.labels) pg += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" style="fill:${tk("text-2")}">${v<0.5? "0" : Math.round(v)}</text>`;
-      pg += `<text x="${j*cw+cw/2}" y="${top+H+15}" class="t-d" style="fill:${tk("text-3")}">${LETTER[wd]}</text><text x="${j*cw+cw/2}" y="${top+H+30}" class="t-d" style="fill:${tk("text-3")}">${+p.d.slice(8,10)}</text>`; });
+      pg += `<text x="${j*cw+cw/2}" y="${top+H+15}" class="t-d" style="fill:${tk("text-3")}">${LETTER[wd]}</text><text x="${j*cw+cw/2}" y="${top+H+30}" class="t-d" style="fill:${tk("text-3")}">${+p.d.slice(8,10)}</text>`;
+      if(o.labels) pg += `<rect data-bd="${p.d}" x="${j*cw}" y="0" width="${cw}" height="${top+H+60}" fill="transparent" style="cursor:pointer"/>`; });
     pg += `<path d="M${off-0.5} ${top-6}V${top+H+34}" stroke="${tk("line")}" stroke-dasharray="3 3"/>`; }
   const defs = o.mix?.some(Boolean)? `<defs><pattern id="mixP" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="6" fill="${tk("surface-100")}" opacity=".75"/></pattern></defs>` : "";
   return `<svg class="bars" data-off="${off}" width="${w+off}" height="${hh}" viewBox="0 0 ${w+off} ${hh}">${defs}${pg}<g transform="translate(${off},0)">${g}</g></svg>`;
@@ -3063,9 +3064,11 @@ function hourStrip(C, i0, n, o = {}){
     else if(h.wet) g += `<rect x="${x.toFixed(1)}" y="${H-3}" width="${w.toFixed(1)}" height="3" rx="1.5" fill="${tk("precip-rain") || tk("text-3")}"/>`;
     else g += `<rect x="${x.toFixed(1)}" y="${H-1.5}" width="${w.toFixed(1)}" height="1.5" rx=".75" fill="${tka("text",0.12)}"/>`; });
   const nk = C.nowIdx - i0; if(nk > 0 && nk < hs.length) g += `<line x1="${(nk*bw).toFixed(1)}" x2="${(nk*bw).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.35)}" stroke-dasharray="2 2"/>`;
+  let sky = "";
+  if(o.sky){ hs.forEach((h, k) => { const cc = C.cons[h.i]?.CC; if(!isNum(cc)) return; sky += `<rect x="${(k*bw).toFixed(1)}" y="0" width="${(bw+0.3).toFixed(1)}" height="5" fill="${tka("text", 0.04 + 0.22*cc/100)}"/>`; }); }
   const labs = hs.map((h, k) => { const hr = +C.time[h.i].slice(11,13); return hr % 6 === 0 && k > 0 && k < hs.length - 1? `<span style="left:${(k*bw/W*100).toFixed(1)}%">${hl(hr)}</span>` : ""; }).join("");
   const pkH = Math.max(2, pk.s/mx*H), pkL = pk.s >= 0.15? `<span class="hst-pk" style="top:${Math.round(H - pkH)}px;left:${Math.min(92, Math.max(8, ((hs.indexOf(pk)+0.5)*bw)/W*100)).toFixed(1)}%">${fmtSnow(pk.s, 1).replace('"', "″")}/hr</span>` : "";
-  return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p${pkL? " has-pk" : ""}">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div><div class="hst-x">${labs}</div></div>`;
+  return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p${pkL? " has-pk" : ""}">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div>${sky? `<svg class="hst-sky" viewBox="0 0 ${W} 5" preserveAspectRatio="none" aria-hidden="true">${sky}</svg>` : ""}<div class="hst-x">${labs}</div></div>`;
 }
 // The next 24 hours, only when snow is actually coming: tap it to open today's (or tomorrow's) full day.
 function hourRibbon(){
@@ -3077,8 +3080,28 @@ function hourRibbon(){
   card.querySelector(".ss")?.insertAdjacentHTML("afterend", h);
   const el = card.querySelector(".hst-next"); if(el){ el.setAttribute("role", "button"); el.tabIndex = 0; el.onclick = () => peekDay(periodOf(C.time[C.nowIdx])[0]); }
 }
+// What that day actually got at Bachelor (its report the next morning) next to what Snowline said for it the day before
+function dayMeasured(d){ const r = extrasFor(S.loc).verify?.resort?.daily?.[d]; if(!r || !isNum(r.rep) || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return "";
+  const ok = isNum(r.said)? Math.abs(r.said - r.rep) <= Math.max(2, 0.25*r.rep) : null;
+  return `<div class="dp-m">${ico(ICONS.receipt||ICONS.check, 14)} Bachelor report <b>${fmtSnow(r.rep,0)}</b>${isNum(r.said)? ` · Snowline said <b>${fmtSnow(r.said,0)}</b> <span class="${ok? "ok" : "off"}">${ok? "✓" : "off"}</span>` : ""}</div>`; }
+// Falling-snow density from the snow-to-water ratio Snowline already computes: light and dry vs dense and heavy
+function snowType(C, i0, n){ let s = 0, r = 0; for(let i = i0; i < Math.min(C.time.length, i0+n); i++){ const c = C.cons[i]; if(c && c.snow >= 0.02 && isNum(c.slr)){ s += c.snow; r += c.slr*c.snow; } }
+  if(s < 0.5) return null; const q = Math.round(r/s); return {q, t: q >= 15? "Light, dry snow" : q >= 10.5? "Medium-density snow" : "Dense, heavy snow"}; }
+// When the sky clears (cloud cover under 40% for 2+ hours after being cloudy), in daylight
+function clearsAt(C, i0){ let was = false; for(let i = i0; i < Math.min(C.time.length, i0+12); i++){ const cc = C.cons[i]?.CC, cn = C.cons[i+1]?.CC; if(!isNum(cc)) continue;
+  const dry = (C.cons[i]?.snow||0) < 0.02 && (C.cons[i+1]?.snow||0) < 0.02 && (C.cons[i]?.P||0) < 0.1;
+  if(cc >= 70) was = true; else if(was && dry && cc < 40 && isNum(cn) && cn < 40) return +C.time[i].slice(11,13); } return null; }
+// Upper-lift wind for the ski day (9a–4p), as an estimate; only when holds are possible
+function liftWindDay(C, i0){ let best = null; for(let i = i0 + 3; i < Math.min(C.time.length, i0 + 10); i++){ const c = C.cons[i]; if(!c) continue; const v = Math.max(isNum(c.RW)? c.RW : 0, isNum(c.G)? c.G*0.9 : 0); if(!best || v > best.v) best = {v, i, g: Math.max(c.RW||0, c.G||0)}; }
+  if(!best) return null; const L = liftHold(best.v, null); return L.k === "hi"? null : {...L, g: best.g, h: +C.time[best.i].slice(11,13)}; }
+function pastPeekHTML(d){
+  const C = S.ctx?.C; if(!C) return ""; const i6 = C.time.indexOf(d + "T06:00"); let snow = 0; if(i6 >= 0) for(let i = i6; i < i6 + 24 && i < C.time.length; i++) snow += C.cons[i]?.snow || 0;
+  return `<div class="dp-h"><b>${dayLabel(d)}</b><span class="muted">6am–6am</span><button class="dp-x" aria-label="Close">✕</button></div>
+    ${i6 >= 0 && snow >= 0.2? hourStrip(C, i6, 24, {cls: "hst-day"}) : ""}
+    ${dayMeasured(d) || `<div class="dp-m muted">${snow >= 0.5? `About ${fmtSnow(snow,0)} by the models · no measured report for this day` : "Little or no snow by the models"}</div>`}`;
+}
 function dayPeekHTML(d){
-  const ctx = S.ctx; if(!ctx) return ""; const { C, SIM } = ctx, k = C.days.indexOf(d); if(k < 0) return "";
+  const ctx = S.ctx; if(!ctx) return ""; const { C, SIM } = ctx, k = C.days.indexOf(d); if(k < 0) return d < todayStr()? pastPeekHTML(d) : "";
   const cd = C.consDays[k], R = stormRange(C, [k]), snow = cd.n? cd.day + cd.night : 0;
   let slMin = Infinity, rain = 0, wet = 0;
   for(let i = C.nowIdx; i < C.time.length; i++){ if(periodOf(C.time[i])[0] !== d) continue; const c = C.cons[i]; if(!c) continue; if(c.P >= 0.1 || c.snow >= 0.02){ wet++; slMin = Math.min(slMin, c.sl); } rain += Math.max(0, (1 - (c.frac ?? 1))*(c.P || 0)); }
@@ -3088,6 +3111,13 @@ function dayPeekHTML(d){
   return `<div class="dp-h"><b>${k===0? "Today" : k===1? "Tomorrow" : dayLabel(d)}</b><span class="muted">${k<=1? md(d)+" · " : ""}6am–6am</span><button class="dp-x" aria-label="Close">✕</button></div>
     ${(i6 => i6 >= 0 && snow >= 0.2? hourStrip(C, i6, 24, {cls: "hst-day"}) : "")(C.time.indexOf(d + "T06:00"))}
     <div class="dp-g">${cell("Snow", snowTxt, R.split && snow >= 0.5? "models split" : "")}${cell("Snow level", isFinite(slMin)? fmtEl(slMin) : "—", isFinite(slMin)? "lowest while wet" : "dry")}${cell("High / low", `${fmtT(hi)} / ${fmtT(lo)}`)}${cell("Gusts", cd.gmax? fmtWind(cd.gmax) + (imp()? " mph" : " km/h") : "—")}</div>
+    ${(() => { const i6 = C.time.indexOf(d + "T06:00"); if(i6 < 0) return ""; const n = [];
+      const st = snowType(C, i6, 24); if(st) n.push(`${ico(ICONS.snow,14)} ${st.t} <span class="muted">· about ${st.q}:1</span>`);
+      const ch = clearsAt(C, i6); if(ch != null && ch < 17) n.push(`${ico(ICONS.sun||ICONS.cloud,14)} Clears around ${hl(ch)}`);
+      if(isAlp()){ const lw = liftWindDay(C, i6); if(lw) n.push(`${ico(ICONS.wind,14)} ${lw.label} on upper lifts around ${hl(lw.h)} <span class="muted">· estimate</span>`); }
+      else { const i9 = i6 + 3, w = SIM?.[i9] && C.cons[i9]? wax(SIM[i9], C.cons[i9]) : null;
+        if(w) n.push(`${ico(ICONS.tool||ICONS.snow,14)} 9am wax: glide ${esc(String(w.glide).replace(/\s*\(.*\)$/, ""))}${S.mode==="classic" && w.kick? ` · kick ${esc(String(w.kick))}` : ""} <span class="muted">· estimate</span>`); }
+      return n.length? `<div class="dp-n">${n.map(x => `<div>${x}</div>`).join("")}</div>` : ""; })()}
     ${ds?.best? `<div class="dp-q">Best ${hl(ds.best.from)}–${hl(ds.best.to)}<button class="link dp-full" data-full="${d}">Full day ›</button></div>` : `<div class="dp-q"><button class="link dp-full" data-full="${d}">Full day ›</button></div>`}`;
 }
 function peekDay(d, keep){

@@ -181,7 +181,12 @@ export default async (req) => {
           let fix = null; const gs = g.filter(x => x.snowline > 0.5);
           if (gs.length >= 3) { const ratio = gs.reduce((a, x) => a + x.reported, 0) / gs.reduce((a, x) => a + x.snowline, 0);
             fix = r2(clamp(1 + (ratio - 1) * Math.min(1, gs.length / 6), 0.75, 1.25)); }
-          resort = { name: "Mt. Bachelor", days: ds.length, since: ds[0] || null, storms: stormsR.slice(0, 6), record: rec, fix };
+          // day by day for the last 10 days: Bachelor's report the next morning (covers that 6am–6am day) vs what Snowline
+          // said for that day the day before. Powers "Bachelor report 9″ · Snowline said 8″" when a past day is tapped.
+          const daily = {}; for (let b = 1; b <= 10; b++) { const d = minus(today, b), L = log[minus(d, -1)]; if (!L) continue;
+            const rep = L.h24 ?? L.overnight; if (!Number.isFinite(+rep)) continue; const v = rf?.[minus(d, 1)]?.[d];
+            daily[d] = { rep: r1(+rep), said: v ? r1(v[0]) : null }; }
+          resort = { name: "Mt. Bachelor", days: ds.length, since: ds[0] || null, storms: stormsR.slice(0, 6), record: rec, fix, daily };
         }
         // Bachelor's snow plot sensor: measured hourly, settles nothing into "new snow". Day D is compared with Snowline's forecast for D made on D-1.
         const plotRaw = await readPlot(), pd = plotDays(plotRaw), pk = Object.keys(pd).sort(), pr = []; let c2 = null;
