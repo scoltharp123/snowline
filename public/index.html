@@ -1494,11 +1494,12 @@ body.sm-on #rcptStrip{display:none}
 /* hour-by-hour strip */
 .hst{margin:10px 16px 0}.hst-next{padding:10px 12px 8px;border-radius:14px;background:color-mix(in srgb,var(--glacier) 6%,transparent);cursor:pointer}
 .hst-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}.hst-h b{font:600 13px var(--font-text)}.hst-h span{font-size:12px;color:var(--text-2)}
-.hst-p{position:relative;padding-top:14px}.hst-p svg{display:block;width:100%;height:34px}
-.hst-pk{position:absolute;top:0;transform:translateX(-50%);font:600 10.5px var(--font-text);color:var(--precip-snow);white-space:nowrap}
+.hst-p{position:relative;padding-top:4px}.hst-p.has-pk{padding-top:16px}.hst-p svg{display:block;width:100%;height:34px}
+.hst-pk{position:absolute;margin-top:0;transform:translateX(-50%);font:600 10.5px var(--font-text);color:var(--precip-snow);white-space:nowrap}
 .hst-x{position:relative;height:14px;margin-top:3px}.hst-x span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--text-3)}
 .hst-day{margin:10px 0 2px}
 #dayPeek.on~.hst-next{display:none}
+.dp-full{white-space:nowrap}.hst-p.has-pk .hst-pk{transform:translate(-50%,0)}
 </style>
 </head>
 <body>

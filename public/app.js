@@ -3064,14 +3064,15 @@ function hourStrip(C, i0, n, o = {}){
     else g += `<rect x="${x.toFixed(1)}" y="${H-1.5}" width="${w.toFixed(1)}" height="1.5" rx=".75" fill="${tka("text",0.12)}"/>`; });
   const nk = C.nowIdx - i0; if(nk > 0 && nk < hs.length) g += `<line x1="${(nk*bw).toFixed(1)}" x2="${(nk*bw).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.35)}" stroke-dasharray="2 2"/>`;
   const labs = hs.map((h, k) => { const hr = +C.time[h.i].slice(11,13); return hr % 6 === 0 && k > 0 && k < hs.length - 1? `<span style="left:${(k*bw/W*100).toFixed(1)}%">${hl(hr)}</span>` : ""; }).join("");
-  const pkL = pk.s >= (imp()? 0.1 : 0.1)? `<span class="hst-pk" style="left:${Math.min(92, Math.max(8, ((hs.indexOf(pk)+0.5)*bw)/W*100)).toFixed(1)}%">${fmtSnow(pk.s, 1).replace('"', "″")}/hr</span>` : "";
-  return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div><div class="hst-x">${labs}</div></div>`;
+  const pkH = Math.max(2, pk.s/mx*H), pkL = pk.s >= 0.15? `<span class="hst-pk" style="top:${Math.round(H - pkH)}px;left:${Math.min(92, Math.max(8, ((hs.indexOf(pk)+0.5)*bw)/W*100)).toFixed(1)}%">${fmtSnow(pk.s, 1).replace('"', "″")}/hr</span>` : "";
+  return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p${pkL? " has-pk" : ""}">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div><div class="hst-x">${labs}</div></div>`;
 }
 // The next 24 hours, only when snow is actually coming: tap it to open today's (or tomorrow's) full day.
 function hourRibbon(){
   const card = $("#snowCard"), C = S.ctx?.C; card?.querySelector(".hst-next")?.remove(); if(!card || !C) return;
   let tot = 0; for(let i = C.nowIdx; i < Math.min(C.time.length, C.nowIdx + 24); i++) tot += C.cons[i]?.snow || 0;
-  if(tot < (imp()? 0.5 : 0.5)) return;
+  let pk = 0; for(let i = C.nowIdx; i < Math.min(C.time.length, C.nowIdx + 24); i++) pk = Math.max(pk, C.cons[i]?.snow || 0);
+  if(tot < 1.5 || pk < 0.15) return;   // a few flurries don't earn a strip: only when there's a storm shape to see
   const h = hourStrip(C, C.nowIdx, 24, {cls: "hst-next", head: `<div class="hst-h"><b>Next 24 hours</b><span>${fmtSnow(tot, 0).replace('"', "″")} · hour by hour</span></div>`});
   card.querySelector(".ss")?.insertAdjacentHTML("afterend", h);
   const el = card.querySelector(".hst-next"); if(el){ el.setAttribute("role", "button"); el.tabIndex = 0; el.onclick = () => peekDay(periodOf(C.time[C.nowIdx])[0]); }
