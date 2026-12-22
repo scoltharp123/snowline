@@ -789,7 +789,7 @@ function render(){
   renderReport(); renderStorm(C, SIM, e);
   S.open.forEach(id=>{ if($("#sb-"+id)) renderSection(id); const g = document.querySelector(`details.gsec[data-sec="${id}"]`); if(g) g.querySelectorAll('[id^="sb-"]').forEach(x=>renderSection(x.id.slice(3))); });
   if($("#dhSheet").classList.contains("on")) renderSection("hourly");
-  renderAvy(); updateSeasonSummary(); trimKey();
+  renderAvy(); updateSeasonSummary(); trimKey(); hourRibbon();
   if((location.hash||'')==='#maps') initBigMap();
 }
 
@@ -3051,6 +3051,31 @@ function measuredBurst(){
 }
 
 /* ---- Tap a bar for that day; press and slide across the bars to scrub through the days ---- */
+/* Hour-by-hour snow as a slim bar strip: the shape of a storm (when it starts, when it dumps, when it quits) that a
+   daily total hides. Used two ways in Snow Summary: the next 24 hours while snow is coming, and inside a tapped day. */
+function hourStrip(C, i0, n, o = {}){
+  const hs = []; for(let i = i0; i < Math.min(C.time.length, i0 + n); i++){ const c = C.cons[i]; hs.push({i, s: Math.max(0, c?.snow || 0), wet: c && (c.P||0) >= 0.2 && (c.frac ?? 1) < 0.5}); }
+  if(hs.length < 6) return "";
+  const W = 300, H = 34, bw = W / hs.length, mx = Math.max(imp()? 0.4 : 0.4, ...hs.map(h => h.s)), pk = hs.reduce((a, h) => h.s > a.s? h : a, hs[0]);
+  let g = "";
+  hs.forEach((h, k) => { const x = k*bw + bw*0.14, w = bw*0.72;
+    if(h.s >= 0.02){ const hh = Math.max(2, h.s/mx*H); g += `<rect x="${x.toFixed(1)}" y="${(H-hh).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="1.5" fill="${tk("precip-snow")}" opacity="${h.i < C.nowIdx? .45 : 1}"/>`; }
+    else if(h.wet) g += `<rect x="${x.toFixed(1)}" y="${H-3}" width="${w.toFixed(1)}" height="3" rx="1.5" fill="${tk("precip-rain") || tk("text-3")}"/>`;
+    else g += `<rect x="${x.toFixed(1)}" y="${H-1.5}" width="${w.toFixed(1)}" height="1.5" rx=".75" fill="${tka("text",0.12)}"/>`; });
+  const nk = C.nowIdx - i0; if(nk > 0 && nk < hs.length) g += `<line x1="${(nk*bw).toFixed(1)}" x2="${(nk*bw).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.35)}" stroke-dasharray="2 2"/>`;
+  const labs = hs.map((h, k) => { const hr = +C.time[h.i].slice(11,13); return hr % 6 === 0 && k > 0 && k < hs.length - 1? `<span style="left:${(k*bw/W*100).toFixed(1)}%">${hl(hr)}</span>` : ""; }).join("");
+  const pkL = pk.s >= (imp()? 0.1 : 0.1)? `<span class="hst-pk" style="left:${Math.min(92, Math.max(8, ((hs.indexOf(pk)+0.5)*bw)/W*100)).toFixed(1)}%">${fmtSnow(pk.s, 1).replace('"', "″")}/hr</span>` : "";
+  return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div><div class="hst-x">${labs}</div></div>`;
+}
+// The next 24 hours, only when snow is actually coming: tap it to open today's (or tomorrow's) full day.
+function hourRibbon(){
+  const card = $("#snowCard"), C = S.ctx?.C; card?.querySelector(".hst-next")?.remove(); if(!card || !C) return;
+  let tot = 0; for(let i = C.nowIdx; i < Math.min(C.time.length, C.nowIdx + 24); i++) tot += C.cons[i]?.snow || 0;
+  if(tot < (imp()? 0.5 : 0.5)) return;
+  const h = hourStrip(C, C.nowIdx, 24, {cls: "hst-next", head: `<div class="hst-h"><b>Next 24 hours</b><span>${fmtSnow(tot, 0).replace('"', "″")} · hour by hour</span></div>`});
+  card.querySelector(".ss")?.insertAdjacentHTML("afterend", h);
+  const el = card.querySelector(".hst-next"); if(el){ el.setAttribute("role", "button"); el.tabIndex = 0; el.onclick = () => peekDay(periodOf(C.time[C.nowIdx])[0]); }
+}
 function dayPeekHTML(d){
   const ctx = S.ctx; if(!ctx) return ""; const { C, SIM } = ctx, k = C.days.indexOf(d); if(k < 0) return "";
   const cd = C.consDays[k], R = stormRange(C, [k]), snow = cd.n? cd.day + cd.night : 0;
@@ -3060,6 +3085,7 @@ function dayPeekHTML(d){
   const snowTxt = snow >= 0.5 ? snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "") : rain/25.4 >= 0.1 ? "Rain" : snow >= 0.2 ? "Flurries" : "Dry";
   const cell = (k2, v, x="") => `<div class="dp-c"><span>${k2}</span><b class="num">${v}</b>${x? `<small>${x}</small>` : ""}</div>`;
   return `<div class="dp-h"><b>${k===0? "Today" : k===1? "Tomorrow" : dayLabel(d)}</b><span class="muted">${k<=1? md(d)+" · " : ""}6am–6am</span><button class="dp-x" aria-label="Close">✕</button></div>
+    ${(i6 => i6 >= 0 && snow >= 0.2? hourStrip(C, i6, 24, {cls: "hst-day"}) : "")(C.time.indexOf(d + "T06:00"))}
     <div class="dp-g">${cell("Snow", snowTxt, R.split && snow >= 0.5? "models split" : "")}${cell("Snow level", isFinite(slMin)? fmtEl(slMin) : "—", isFinite(slMin)? "lowest while wet" : "dry")}${cell("High / low", `${fmtT(hi)} / ${fmtT(lo)}`)}${cell("Gusts", cd.gmax? fmtWind(cd.gmax) + (imp()? " mph" : " km/h") : "—")}</div>
     ${ds?.best? `<div class="dp-q">Best ${hl(ds.best.from)}–${hl(ds.best.to)}<button class="link dp-full" data-full="${d}">Full day ›</button></div>` : `<div class="dp-q"><button class="link dp-full" data-full="${d}">Full day ›</button></div>`}`;
 }

@@ -1490,6 +1490,15 @@ body.sm-on #rcptStrip{display:none}
 .sm-lr2 .sm-rl{margin-left:auto;flex:none;font:600 13px var(--font-text);color:var(--glacier);cursor:pointer;padding:4px 0 4px 8px}
 .sm-st.live svg line{stroke-opacity:.6}
 .ss-since{display:block;font:500 12px var(--font-text);color:var(--text-2);margin-top:4px;line-height:1.3}
+
+/* hour-by-hour strip */
+.hst{margin:10px 16px 0}.hst-next{padding:10px 12px 8px;border-radius:14px;background:color-mix(in srgb,var(--glacier) 6%,transparent);cursor:pointer}
+.hst-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}.hst-h b{font:600 13px var(--font-text)}.hst-h span{font-size:12px;color:var(--text-2)}
+.hst-p{position:relative;padding-top:14px}.hst-p svg{display:block;width:100%;height:34px}
+.hst-pk{position:absolute;top:0;transform:translateX(-50%);font:600 10.5px var(--font-text);color:var(--precip-snow);white-space:nowrap}
+.hst-x{position:relative;height:14px;margin-top:3px}.hst-x span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--text-3)}
+.hst-day{margin:10px 0 2px}
+#dayPeek.on~.hst-next{display:none}
 </style>
 </head>
 <body>
