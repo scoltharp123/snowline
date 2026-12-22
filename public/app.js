@@ -545,6 +545,7 @@ function snowBarsSVG(vals, dates, o={}){
     if(a >= n) return; const bb = Math.min(b,n); const seg = vals.slice(a,bb), tot = seg.reduce((x,y)=>x+(y||0),0);
     const x1 = a*cw+4, x2 = bb*cw-4, xm = (x1+x2)/2, t = seg.filter(v=>v==null).length*2 > seg.length ? "—" : fmtSnow(tot,0);
     const rg = o.ranges?.[a/5], rt = t!=="—" && rg && snowNum(rg[1])-snowNum(rg[0]) >= 1 ? ` <tspan class="t-rg">${Math.round(snowNum(rg[0]))}–${Math.round(snowNum(rg[1]))}</tspan>` : "", half = rt? 34 : 16;
+    if(o.labels) g += `<rect data-bk="${dates[a]}|${dates[bb-1]}" x="${x1}" y="0" width="${x2-x1}" height="26" fill="transparent" style="cursor:pointer"/>`;
     g += `<text x="${xm}" y="10" class="t-l">${lab}</text><path d="M${x1} 15v6M${x2} 15v6M${x1} 18H${xm-half}M${xm+half} 18H${x2}" class="t-br"/><text x="${xm}" y="22" class="t-tot">${t}${rt}</text>`;
   });
   vv.forEach((v,i)=>{
@@ -3080,7 +3081,8 @@ function hourStrip(C, i0, n, o = {}){
   const nk = C.nowIdx - i0; if(nk > 0 && nk < hs.length) g += `<line x1="${(nk*bw).toFixed(1)}" x2="${(nk*bw).toFixed(1)}" y1="0" y2="${H}" stroke="${tka("text",0.35)}" stroke-dasharray="2 2"/>`;
   let sky = "";
   if(o.sky){ hs.forEach((h, k) => { const cc = C.cons[h.i]?.CC; if(!isNum(cc)) return; sky += `<rect x="${(k*bw).toFixed(1)}" y="0" width="${(bw+0.3).toFixed(1)}" height="5" fill="${tka("text", 0.04 + 0.22*cc/100)}"/>`; }); }
-  const labs = hs.map((h, k) => { const hr = +C.time[h.i].slice(11,13); return hr % 6 === 0 && k > 0 && k < hs.length - 1? `<span style="left:${(k*bw/W*100).toFixed(1)}%">${hl(hr)}</span>` : ""; }).join("");
+  const long = hs.length > 48;   // several days: one label per day at noon instead of every 6 hours
+  const labs = hs.map((h, k) => { const t = C.time[h.i], hr = +t.slice(11,13); return (long? hr === 12 : hr % 6 === 0) && k > 0 && k < hs.length - 1? `<span style="left:${(k*bw/W*100).toFixed(1)}%">${long? (t.slice(0,10) === todayStr()? "Today" : dow(t.slice(0,10))) : hl(hr)}</span>` : ""; }).join("");
   const pkH = Math.max(2, pk.s/mx*H), pkL = pk.s >= 0.15? `<span class="hst-pk" style="top:${Math.round(H - pkH)}px;left:${Math.min(92, Math.max(8, ((hs.indexOf(pk)+0.5)*bw)/W*100)).toFixed(1)}%">${fmtSnow(pk.s, 1).replace('"', "″")}/hr</span>` : "";
   return `<div class="hst${o.cls? " " + o.cls : ""}">${o.head || ""}<div class="hst-p${pkL? " has-pk" : ""}">${pkL}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g}</svg></div>${sky? `<svg class="hst-sky" viewBox="0 0 ${W} 5" preserveAspectRatio="none" aria-hidden="true">${sky}</svg>` : ""}<div class="hst-x">${labs}</div></div>`;
 }
@@ -3161,6 +3163,23 @@ function dayPeekHTML(d){
 }
 // Tap "Last 24 Hours": Bachelor's whole report in place (overnight, 24 h, 48 h, 7 days, base, when it posted),
 // what the snow plot has added since, and the latest snow stake photo. Saves a trip to their site and the stake cam.
+// Tap "Next 1–5 Days": the block's story in one place (total and likely range, the biggest day, the lowest snow
+// level, whether the models agree), instead of adding up bars and opening each day.
+function blockPeek(d1, d2){
+  const C = S.ctx?.C, card = $("#snowCard"); if(!C || !card) return; const k1 = C.days.indexOf(d1), k2 = C.days.indexOf(d2); if(k1 < 0 || k2 < k1) return;
+  let box = $("#dayPeek"); if(!box){ box = document.createElement("div"); box.id = "dayPeek"; box.className = "dp"; card.querySelector(".ss")?.after(box); }
+  const key = "bk:" + d1; if(S.peek === key && box.classList.contains("on")){ closePeek(); return; }
+  const ks = []; for(let k = k1; k <= k2; k++) ks.push(k); const R = stormRange(C, ks), dv = k => { const cd = C.consDays[k]; return cd?.n? cd.day + cd.night : 0; };
+  const big = ks.reduce((a, k) => dv(k) > dv(a)? k : a, ks[0]), snowy = ks.filter(k => dv(k) >= 0.5).length;
+  let sl = Infinity, i0 = C.time.indexOf(d1 + "T06:00"); const i1 = C.time.indexOf(dateAdd(d2, 1) + "T06:00");
+  for(let i = Math.max(i0, C.nowIdx); i >= 0 && i < (i1 < 0? C.time.length : i1); i++){ const c = C.cons[i]; if(c && c.P >= 0.2 && isNum(c.sl)) sl = Math.min(sl, c.sl); }
+  const cell = (k, v, x="") => `<div class="dp-c"><span>${k}</span><b class="num">${v}</b>${x? `<small>${x}</small>` : ""}</div>`;
+  const nm = d => d === todayStr()? "Today" : dayLabel(d).split(" ")[0];
+  box.innerHTML = `<div class="dp-h"><b>${nm(d1)}–${nm(d2)}</b><span class="muted">${ks.length} days</span><button class="dp-x" aria-label="Close">✕</button></div>
+    <div class="dp-g">${cell("Snow", R.v >= 0.5? snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "") : "Dry", R.split && R.v >= 0.5? "models split" : R.v >= 0.5? "models agree" : "")}${cell("Biggest day", dv(big) >= 0.5? fmtSnow(dv(big), 0) : "—", dv(big) >= 0.5? nm(C.days[big]) : "")}${cell("Snowy days", String(snowy), `of ${ks.length}`)}${cell("Snow level", isFinite(sl)? fmtEl(sl) : "—", isFinite(sl)? "lowest while wet" : "dry")}</div>
+    ${hourStrip(C, Math.max(i0, C.nowIdx), Math.min(120, (i1 < 0? C.time.length : i1) - Math.max(i0, C.nowIdx)), {cls: "hst-day hst-blk"})}`;
+  S.peek = key; box.classList.add("on"); card.querySelectorAll("[data-bd].bd-on").forEach(r => r.classList.remove("bd-on"));
+}
 function reportPeek(){
   const R = extrasFor(S.loc).groom?.report; if(!R || !/^Mt\. Bachelor/.test(S.loc?.name||"")) return false;
   const card = $("#snowCard"); let box = $("#dayPeek"); if(!box){ box = document.createElement("div"); box.id = "dayPeek"; box.className = "dp"; card.querySelector(".ss")?.after(box); }
@@ -3194,6 +3213,7 @@ document.addEventListener("click", e=>{
       setTimeout(() => scrollTo({top: row.getBoundingClientRect().top + scrollY - 90, behavior: "smooth"}), 80); };
     closePeek(); requestAnimationFrame(go); return; }
   if(e.target.closest("#snowCard .ss-l") && reportPeek()) return;
+  const bk = e.target.closest("#snowCard [data-bk]"); if(bk){ blockPeek(...bk.dataset.bk.split("|")); return; }
   const r = e.target.closest("#snowCard [data-bd]"); if(!r || S.scrubbed) return; peekDay(r.dataset.bd);
 });
 // Scrub: hold a finger on the bars for a moment, then slide; a quick swipe still scrolls the past days into view
