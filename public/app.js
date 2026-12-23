@@ -5072,12 +5072,17 @@ const favCams = () => store.get("favCams", []);
 const BACH = (n, name, lat, lon) => ({ id:"mtb-"+n, name, img:`https://api.mtbachelor.com/api/v1/cams/mtn/${n}`, src:"Mt. Bachelor", live:true, page:`https://www.mtbachelor.com/the-mountain/webcams/webcam-modal/#${n===14? "snow-stake" : "live-cam-"+n}`, lat, lon });
 const TIMB = (f, name, lat, lon) => ({ id:"tl-"+f, name, img:`https://timberlinelodge.com/snowcameras/${f}.jpg`, src:"Timberline", page:"https://www.timberlinelodge.com/conditions", lat, lon });
 const BACH_CAMS = [BACH(14,"West Village snow stake",44.0011,-121.6807), BACH(1,"Base of Pine Marten Lift",44.0021,-121.6786), BACH(12,"Tumalo Mtn & top of Pine Marten",43.9905,-121.6862), BACH(9,"Pine Marten Lodge",43.9896,-121.6846), BACH(11,"Outback lift line",43.9951,-121.6972), BACH(3,"The Cone",43.9985,-121.6738), BACH(5,"Sunrise Base",43.9924,-121.6617), BACH(13,"West Village base & parking",44.0037,-121.6792), BACH(2,"Clearing Rock patio",44.0026,-121.6801), BACH(16,"Nordic Center",44.0063,-121.6747)];
+// Mt. Hood Meadows' own cameras (run by WetMet for skihood.com): still images, about every 15 minutes
+const MHM = (uid, name, lat, lon) => ({ id:"mhm-"+uid.slice(0,8), name, img:`https://api.wetmet.net/widgets/image/frame.php?uid=${uid}&type=image&format=image.jpg`, src:"Mt. Hood Meadows", page:"https://www.skihood.com/mountain-report/mountain-cams", lat, lon });
+const MEADOWS_CAMS = [MHM("d7a6360b9dff90024f21fe07423232b5","Meadows base area",45.3311,-121.6652), MHM("9998d9abcfc6daef75e09b7a553b99a1","Meadows · bottom of Vista",45.3330,-121.6690), MHM("c5a90b27806182f3b7b31fc9a79d6e7e","Meadows · top of Vista",45.3402,-121.6786), MHM("333155ae61a4d64093374b5330e94425","Meadows · top of Blue",45.3431,-121.6702)];
 const ROAD_CAM_FILTER = { "Mt. Bachelor, OR": /^Century Dr/i, "Mt. Bachelor Nordic Center, OR": /^Century Dr/i, "Meissner Nordic (Bend), OR": /^Century Dr/i };
 const RESORT_CAMS = {
   "Mt. Bachelor, OR": BACH_CAMS,
   "Mt. Bachelor Nordic Center, OR": ["mtb-16","mtb-14","mtb-2","mtb-13"].map(id=>BACH_CAMS.find(c=>c.id===id)),   // the Nordic Center shares West Village: its snow stake and base cams are a short walk away
+  "Mt. Hood Meadows, OR": MEADOWS_CAMS,
+  "Teacup Lake Nordic (Mt. Hood), OR": MEADOWS_CAMS,   // Teacup sits just below Meadows on OR 35
   "Meissner Nordic (Bend), OR": [{id:"meissner-lot", name:"Meissner Sno-Park", img:"https://teacup-trailcams.fly.dev/meissner/photos/latest", page:"https://meissnernordic.org/webcam/", src:"Meissner Nordic · every 2 h", lat:43.9843, lon:-121.5269}],
-  "Timberline, OR": [TIMB("snowstake","Snow stake",45.3318,-121.7102), TIMB("lodge","Timberline Lodge",45.3311,-121.7112), TIMB("FloodEast","Magic Mile",45.3400,-121.7101), TIMB("FloodSouth","Jeff Flood",45.3205,-121.7082), TIMB("palmerbottom","Palmer / Silcox",45.3436,-121.7091), TIMB("pucci","Pucci",45.3331,-121.7176), TIMB("brunotop","Bruno's",45.3006,-121.7468), TIMB("summit","Summit Pass",45.3020,-121.7431), TIMB("SummitBus","Summit Pass shuttle",45.3025,-121.7441)],
+  "Timberline, OR": [TIMB("snowstake","Snow stake",45.3318,-121.7102), TIMB("lodge","Timberline Lodge",45.3311,-121.7112), TIMB("FloodEast","Magic Mile",45.3400,-121.7101), TIMB("FloodSouth","Jeff Flood",45.3205,-121.7082), TIMB("palmerbottom","Palmer / Silcox",45.3436,-121.7091), TIMB("pucci","Pucci",45.3331,-121.7176), TIMB("brunotop","Bruno's",45.3006,-121.7468), TIMB("summit","Summit Pass",45.3020,-121.7431), TIMB("SummitBus","Summit Pass shuttle",45.3025,-121.7441), ...MEADOWS_CAMS],
 };
 function camKey(c){ return c.id!=null? (String(c.id).includes("-")? c.id : "odot-"+c.id) : c.img; }
 async function loadSpotCams(L0){
