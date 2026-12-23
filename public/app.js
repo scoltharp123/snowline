@@ -4776,7 +4776,8 @@ const CAM_LINKS = {
   "Mt. Washington Alpine, BC": [["Mt. Washington webcams","https://www.mountwashington.ca/mtn-cams.html"]],
   "Hoodoo, OR": [["Hoodoo webcams","https://www.onthesnow.com/oregon/hoodoo-ski-area/webcams"]],
   "Willamette Pass, OR": [["Willamette Pass webcams","https://www.onthesnow.com/oregon/willamette-pass/webcams"]],
-  "Mt. Hood Meadows, OR": [["Mt. Hood Meadows webcams","https://www.onthesnow.com/oregon/mt-hood-meadows/webcams"]],
+  "Mt. Hood Meadows, OR": [["All Mt. Hood Meadows cams (snow stake, Cascade, Heather, Nordic)","https://www.skihood.com/mountain-report/mountain-cams"]],
+  "Birkie Trail (Cable, WI)": [["Birkie live trail cams: Birkie Trailhead, OO Trailhead, Mt. Telemark, Hayward","https://www.birkie.com/trail/webcams/"]],
   "Mt. Ashland, OR": [["Mt. Ashland webcams","https://www.onthesnow.com/oregon/mount-ashland/webcams"]],
   "Crystal Mountain, WA": [["Crystal webcams","https://www.onthesnow.com/washington/crystal-mountain-wa/webcams"]],
   "Stevens Pass, WA": [["Stevens Pass webcams","https://www.onthesnow.com/washington/stevens-pass-resort/webcams"]],
@@ -5130,7 +5131,7 @@ async function renderCamCard(){
   const rc = RESORT_CAMS[L0.name] || []; const cams = [...rc, ...road];
   if(!cams.length && !links.length){ card.remove(); return; }
   const view = store.get("camView","grid");
-  const resort = rc.length? "" : links.map(([t,u])=>`<a class="cam-resort" href="${u}" target="_blank" rel="noopener"><span class="cam-ic">${ico(ICONS.camera,20)}</span><span><b>${t}</b><small>Snow stake, summit and lift cams on the resort's site</small></span><span style="color:var(--ice)">↗</span></a>`).join("");
+  const resort = rc.length? "" : links.map(([t,u])=>`<a class="cam-resort" href="${u}" target="_blank" rel="noopener"><span class="cam-ic">${ico(ICONS.camera,20)}</span><span><b>${t}</b><small>${/birkie/i.test(u)? "Live video along the trail, on birkie.com" : "Snow stake, summit and lift cams on the resort's site"}</small></span><span style="color:var(--ice)">↗</span></a>`).join("");
   const draw = () => { const v = store.get("camView","grid");
     card.innerHTML = `<div class="card-h"><h2>Cams</h2>${cams.length? `<div class="seg sm" id="camSeg">${[["list","List"],["grid","Grid"]].concat(cams.some(c=>isNum(c.lat))? [["map","Map"]] : []).map(([k,l])=>`<button data-cv="${k}" class="${v===k?"on":""}">${l}</button>`).join("")}</div>`:""}</div>
       ${resort}
