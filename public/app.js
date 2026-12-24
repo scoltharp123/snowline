@@ -556,7 +556,7 @@ function snowBarsSVG(vals, dates, o={}){
     { const mix = o.mix?.[i] && val >= 0.05;
     g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${val<0.05 ? tk("text") : barColor(inch)}" ${val<0.05?'opacity=".8"':''}/>`;
     if(mix) g += `<rect class="sb" style="--i:${i}" x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="url(#mixP)"/>`; }
-    if(o.labels && v!=null){ const lab = v<0.5? "0" : String(Math.round(v)); g += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" ${inch>=12?'fill="var(--signal-warn)"':''}>${lab}</text>`; }
+    if(o.labels && v!=null){ const lab = v<0.5? "0" : String(Math.round(v)); g += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" ${inch>=12?'fill="var(--signal-warn)"':''}${v<0.5? ' opacity=".3"' : ""}>${lab}</text>`; }
     if(o.sun?.[i] && v != null) g += `<text x="${x+bw/2}" y="${top+H-h-(o.labels? 20 : 6)}" class="t-sun" text-anchor="middle">☀\uFE0E</text>`;   // the first clear morning after a big storm
     const d = dates[i]; const wd = new Date(d+"T12:00:00Z").getUTCDay(); const we = wd===0||wd===6;
     g += `<text x="${i*cw+cw/2}" y="${top+H+15}" class="t-d ${we?"we":""}">${LETTER[wd]}</text><text x="${i*cw+cw/2}" y="${top+H+30}" class="t-d ${we?"we":""}">${+d.slice(8,10)}</text>`;
@@ -571,7 +571,7 @@ function snowBarsSVG(vals, dates, o={}){
     pg += `<text x="${xm}" y="10" class="t-l">${P >= 3? `Past ${P} Days` : "Past"}</text><path d="M${x1} 15v6M${x2} 15v6M${x1} 18H${xm-16}M${xm+16} 18H${x2}" class="t-br"/><text x="${xm}" y="22" class="t-tot" style="fill:${tk("text-2")}">${fmtSnow(tot,0)}</text>`;
     past.forEach((p,j)=>{ const v = snowNum(p.v||0), x = j*cw+5, bw = cw-10, h = Math.max(2, v/mx*H), wd = new Date(p.d+"T12:00:00Z").getUTCDay();
       pg += `<rect x="${x}" y="${top+H-h}" width="${bw}" height="${h}" rx="2" fill="${v<0.05? tk("surface-200") : tk("text-3")}"/>`;
-      if(o.labels) pg += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" style="fill:${tk("text-2")}">${v<0.5? "0" : Math.round(v)}</text>`;
+      if(o.labels) pg += `<text x="${x+bw/2}" y="${top+H-h-4}" class="t-v" style="fill:${tk("text-2")}"${v<0.5? ' opacity=".3"' : ""}>${v<0.5? "0" : Math.round(v)}</text>`;
       pg += `<text x="${j*cw+cw/2}" y="${top+H+15}" class="t-d" style="fill:${tk("text-3")}">${LETTER[wd]}</text><text x="${j*cw+cw/2}" y="${top+H+30}" class="t-d" style="fill:${tk("text-3")}">${+p.d.slice(8,10)}</text>`;
       if(o.labels) pg += `<rect data-bd="${p.d}" x="${j*cw}" y="0" width="${cw}" height="${top+H+60}" fill="transparent" style="cursor:pointer"/>`; });
     pg += `<path d="M${off-0.5} ${top-6}V${top+H+34}" stroke="${tk("line")}" stroke-dasharray="3 3"/>`; }
@@ -683,8 +683,10 @@ function render(){
         return T.length? Math.max(...T) : isNum(cd.tmaxD)? cd.tmaxD : null; })();
       const cap = t => t? t[0].toUpperCase() + t.slice(1) : t;
       // the headline is the weather, never a guess at the snow surface (Bachelor's report says what the snow is like)
-      const head = wet? `Rain at ${fmtEl(e)}` : gale? `Windy ${who.toLowerCase()}` : daySky(C, d);
-      const facts = [`Forecast ${who.toLowerCase()}`, `best ${when}`, gale? `gusts to ${fmtWind(gust)} ${windU()}` : "", hi!=null? `high ${fmtT(hi)}` : ""].filter(Boolean);
+      const head0 = wet? `Rain at ${fmtEl(e)}` : gale? `Windy ${who.toLowerCase()}` : daySky(C, d);
+      // after 3pm the card is about tomorrow: say it in the headline ("Tomorrow · partly sunny"), not in small print
+      const head = who === "Tomorrow" && !/tomorrow/i.test(head0)? `Tomorrow · ${head0.charAt(0).toLowerCase() + head0.slice(1)}` : head0;
+      const facts = [`best ${when}`, gale? `gusts to ${fmtWind(gust)} ${windU()}` : "", hi!=null? `high ${fmtT(hi)}` : ""].filter(Boolean);
       const why = facts.join(" · ");
       if(wet) callouts = callouts.filter(c => !c.includes('class="callout rain"'));   // the headline already says rain
       verdict = `<div class="verdict v-info"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${esc(head)}</b><em>${why}</em></span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${S.mode!=="bc"? `<div id="grLine"></div>` : ""}</div>`; }
@@ -1411,7 +1413,7 @@ function weekHTML(C, SIM){
       if(!nordic && spread){ const other = S.band === "summit"? cAt(L.base) : cAt(L.top), ov = xs.reduce((a, x) => { const cd = other.consDays[x.k]; return a + (cd?.n? cd.day + cd.night : 0); }, 0);
         if(Math.abs(ov - v) >= 1) t += `, ${amt(ov, ov*0.8, ov*1.2).replace(/^about /,"")} at the ${S.band === "summit"? "base" : "top"}`; }
       const sl = Math.min(...xs.map(x => x.slMin)), slHi = Math.max(...xs.map(x => x.slMax));
-      if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(round500(sl))}` : "";
+      if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(round500(sl))}${/Bachelor|Meissner|Elk Lake|Bend/.test(S.loc?.name||"") && round500(sl) <= 3600? ", low enough for snow in Bend" : ""}` : "";   // the question every Bend local asks
       if(xs.some(x => x.kind === "mix") && isFinite(slHi) && slHi > L.base/FT) t += nordic? ". Some rain mixed in at times" : `. Rain at times below ${fmtEl(round500(slHi))}`;
       if(split) t += ". Models split on this one";
       else if(far) t += ". Still a few days out";
