@@ -1365,20 +1365,35 @@ function plumeHTML(C, e){
 }
 document.addEventListener("toggle", e => { if(e.target?.id === "plume") store.set("plumeOpen", e.target.open? 1 : 0); }, true);
 /* ---------- Snow on the drive up: when snow starts and stops on the road, next 3 days ---------- */
+// ODOT's road-weather stations (TripCheck) report chain and traction-tire requirements. The question every Central
+// Oregon driver has before the drive up; fetched once per spot every 10 minutes and shown on the road line.
+function roadRestr(L){
+  S.roadR ||= {}; const k = L.name, c = S.roadR[k];
+  if(!c || Date.now() - c.t > 10*60e3){ S.roadR[k] = {t: Date.now(), v: c?.v ?? null};
+    api(`/roads?spot=${encodeURIComponent(k)}&lat=${L.lat}&lon=${L.lon}`).then(r => {
+      const st = (r?.stations || []).find(x => x.restriction), v = st? {txt: st.restriction, at: st.name} : null;
+      const was = JSON.stringify(S.roadR[k]?.v ?? null); S.roadR[k] = {t: Date.now(), v};
+      if(JSON.stringify(v) !== was && S.loc?.name === k){ const el = document.querySelector(".wk-drive"), html = (() => { try{ return driveHTML(); }catch(e){ return ""; } })();
+        if(el) el.outerHTML = html || ""; else if(html) document.querySelector("#snowCard .wk")?.insertAdjacentHTML("beforeend", html); }
+    }).catch(() => {}); }
+  return S.roadR[k]?.v || null;
+}
 function driveHTML(){
   const L = S.loc; if(!L || !OREGON(L.name) || !S.data) return "";
+  const rr = roadRestr(L), rrH = rr? `<span class="wk-rr">${ico(ICONS.warn,14)} ${esc(rr.txt)}${rr.at? ` · ${esc(String(rr.at).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}` : ""}</span>` : "";
   const roadFt = Math.min(5000, L.base), R = cAt(roadFt); if(!R?.cons) return "";
   const end = Math.min(R.time.length, R.nowIdx + 72), wet = i => (R.cons[i]?.snow || 0) >= 0.04;
   let a = -1, b = -1;
   for(let i = R.nowIdx; i < end; i++){ if(!wet(i)) continue; if(a < 0){ a = b = i; continue; } if(i - b <= 4) b = i; else break; }
-  if(a < 0) return "";
+  const rrOnly = () => rr? `<a class="wk-drive" href="https://www.tripcheck.com/" target="_blank" rel="noopener"><span class="ico">${ico(ICONS.car,18)}</span><span><b>Road up: ODOT restriction in place</b>${rrH}<small>TripCheck ›</small></span></a>` : "";
+  if(a < 0) return rrOnly();
   let tot = 0, slMin = Infinity; for(let i = a; i <= b; i++){ const c = R.cons[i]; tot += c.snow || 0; if((c.snow||0) >= 0.04 && isNum(c.sl)) slMin = Math.min(slMin, c.sl); }
-  if(tot < 0.5) return "";
+  if(tot < 0.5) return rrOnly();
   const when = t => { const d = DOW[new Date(t.slice(0,10)+"T12:00:00Z").getUTCDay()], h = +t.slice(11,13); return `${d} ${h===12? "noon" : h===0? "midnight" : (h%12)+(h<12? "a":"p")}`; };
   const now = a <= R.nowIdx + 1, slFt = isFinite(slMin)? Math.max(0, Math.round(slMin*FT/100)*100) : null;
   const head = now? `Snowing on the road up now, until about ${when(R.time[b+1] || R.time[b])}` : `Snow on the road up: ${when(R.time[a])} → about ${when(R.time[b+1] || R.time[b])}`;
   const sub = `${fmtSnow(tot,0)} at ${fmtEl(roadFt/FT)} on the way${slFt == null || slFt >= roadFt? "" : slFt <= 3700? " · snow down to Bend's level too" : ` · snow level down to ${slFt.toLocaleString()} ft`}`;
-  return `<a class="wk-drive" href="https://www.tripcheck.com/" target="_blank" rel="noopener"><span class="ico">${ico(ICONS.car,18)}</span><span><b>${head}</b><small>${fmtSnow(tot,0)} on the way · TripCheck ›</small></span></a>`;
+  return `<a class="wk-drive" href="https://www.tripcheck.com/" target="_blank" rel="noopener"><span class="ico">${ico(ICONS.car,18)}</span><span><b>${head}</b>${rrH}<small>${fmtSnow(tot,0)} on the way · TripCheck ›</small></span></a>`;
 }
 let WK_X = () => "";
 function weekHTML(C, SIM){
@@ -3240,8 +3255,10 @@ document.addEventListener("click", e=>{
 /* =====================  Everyday polish  ===================== */
 // 1) Fresh when you come back: a Home Screen app can sit frozen in the background for hours. Returning after 15+ minutes
 //    reloads the forecast (and the snow countdown) on its own.
+try{ navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // cold start clears the icon badge too
 (()=>{ let hid = 0; document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState === "hidden"){ hid = Date.now(); return; }
+  try{ if(!document.hidden) navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // opened: the icon badge has done its job
   if(hid && Date.now() - hid > 3600e3){ S.lookPrev = {}; S.grPrev = {}; }   // back after an hour: "since you last looked" and the groomed dots start from that visit
   if(hid && Date.now() - hid > 15*60e3 && (S.view||"forecast") === "forecast" && S.loc && navigator.onLine !== false){ MEM.delete(S.loc.name); load(S.loc).catch(()=>{}); }
   hid = 0; }); })();

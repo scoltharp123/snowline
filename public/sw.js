@@ -70,6 +70,9 @@ self.addEventListener("fetch", (e) => {
 
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "Snowline", body: e.data && e.data.text() }; }
+  // the app icon carries the inches until the app is opened (installed app; ignored where badges aren't supported)
+  const m = String(d.badge ?? ((d.title || "") + " " + (d.body || ""))).match(/(\d{1,2})\s*(″|"|in\b|inches)/);
+  if (m && /^powder/.test(d.tag || "") && !/^Test/.test(d.title || "") && self.navigator?.setAppBadge) { try { self.navigator.setAppBadge(+m[1]).catch(() => {}); } catch (_) {} }
   e.waitUntil(self.registration.showNotification(d.title || "Snowline", {
     body: d.body || "", icon: "/icon-192.png", badge: "/icon-192.png", tag: d.tag || "snowline", data: { url: d.url || "/" },
   }));
