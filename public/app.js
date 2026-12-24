@@ -3256,6 +3256,10 @@ document.addEventListener("click", e=>{
 // 1) Fresh when you come back: a Home Screen app can sit frozen in the background for hours. Returning after 15+ minutes
 //    reloads the forecast (and the snow countdown) on its own.
 try{ navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // cold start clears the icon badge too
+// the tab bar slims while you read down the forecast and comes back the moment you scroll up (or reach the end)
+(()=>{ let last = scrollY, raf = 0; addEventListener("scroll", () => { if(raf) return; raf = requestAnimationFrame(() => { raf = 0; const tb = document.getElementById("tabs"); if(!tb) return;
+  const y = scrollY, end = y + innerHeight >= document.documentElement.scrollHeight - 40;
+  if(y < 120 || end || y < last - 6) tb.classList.remove("mini"); else if(y > last + 6) tb.classList.add("mini"); last = y; }); }, {passive: true}); })();
 (()=>{ let hid = 0; document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState === "hidden"){ hid = Date.now(); return; }
   try{ if(!document.hidden) navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // opened: the icon badge has done its job

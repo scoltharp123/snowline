@@ -1515,6 +1515,16 @@ body.sm-on #rcptStrip{display:none}
 .acc-links #trustLine{width:100%}.acc-links #trustLine:empty{display:none}.acc-links .trust-top{margin:0;padding:0 0 10px;border-bottom:1px solid var(--line);width:100%}
 .dp-o{margin-top:8px;font-size:13px;color:var(--text)}.dp-o b{font-weight:600}
 .wk-rr{display:block;margin-top:3px;font:600 13px var(--font-text);color:var(--signal-warn)}.wk-rr svg{vertical-align:-2px;margin-right:3px}
+
+/* Liquid-glass tab bar (the floating, see-through bar iOS 26 and X now use): more glass, a capsule behind the
+   active tab, and it slims down while you scroll the forecast, coming back the moment you scroll up */
+.tabbar{background:linear-gradient(180deg,color-mix(in srgb,var(--surface-100) 80%,transparent),color-mix(in srgb,var(--surface-200) 76%,transparent))!important;backdrop-filter:saturate(1.8) blur(22px)!important;-webkit-backdrop-filter:saturate(1.8) blur(22px)!important;border:1px solid color-mix(in srgb,#fff 22%,transparent)!important;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 35%,transparent),0 12px 34px rgba(0,0,0,.28)!important;transition:transform .32s cubic-bezier(.2,.8,.2,1),left .32s cubic-bezier(.2,.8,.2,1),right .32s cubic-bezier(.2,.8,.2,1),padding .32s}
+.tabbar a{position:relative;border-radius:999px;transition:color .2s}.tabbar a.on::before{content:"";position:absolute;inset:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--glacier) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glacier) 18%,transparent);z-index:-1}
+.tabbar a span,.tabbar a{transition:font-size .25s,opacity .25s,min-height .3s,gap .3s}
+.tabbar.mini{left:24%!important;right:24%!important;padding:4px!important}.tabbar.mini a{min-height:38px;gap:0;font-size:0}.tabbar.mini a svg{width:21px;height:21px}
+@media (prefers-reduced-motion:reduce){.tabbar{transition:none}}
+[data-theme="dark"] .tabbar,html.dark .tabbar{border-color:rgba(255,255,255,.1)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 34px rgba(0,0,0,.5)!important}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) .tabbar{border-color:rgba(255,255,255,.1)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 34px rgba(0,0,0,.5)!important}}
 </style>
 </head>
 <body>
