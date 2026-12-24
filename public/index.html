@@ -1525,6 +1525,16 @@ body.sm-on #rcptStrip{display:none}
 @media (prefers-reduced-motion:reduce){.tabbar{transition:none}}
 [data-theme="dark"] .tabbar,html.dark .tabbar{border-color:rgba(255,255,255,.1)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 34px rgba(0,0,0,.5)!important}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) .tabbar{border-color:rgba(255,255,255,.1)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 34px rgba(0,0,0,.5)!important}}
+
+/* Felt, not seen: no lonely last words, numbers that don't jitter as they update, a little give under the finger,
+   and collapsed sections that open smoothly instead of snapping */
+h1,h2,h3,.card h2,.sm-live>span,.dp-h b,.verdict b,.wk li span,.v-main span b{text-wrap:balance}
+p,small,.wk li span,.dp-n>div,.dp-m,#sinceLine span,.sm-live small,.muted{text-wrap:pretty}
+.num,.t-v,.t-tot,.b3 b,.hst-pk,.sm-rdo,.rv-t,.upd-at,#sinceLine b,.dp-c b,.kv .v{font-variant-numeric:tabular-nums}
+@media (hover:none){.b3,.card summary,.grp>summary,.ss-l,.wk-drive,.cam,.acc-l,.sm-st,.dp-x,button.link,.hst-next{transition:transform .12s ease,opacity .12s ease}
+  .b3:active,.card summary:active,.grp>summary:active,.wk-drive:active,.cam:active,.acc-l:active,.hst-next:active{transform:scale(.975)}
+  .sm-st:active{transform:scale(.99)}button.link:active,.dp-x:active{opacity:.6}}
+@media (prefers-reduced-motion:reduce){details::details-content{transition:none}.b3:active,.card summary:active,.grp>summary:active{transform:none}}
 </style>
 </head>
 <body>
