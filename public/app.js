@@ -3281,7 +3281,8 @@ function pinFacts(name){ const r = store.get("fc:" + name, null); if(!r || Date.
 /* Storm moment: after a real dump (3″+ in 24 h), the first thing on screen is the number, counting up, with snow falling.
    Measured at the snow plot / nearby station when there is one; otherwise the models' last 24 h, labeled as such. */
 function stormHeroHTML(C){
-  const rO = resortObs(), ob0 = rO || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
+  // cross-check: a report of 0″ while the snow plot measured 3″+ is a report that hasn't caught up; show the measurement
+  const rO0 = resortObs(), pO = plotObs(), rO = rO0 && !(rO0.new24 < 0.5 && pO?.new24 >= 3)? rO0 : null, ob0 = rO || pO || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500) && isNum(ob0.new24)? ob0 : null;
   const v = ob? ob.new24 : C.past24; if(!isNum(v) || v < 3 || (ob && ob.disagree)) return "";
   const isPlot = !!ob && !rO && ob.name === "Bachelor's snow plot", K = extrasFor(S.loc).verify?.resort?.settle?.k;
   // the depth sensor counts how much the snowpack ROSE; fresh snow settles as it piles up, so what fell (the stake,
@@ -6115,7 +6116,10 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
     const LR = likelyRange(runs, tot) || [tot, tot], lo = LR[0], hi = LR[1], rS = ensScale(runs, tot);
     const base0 = at(X.blend, a), k90 = X.blend.findIndex((v,k) => k >= a && v - base0 >= (at(X.blend, b) - base0)*0.9), t90 = T[k90 < 0? b : k90], h90 = +t90.slice(11,13);
     const by = `${t90.slice(0,10)===todayStr()? "tonight" : dow(t90.slice(0,10))}${t90.slice(0,10)===todayStr()? "" : h90 < 6? " early morning" : h90 < 12? " morning" : h90 < 17? " afternoon" : " night"}`;
-    const startsTxt = aNow > 3? `${T[a].slice(0,10)===todayStr()? "Today" : dow(T[a].slice(0,10))} ${hl(+T[a].slice(11,13))} → ` : "by ";
+    // learned timing: if storms here keep starting N hours after the models say, say it N hours later (3+ storms, Bachelor area)
+    const tm = /Bachelor|Meissner|Elk Lake/.test(S.loc?.name||"")? extrasFor(S.loc).verify?.resort?.timing : null, tOff = tm?.n >= 3 && Math.abs(tm.off) >= 1 && aNow > 3? tm.off : 0;
+    const aT = Math.max(0, Math.min(T.length - 1, a + tOff));
+    const startsTxt = aNow > 3? `${T[aT].slice(0,10)===todayStr()? "Today" : dow(T[aT].slice(0,10))} ${hl(+T[aT].slice(11,13))} → ` : "by ";
     // chart: the storm's own running total (zero before it starts), with the spread between runs as a band
     const sTot = k => Math.max(0, at(X.blend, k) - base0), band = T.map((_,k) => { const r = X.members.map(m => at(m, k) - at(m, a)).filter(isNum).sort((x,y)=>x-y); return k < a || r.length < 5? [sTot(k), sTot(k)] : [Math.max(0, Math.min(sTot(k), r[Math.floor(r.length*.2)]*rS)), Math.max(sTot(k), r[Math.floor(r.length*.8)]*rS)]; });
     const W = 330, H = 40, top = Math.max(tot, hi, ...band.map(x=>x[1])), Y = v => 5 + (1 - v/top)*(H-10), Xp = k => (k/(T.length-1))*W;
@@ -6123,7 +6127,7 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
     const area = band.map((v,k) => `${k?"L":"M"}${Xp(k).toFixed(1)},${Y(v[1]).toFixed(1)}`).join("") + band.map((_,k) => k).reverse().map(k => `L${Xp(k).toFixed(1)},${Y(band[k][0]).toFixed(1)}`).join("") + "Z";
     const f = v => fxSnowFmt(v).replace(/"$/,"″"), lo2 = lo, hi2 = hi, rng = f(lo2) !== f(hi2)? `likely ${f(lo2).replace("″","")}–${f(hi2)}` : "models agree";
     // Storm tracker: a countdown to the first flakes, and how the forecast moved since you last looked
-    const arrIso = T[a], arrMs = Date.parse(arrIso + ":00Z") - S.data.offset*1000, key = "stTrack:" + S.loc.name, now = Date.now();
+    const arrIso = T[a], arrMs = Date.parse(arrIso + ":00Z") - S.data.offset*1000 + tOff*3600e3, key = "stTrack:" + S.loc.name, now = Date.now();
     let tr = store.get(key, []).filter(x => now - x.t < 5*86400e3 && isNum(x.v));
     if(tr.length && Math.abs(Date.parse(tr.at(-1).a + ":00Z") - Date.parse(arrIso + ":00Z")) > 36*3600e3) tr = [];   // a different storm now
     const prev = [...tr].reverse().find(x => now - x.t >= 45*60e3);

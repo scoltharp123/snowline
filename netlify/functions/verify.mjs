@@ -202,6 +202,18 @@ export default async (req) => {
           if (n >= 5 && sp >= 8) { const k = sr / sp; settle = { k: r2(clamp(1 + (k - 1) * Math.min(1, n / 12), 0.9, 1.6)), n, raw: r2(k) }; }
         } catch (e) {}
         const K = settle?.k || 1;
+        // Storm timing: when the models said the snow would start (logged every 3 h by lock-cron, 6–48 h ahead) vs when
+        // the snow plot actually started rising (a 0.5″ rise within 3 hours). The middle offset over 3+ storms becomes a
+        // correction the app applies to "Arrives in…": storms here that keep coming 2 hours late get said 2 hours late.
+        try { const preds = (await store("snowline-cache").get("start-preds", { type: "json" }).catch(() => null)) || [];
+          const H = k => Date.parse(k + ":00:00Z"), K2 = ms => new Date(ms).toISOString().slice(0, 13), nowK = new Date().toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" }).replace(" ", "T").slice(0, 13);
+          const sm = k => { const v = [-1, 0, 1].map(d => plotRaw[K2(H(k) + d * 3600e3)]).filter(Number.isFinite).sort((a, b) => a - b); return v.length? v[Math.floor(v.length / 2)] : null; };
+          const obsStart = s0 => { for (let h = -12; h <= 18; h++){ const k = K2(H(s0) + h * 3600e3), a = sm(k), b = sm(K2(H(k) + 3 * 3600e3)); if (a != null && b != null && b - a >= 0.5) return k; } return null; };
+          const ev = {}; for (const p of preds) { const lead = (H(p.s) - H(p.t)) / 3600e3; if (lead < 6 || lead > 48 || H(p.s) > H(nowK) - 18 * 3600e3) continue;
+            const o = obsStart(p.s); if (!o) continue; (ev[o] ||= []).push((H(o) - H(p.s)) / 3600e3); }
+          const offs = Object.values(ev).map(v => v.sort((a, b) => a - b)[Math.floor(v.length / 2)]).sort((a, b) => a - b);
+          if (offs.length >= 3) (resort ||= { name: "Mt. Bachelor" }).timing = { off: Math.max(-6, Math.min(6, Math.round(offs[Math.floor(offs.length / 2)]))), n: offs.length };
+        } catch (e) {}
         if (settle) (resort ||= { name: "Mt. Bachelor" }).settle = settle;
         for (const d of pk) { if (pd[d] >= 1) { if (!c2 || minus(d, 1) !== c2.days.at(-1)) { c2 && pr.push(c2); c2 = { days: [] }; } c2.days.push(d); } else if (c2) { pr.push(c2); c2 = null; } }
         if (c2) { c2.ongoing = minus(today, 0) === c2.days.at(-1); pr.push(c2); }

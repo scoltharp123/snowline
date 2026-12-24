@@ -24,6 +24,13 @@ export async function mergeBachelorLog(list) {
 // A 24-hour total always includes the overnight one. Bachelor's feed sometimes posts the overnight amount before its
 // computed 24-hour number catches up ("8″ overnight · 0″ 24 hr"): never let the smaller number stand.
 export function fix24(x) {
+  // physically impossible numbers (a typo or a feed glitch) are dropped rather than shown: no 24-hour total over 40″,
+  // no negative snow, no base over 400″. The other sources (snow plot, pillow) carry the morning instead.
+  try { const bad = v => v !== "" && v != null && (!Number.isFinite(+v) || +v < 0 || +v > 40);
+    if (bad(x?.overnight_amount)) x.overnight_amount = null; if (x?.computed && bad(x.computed["24_hour"])) x.computed = { ...x.computed, "24_hour": null };
+    if (x?.computed && ["48_hour", "7_day"].some(k => +x.computed[k] > 120 || +x.computed[k] < 0)) x.computed = { ...x.computed, "48_hour": null, "7_day": null };
+    const bd = +(x?.base_depth ?? x?.computed?.base); if (Number.isFinite(bd) && (bd < 0 || bd > 400)) { if ("base_depth" in x) x.base_depth = null; if (x.computed) x.computed = { ...x.computed, base: null }; }
+  } catch (e) {}
   try { const ov = +x?.overnight_amount, h = +x?.computed?.["24_hour"];
     if (x && x.overnight_amount !== "" && x.overnight_amount != null && Number.isFinite(ov) && (!Number.isFinite(h) || h < ov)) x.computed = { ...(x.computed || {}), "24_hour": ov };
   } catch (e) {} return x; }

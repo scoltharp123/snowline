@@ -79,6 +79,7 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  try { fetch("/api/opened?k=" + encodeURIComponent(e.notification.tag || "alert"), { keepalive: true }).catch(() => {}); } catch (_) {}   // which kinds of alerts people open (no id)
   const url = e.notification.data?.url || "/";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
     for (const w of ws) { if ("focus" in w) { w.navigate(url).catch(() => {}); return w.focus(); } }
