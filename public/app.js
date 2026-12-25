@@ -1028,7 +1028,9 @@ ${S.glanceHTML || ""}<div id="rnTrend"></div><div id="rnLive"></div>
     ${(()=>{ const more = [
       `${(()=>{ const an = aspectNote(C, todayStr()) || aspectNote(C, dateAdd(todayStr(),1)); return an? `<div class="full"><div class="l">${byMode("Slopes","Sun vs. shade")} ${aspectNote(C, todayStr())? "today":"tomorrow"}</div><div class="v">${ico(ICONS.sun)} ${an.line}</div></div>` : ""; })()}`,
       `${!isAlp()? (()=>{ const k = fromKit(c, now); return k && (k.glide||k.kick)? `<div class="full"><div class="l">From your wax box</div><div class="v">${ico(ICONS.tool)} ${[k.glide?.name, k.kick?.name].filter(Boolean).join(" + ")}</div></div>` : ""; })() : ""}`,
-      `${!isAlp()? (()=>{ const sg = waxSuggest(c, now); return sg?.text? `<div class="full"><div class="l">Your wax log</div><div class="v">${ico(ICONS.spark)} ${sg.text}</div></div>` : ""; })() : ""}`].join("").trim(); return more? `<details class="more-today"><summary>More for today</summary><div class="kv">${more}</div></details>` : ""; })()}`; loadLiveStn();
+      `${!isAlp()? (()=>{ const sg = waxSuggest(c, now); return sg?.text? `<div class="full"><div class="l">Your wax log</div><div class="v">${ico(ICONS.spark)} ${sg.text}</div></div>` : ""; })() : ""}`].join("").trim(); return more? `<details class="more-today"><summary>More for today</summary><div class="kv">${more}</div></details>` : ""; })()}`;
+  { const dh = (() => { try{ return driveHTML(); }catch(e){ return ""; } })(); if(dh){ const mt = el.querySelector(".more-today"); mt? mt.insertAdjacentHTML("beforebegin", dh) : el.insertAdjacentHTML("beforeend", dh); } }   // the drive up: right now, not the week
+  loadLiveStn();
 }
 
 /* ---------- Hourly strip ---------- */
@@ -1374,7 +1376,7 @@ function roadRestr(L){
       const st = (r?.stations || []).find(x => x.restriction), v = st? {txt: st.restriction, at: st.name} : null;
       const was = JSON.stringify(S.roadR[k]?.v ?? null); S.roadR[k] = {t: Date.now(), v};
       if(JSON.stringify(v) !== was && S.loc?.name === k){ const el = document.querySelector(".wk-drive"), html = (() => { try{ return driveHTML(); }catch(e){ return ""; } })();
-        if(el) el.outerHTML = html || ""; else if(html) document.querySelector("#snowCard .wk")?.insertAdjacentHTML("beforeend", html); }
+        if(el) el.outerHTML = html || ""; else if(html){ const mt = document.querySelector("#nowCard .more-today"); mt? mt.insertAdjacentHTML("beforebegin", html) : document.querySelector("#nowCard")?.insertAdjacentHTML("beforeend", html); } }
     }).catch(() => {}); }
   return S.roadR[k]?.v || null;
 }
@@ -1480,7 +1482,7 @@ function weekHTML(C, SIM){
     const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
     const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
     return ""; })();   // the week sentence already says how sure ("models agree" / "models split")
-  return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul>${afdLine}${(()=>{ try{ return driveHTML(); }catch(e){ return ""; } })()}</div>`;
+  return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul></div>`;   /* the NWS forecasters line lives in Details; the road line in Right Now */
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
