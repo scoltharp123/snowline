@@ -1595,6 +1595,35 @@ h1,h2,h3,.num,.now .lab,details.sec>summary .ttl,.ss-h h2,.card h2{font-family:v
 .wk-dt{display:block;margin-top:4px;font-size:13px;line-height:1.4;color:var(--mute)}
 .wk-bend{display:inline-block;font-style:normal;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;color:var(--glacier);background:color-mix(in srgb,var(--glacier) 14%,transparent);vertical-align:1px}
 .wk li.wk-dry>b,.wk li.wk-dry .wk-hd{color:var(--mute);font-weight:500}
+/* ── Mac pass: depth, motion, provenance chips, skeletons ── */
+/* cards: a hairline top highlight in dark (light from above), soft paper shadow in light, like macOS */
+#app>.card,#view-forecast>.card,main .card:not(.grp .card):not(details .card){box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 1px 0 rgba(0,0,0,.25)}
+[data-theme="light"] #app>.card,[data-theme="light"] #view-forecast>.card,[data-theme="light"] main .card:not(.grp .card):not(details .card){border-color:rgba(16,24,40,.06);box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px -8px rgba(16,24,40,.08)}
+/* sheets rise from the bottom on the iOS spring, backdrop blurs */
+.sheet{transition:opacity .28s ease,backdrop-filter .28s ease;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+.sheet.on{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet-b{transform:translateY(100%);transition:transform .46s cubic-bezier(.32,.72,0,1)}
+.sheet.on .sheet-b{transform:none}
+/* details open with a soft fade-down */
+main details[open]>:not(summary){animation:mac-in .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes mac-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* provenance is a tag, not an underline */
+.ss-l .u{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:999px;text-decoration:none!important;font-size:10.5px;font-weight:600;letter-spacing:.01em;color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+.ss-l .u.meas{color:var(--good);background:color-mix(in srgb,var(--good) 15%,transparent)}
+.ss-l .u.dis{color:var(--text-2);background:color-mix(in srgb,var(--text) 8%,transparent)}
+
+/* chart key on one line */
+#app .qkey{flex-direction:row!important;flex-wrap:wrap;justify-content:center;gap:4px 14px}
+#app .qkey .qk-i{gap:10px!important}
+/* skeletons instead of words and spinners while things load */
+.skel{display:inline-block;height:.9em;width:4.2em;border-radius:6px;vertical-align:-1px;background:linear-gradient(90deg,color-mix(in srgb,var(--text) 7%,transparent) 0%,color-mix(in srgb,var(--text) 14%,transparent) 50%,color-mix(in srgb,var(--text) 7%,transparent) 100%);background-size:200% 100%;animation:skel 1.3s ease-in-out infinite}
+.skel.lg{height:1.25em;width:2.2em;margin-right:6px}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+.np-ph{background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--text) 5%,transparent) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.6s ease-in-out infinite}
+.np-ph .spin{display:none}
+/* keyboard focus: the macOS ring */
+:focus-visible{outline:3px solid color-mix(in srgb,var(--glacier) 55%,transparent)!important;outline-offset:2px;border-radius:8px}
+@media (prefers-reduced-motion: reduce){.skel,.np-ph{animation:none}.sheet-b{transition:none}main details[open]>:not(summary){animation:none}}
 </style>
 </head>
 <body>
