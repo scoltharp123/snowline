@@ -1535,6 +1535,17 @@ p,small,.wk li span,.dp-n>div,.dp-m,#sinceLine span,.sm-live small,.muted{text-w
   .b3:active,.card summary:active,.grp>summary:active,.wk-drive:active,.cam:active,.acc-l:active,.hst-next:active{transform:scale(.975)}
   .sm-st:active{transform:scale(.99)}button.link:active,.dp-x:active{opacity:.6}}
 @media (prefers-reduced-motion:reduce){details::details-content{transition:none}.b3:active,.card summary:active,.grp>summary:active{transform:none}}
+
+/* a moved number on a spot card: a quick lift and a "+2″" that floats away */
+.b3{position:relative}.b3-s.bump{animation:b3bump 1.2s cubic-bezier(.2,.8,.2,1)}@keyframes b3bump{0%{transform:scale(1)}18%{transform:scale(1.16);color:var(--glacier)}100%{transform:scale(1)}}
+.b3-s{display:inline-block;transform-origin:left center}
+.b3-tick{position:absolute;right:6px;top:6px;font:700 10.5px var(--font-text);font-style:normal;padding:2px 6px;border-radius:999px;animation:b3tick 2.6s ease forwards;pointer-events:none}
+.b3-tick.up{color:var(--glacier);background:color-mix(in srgb,var(--glacier) 14%,transparent)}.b3-tick.dn{color:var(--text-2);background:color-mix(in srgb,var(--text) 8%,transparent)}
+@keyframes b3tick{0%{opacity:0;transform:translateY(4px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+/* pull to refresh */
+#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;z-index:60;transform:translate(-50%,-40px);opacity:0;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--surface-100);box-shadow:0 6px 20px rgba(0,0,0,.18);font:600 13px var(--font-text);color:var(--text);pointer-events:none;transition:opacity .2s}
+#ptr .ptr-f{color:var(--glacier);font-size:16px;display:inline-block}#ptr.busy .ptr-f{animation:ptrspin 1s linear infinite}@keyframes ptrspin{to{transform:rotate(360deg)}}
+#ptr:not(.on){transition:opacity .25s,transform .25s}#ptr .ptr-t:empty{display:none}
 </style>
 </head>
 <body>

@@ -3256,6 +3256,20 @@ document.addEventListener("click", e=>{
 // 1) Fresh when you come back: a Home Screen app can sit frozen in the background for hours. Returning after 15+ minutes
 //    reloads the forecast (and the snow countdown) on its own.
 try{ navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // cold start clears the icon badge too
+// Pull down at the top to refresh (installed app only, where there's no browser pull-to-refresh): a snowflake that
+// turns as you pull, then "Up to date" with the time. The daily storm-checker's ritual, made satisfying.
+(()=>{ const sa = matchMedia("(display-mode: standalone)").matches || navigator.standalone; if(!sa) return;
+  const ind = document.createElement("div"); ind.id = "ptr"; ind.innerHTML = `<span class="ptr-f">❄\uFE0E</span><span class="ptr-t"></span>`; document.body.appendChild(ind);
+  let y0 = null, dy = 0, busy = false; const T = ind.querySelector(".ptr-t"), F = ind.querySelector(".ptr-f");
+  addEventListener("touchstart", e => { if(busy || scrollY > 0 || (S.view||"forecast") !== "forecast" || e.target.closest(".sheet,.dp,.npl,.leaflet-container,input,select")) return; y0 = e.touches[0].clientY; dy = 0; }, {passive: true});
+  addEventListener("touchmove", e => { if(y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if(scrollY > 0){ y0 = null; ind.classList.remove("on"); return; }
+    const k = Math.min(1, dy / 80); ind.style.transform = `translate(-50%, ${Math.min(70, dy*0.55) - 40}px)`; ind.style.opacity = k; F.style.transform = `rotate(${dy*2}deg)`; ind.classList.add("on"); T.textContent = dy > 80? "Release to refresh" : ""; }, {passive: true});
+  addEventListener("touchend", () => { if(y0 == null) return; y0 = null;
+    if(dy <= 80 || !S.loc){ ind.classList.remove("on"); ind.style.opacity = 0; return; }
+    busy = true; ind.classList.add("busy"); T.textContent = "Updating"; ind.style.transform = "translate(-50%, 18px)";
+    MEM.delete(S.loc.name); Promise.resolve(load(S.loc)).catch(()=>{}).finally(() => { ind.classList.remove("busy"); T.textContent = `Up to date · ${new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" ","").toLowerCase()}`;
+      setTimeout(() => { ind.classList.remove("on"); ind.style.opacity = 0; ind.style.transform = "translate(-50%, -40px)"; busy = false; }, 1400); }); });
+})();
 // the tab bar slims while you read down the forecast and comes back the moment you scroll up (or reach the end)
 (()=>{ let last = scrollY, raf = 0; addEventListener("scroll", () => { if(raf) return; raf = requestAnimationFrame(() => { raf = 0; const tb = document.getElementById("tabs"); if(!tb) return;
   const y = scrollY, end = y + innerHeight >= document.documentElement.scrollHeight - 40;
@@ -3338,12 +3352,18 @@ function favRowRender(){
     // a small dot when this spot's number moved 2″+ since you last opened it (same "by" day, so it's a real change)
     const by = b3By(), sk = "seen:" + f.name, seen = store.get(sk, null); if(on && x) store.set(sk, {v: +x.snow3.toFixed(1), by});
     const moved = !on && x && seen && seen.by === by && Math.abs(x.snow3 - seen.v) >= 2;
-    return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}" aria-label="${esc(dispName(f.name))}${moved? " · changed since you looked" : ""}">${moved? `<i class="b3-dot"></i>` : ""}
+    return `<button class="b3${on? " on" : ""}" data-fav="${esc(f.name)}"${x? ` data-v="${(+x.snow3).toFixed(1)}"` : ""} aria-label="${esc(dispName(f.name))}${moved? " · changed since you looked" : ""}">${moved? `<i class="b3-dot"></i>` : ""}
       <span class="b3-n">${BIG3_SHORT[f.name] || esc(dispName(f.name))}</span>
       <span class="b3-r"><span class="b3-s${x && x.snow3 >= 0.5? " sn" : ""}">${x? (x.snow3 >= 0.5? `${fmtSnow(x.snow3, 0)} <small>by ${b3By()}</small>` : `<small>Dry thru ${b3By()}</small>`) : `<small>updating</small>`}</span></span>
       </button>`; };
   const chip = f => { const x = pinFacts(f.name); return `<button data-fav="${esc(f.name)}" class="${f.name===S.loc?.name? "on" : ""}">${esc(dispName(f.name))}${x && x.snow3 >= 0.5? `<i class="fv-s${x.snow3 >= 6? " big" : ""}">${fmtSnow(x.snow3, 0)}</i>` : ""}</button>`; };
+  // remember each card's number, so a refresh that moves it can show the move (the little "+2″" tick)
+  const prevN = {}; el.querySelectorAll(".b3[data-fav]").forEach(b => { const v = b.dataset.v; if(v != null) prevN[b.dataset.fav] = +v; });
   el.innerHTML = `<div class="b3-row">${big.map(card).join("")}${P.filter(f=>!BIG3.includes(f.name)).map(card).join("")}<button class="b3 b3-add" data-add aria-label="Find or add a spot"><span class="b3-n">More spots</span><span class="b3-r"><span class="b3-s">${ico(ICONS.map || ICONS.search, 18)}</span></span></button></div>${`<div class="b3-more" hidden>`}`;
+  el.querySelectorAll(".b3[data-fav]").forEach(b => { const was = prevN[b.dataset.fav], v = +b.dataset.v; if(!isNum(was) || !isNum(v)) return;
+    const d = fxIn(v) - fxIn(was); if(Math.abs(d) < (imp()? 1 : 2.5) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const sn = b.querySelector(".b3-s"); sn?.classList.add("bump"); b.insertAdjacentHTML("beforeend", `<i class="b3-tick ${d > 0? "up" : "dn"}">${d > 0? "+" : "−"}${fmtSnow(Math.abs(v - was), 0).replace('"', "″")}</i>`);
+    setTimeout(() => { sn?.classList.remove("bump"); b.querySelector(".b3-tick")?.remove(); }, 2600); });
   el.querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{ const f = P.find(x=>x.name===b.dataset.fav); if(f && f.name !== S.loc?.name){ keepPlace(() => load(f)); } });
   el.querySelector("[data-add]")?.addEventListener("click", () => $("#ltBtn")?.click());
   try{ localStorage.setItem("snowline_favrowHTML", el.innerHTML.replace(/ on"/g, '"')); }catch(e){}   // so the next open can show the row before the app loads
