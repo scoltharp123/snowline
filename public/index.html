@@ -1554,6 +1554,30 @@ p,small,.wk li span,.dp-n>div,.dp-m,#sinceLine span,.sm-live small,.muted{text-w
 .storm-h.boom .sh-v{animation:shGlow 2.2s ease}@keyframes shGlow{0%,100%{text-shadow:none}30%{text-shadow:0 0 24px rgba(190,225,255,.9)}}
 @media (prefers-reduced-motion:reduce){.sh-burst{display:none}}
 #sinceLine{flex-wrap:nowrap;overflow:hidden;white-space:nowrap;font-size:12.5px;margin:4px 16px 0}#sinceLine>span:last-child{overflow:hidden;text-overflow:ellipsis}#ltStatus:empty{display:none}
+
+/* ===== Apple pass =====
+   One type family (the system's own: SF Pro on Apple devices), one size scale, one card shape and spacing, a large
+   title that settles into the bar as you scroll, and sheets that swipe down to close. */
+:root{--font-text:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;--font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,system-ui,sans-serif;--r-card:20px;--r-inner:14px}
+html,body{font-family:var(--font-text);letter-spacing:-.01em}
+h1,h2,h3,.num,.now .lab,details.sec>summary .ttl,.ss-h h2,.card h2{font-family:var(--font-display);letter-spacing:-.022em}
+.card h2,.grp>summary .g-t,details.sec>summary .ttl{font-size:20px;font-weight:700}
+.num{font-weight:700;letter-spacing:-.03em}
+.card{border-radius:var(--r-card)!important;padding:18px!important;margin:0 0 14px!important}
+.dp,.hst-next,.lv-box,.rc,.v-sub,.al-grp,.acc-links .acc-l{border-radius:var(--r-inner)}
+/* large title: big at the top, settles to a bar-size title once you scroll */
+#top .locbtn b{font-family:var(--font-display);font-size:28px;font-weight:800;letter-spacing:-.025em;line-height:1.1;transition:font-size .22s cubic-bezier(.2,.8,.2,1)}
+#top .locbtn small{transition:opacity .18s,max-height .22s;max-height:20px}
+#top.scrolled .locbtn b{font-size:18px;font-weight:700}#top.scrolled .locbtn small{opacity:0;max-height:0}
+#top.scrolled .locbtn img{width:26px;height:26px}#top .locbtn img{transition:width .22s,height .22s}
+#top.scrolled{backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px);background:color-mix(in srgb,var(--bg) 72%,transparent)}
+/* sheets: rounder, with the grabber, and they follow your finger down */
+.sheet-b{border-radius:22px 22px 0 0!important}.grab{background:color-mix(in srgb,var(--text) 22%,transparent)!important;width:38px!important;height:5px!important}
+.sheet-b.drag{transition:none!important}
+/* one quiet share button on the storm card (for the group text) */
+.sm-sh{margin-left:8px;width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;color:var(--glacier);background:color-mix(in srgb,var(--glacier) 10%,transparent);flex:none;cursor:pointer}
+.sm-sh svg{width:16px;height:16px}
+.lt-sub .num{font-weight:600;letter-spacing:-.01em}.lt-sub{gap:7px!important}.lt-sub .elv button,.lt-sub>:first-child button{padding-left:7px!important;padding-right:7px!important}.lt-sub>*{margin-left:0!important;margin-right:0!important}
 </style>
 </head>
 <body>

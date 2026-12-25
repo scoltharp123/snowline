@@ -765,7 +765,7 @@ function render(){
     <div class="disc clamp" id="disc"></div><button class="link" id="discMore">Read the full forecast</button></section>`}<section class="card acc-links"><div id="trustLine"></div><a class="acc-l" href="/accuracy">How accurate is Snowline? <em>›</em></a><button class="acc-l" type="button" onclick="openFX('tot')">All model charts <em>›</em></button></section>`)}
   ${SECTIONS.filter(s=>(!s.nordic || !isAlp()) && !(s.id==="avy" && (S.mode==="skate" || S.mode==="classic"))).map(s=>`<details class="sec" data-sec="${s.id}" ${S.open.has(s.id)?"open":""}><summary><span class="ttl">${s.title}</span><span class="sv" id="sv-${s.id}">${sv[s.id]||""}</span></summary><div class="sec-b" id="sb-${s.id}"></div></details>`).join("")}
   </details>
-  <div class="promise"><b>Free · no ads · no account</b> · <a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Tip ☕</a></div>
+  <div class="promise"><b>Free · no ads · no account</b> · <a class="tip-l" href="https://venmo.com/u/snowlineforecast" target="_blank" rel="noopener">Tip</a></div>
   <div class="foot-l">Updated ${D.fetched.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · <a href="#" id="aboutLink">How it works</a> · <button class="link fb-link" id="fbOpen">Tell us</button></div>`;
 
   if(fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches){ const A = $("#app"); A.classList.remove("fresh"); void A.offsetWidth; A.classList.add("fresh"); clearTimeout(window.__frT); window.__frT = setTimeout(() => A.classList.remove("fresh"), 900); }
@@ -974,7 +974,7 @@ async function loadBachLive(L0){
     $("#rnLive").innerHTML = `<div class="lv"><details class="lv-f"${lvOpen()}><summary class="lv-h"><span class="np-live"></span><b>Live on the mountain</b><small${inversionNow()? ' class="lv-inv"' : ""}>${inversionNow()? inversionTxt(inversionNow()) : t0? "as of " + t0.toLocaleTimeString([], {hour:"numeric", minute: t0.getMinutes()? "2-digit" : undefined}) : "Mt. Bachelor"}</small></summary>
       ${L.map(x => { const big = isNum(x.g) && x.g >= 64; return `<div class="lv-r${big? " lv-hot" : ""}"><span>${esc(x.name)}${isNum(x.depthIn) && P && P.new24 >= 1? ` <small>${fmtSnow(x.depthIn, 0)} deep</small>` : ""}</span><b class="num">${fmtT(x.tC)}</b><span class="num">${isNum(x.depthIn) && !isNum(x.w)? (P && P.new24 >= 1? `+${fmtSnow(P.new24, 0)} <small>in 24 hr</small>` : `${fmtSnow(x.depthIn, 0)} <small>deep</small>`) : isNum(x.w)? `${isNum(x.dir)? `<i class="arr" style="transform:rotate(${x.dir+180}deg)">↑</i>` : ""}${fmtWind(x.w)}${isNum(x.g)? `<small> g${fmtWind(x.g)}</small>` : ""} <small>${windU()}</small>` : "—"}</span></div>`; }).join("")}
       ${pillowRow(o.j)}</details>
-      ${P && P.new3 >= 1? `<div class="lv-n lv-sn">❄️ Snow plot up ${fmtSnow(P.new3, 0)} in the last 3 hours. Piling up.</div>` : ""}
+      ${P && P.new3 >= 1? `<div class="lv-n lv-sn">${ico(ICONS.snow,14)} Snow plot up ${fmtSnow(P.new3, 0)} in the last 3 hours. Piling up.</div>` : ""}
       ${(g => g? `<div class="lv-n">${ico(ICONS.wind)} Gusts to ${fmtWind(g.g)} ${windU()} at ${esc(g.name)}: wind holds are likely on upper lifts (estimate). <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Lift status ›</a></div>` : "")(L.filter(x => isNum(x.g) && x.g >= 64).sort((a,b)=>b.g-a.g)[0])}</div>`; lvWire();
     return true;
   }catch(e){ return false; }
@@ -2605,7 +2605,7 @@ const IC = {
 const stepHTML = steps => `<ol class="ig">${steps.map(([ic, html], i)=>`<li><span class="ig-n">${i+1}</span><span class="ig-ic">${ic}</span><span class="ig-t">${html}</span></li>`).join("")}</ol>`;
 
 function installGuideHTML(){
-  if(APP.standalone) return `<div class="ig-done">✅ Snowline is already on your Home Screen. You're opening it like an app right now.</div>`;
+  if(APP.standalone) return `<div class="ig-done">${ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>',16)} Snowline is already on your Home Screen. You're opening it like an app right now.</div>`;
   const why = `<p class="muted" style="margin:0 0 16px">It opens full screen like a regular app, starts faster, works with weak signal, and${APP.ios? " is needed on iPhone for" : " can send"} snow alerts on your lock screen. Free, nothing to download from the App Store.</p>`;
   if(APP.inApp) return why + `<div class="callout rain" style="margin-bottom:12px">You're in another app's built-in browser, which can't add to the Home Screen. Open Snowline in ${APP.ios? "Safari" : "Chrome"} first:</div>`
     + stepHTML([[IC.dots, `Tap the <b>•••</b> menu (usually top right).`], [ico('<path d="M7 17 17 7M9 7h8v8"/>',20), `Choose <b>Open in ${APP.ios? "Safari" : "browser"}</b>.`], [IC.home, `Then tap <b>Settings ⚙︎ › Add to Home Screen</b> in Snowline for the last steps.`]])
@@ -3081,7 +3081,7 @@ function measuredBurst(){
   const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - (S.ctx?.e||0)*FT) <= 1500)? ob0 : null;
   if(!ob || ob.disagree || !isNum(ob.new24) || ob.new24 < (imp()? 6 : 6)) return;            // measured, not forecast: 6″+ in 24 h
   const key = `pb|${S.loc.name}|${todayStr()}`; if(store.get(key)) return; store.set(key, 1);
-  setTimeout(()=>{ toast(`❄️ ${fmtSnow(ob.new24, 0).replace('"',"″")} fresh at ${/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor"} · measured`);
+  setTimeout(()=>{ toast(`${fmtSnow(ob.new24, 0).replace('"',"″")} fresh at ${/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor"} · measured`);
     if(reduceMotion()) return; fallSet(1.2, 0, 270); setTimeout(()=>fallFromForecast(), 3200); }, 700);
 }
 
@@ -3269,6 +3269,13 @@ try{ navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // cold start clea
     busy = true; ind.classList.add("busy"); T.textContent = "Updating"; ind.style.transform = "translate(-50%, 18px)";
     MEM.delete(S.loc.name); Promise.resolve(load(S.loc)).catch(()=>{}).finally(() => { ind.classList.remove("busy"); T.textContent = `Up to date · ${new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(" ","").toLowerCase()}`;
       setTimeout(() => { ind.classList.remove("on"); ind.style.opacity = 0; ind.style.transform = "translate(-50%, -40px)"; busy = false; }, 1400); }); });
+})();
+// sheets swipe down to close: drag from the top of any sheet (when it's scrolled to the top) and let go past 90px
+(()=>{ let sh = null, y0 = 0, dy = 0;
+  addEventListener("touchstart", e => { const b = e.target.closest(".sheet.on .sheet-b"); if(!b || b.scrollTop > 0 || e.target.closest("input,textarea,select,.leaflet-container,canvas,[data-noswipe]")) return; sh = b; y0 = e.touches[0].clientY; dy = 0; }, {passive: true});
+  addEventListener("touchmove", e => { if(!sh) return; dy = e.touches[0].clientY - y0; if(dy <= 0 || sh.scrollTop > 0){ if(dy < -4){ sh.style.transform = ""; sh = null; } return; } sh.classList.add("drag"); sh.style.transform = `translateY(${dy*0.85}px)`; }, {passive: true});
+  addEventListener("touchend", () => { if(!sh) return; const b = sh, id = b.closest(".sheet")?.id; sh = null; b.classList.remove("drag"); b.style.transform = "";
+    if(dy > 90 && id){ try{ navigator.vibrate?.(5); }catch(_){} closeSheet(id); } });
 })();
 // the tab bar slims while you read down the forecast and comes back the moment you scroll up (or reach the end)
 (()=>{ let last = scrollY, raf = 0; addEventListener("scroll", () => { if(raf) return; raf = requestAnimationFrame(() => { raf = 0; const tb = document.getElementById("tabs"); if(!tb) return;
@@ -6221,7 +6228,7 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
     { const sc = $("#snowCard"), home = $("#stormMiniHome");
       if(liveH && sc && el.nextElementSibling !== sc) sc.before(el); else if(!liveH && home && home.nextElementSibling !== el) home.after(el); }
     document.body.classList.toggle("sm-on", !!liveH);   // Storm Live already leads with the snow plot number: the big hero would say it twice
-    el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}</div>
+    el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}<span class="sm-sh" id="smShare" role="button" tabindex="0" aria-label="Share this storm">${ico('<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',16)}</span></div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
 ${flakes}
       ${liveH? `<div class="sm-lr sm-lr2">${grew || look || (facts.find(f => f.includes('class="wet"'))? `<span class="sm-lk st">Some rain mixed in</span>` : "")}<span class="sm-rl" id="smRad" role="link" tabindex="0">Radar ›</span></div>`
@@ -6232,6 +6239,7 @@ ${flakes}
     // radar sits in the card's chip row, a quiet link of its own (the rest of the card opens the storm chart)
     const rb = $("#smRad"); if(rb){ const go = e => { e.stopPropagation(); e.preventDefault(); radarView(); }; rb.onclick = go; rb.onkeydown = e => { if(e.key === "Enter" || e.key === " ") go(e); }; }
     S.smScrub = {T, cum: T.map((_, k) => sTot(k)), f};
+    $("#smShare")?.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); openShareSheet(); });   // the storm, as a picture for the group text
     $("#smOpen").onclick = e => { if(S.smScrubbed){ S.smScrubbed = false; e.preventDefault(); return; } S.fxDays = 5; openFX("tot"); };
     smScrubWire();
     clearInterval(window.__smT); if(cd) window.__smT = setInterval(() => { const n = $("#smCD"); if(!n){ clearInterval(window.__smT); return; } const c = cdTxt(); if(c) n.textContent = c; }, 30e3);
