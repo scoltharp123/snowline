@@ -22,7 +22,7 @@ function describe(sp, snap) {
   const snow = tot >= 0.5 ? `${inch(tot)} next 3 days` : "dry next 3 days";
   const storm = snap.storm ? `storm ${String(snap.storm).replace(/"/g, "″")}` : "";
   const parts = sp.nordic
-    ? [snap.wax ? `Glide wax: ${snap.wax}` : "", snap.win ? `best ${snap.win} today` : "", storm || snow]
+    ? [snap.wax ? `Glide wax: ${snap.wax}` : "", snap.win ? `likely best ${snap.win} today` : "", storm || snow]
     : [storm || snow, v[0] >= 0.5 ? `${inch(v[0])} today` : ""];
   const t = parts.filter(Boolean).join(" · "); return t[0].toUpperCase() + t.slice(1) + " · forecast estimates";
 }

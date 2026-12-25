@@ -1638,6 +1638,12 @@ body[data-mode="classic"] #mapLayers [data-l="lySlope"],body[data-mode="classic"
 .hr-why{display:block;margin-top:2px;font-size:11px;line-height:1.25;color:var(--text-3);white-space:nowrap}
 /* bright snow glare: a touch more contrast for the quiet grays in light mode */
 [data-theme="light"]{--text-2:#3c4754;--text-3:#5a6575}
+/* ── Excellence round ── */
+/* the day's answer and Right Now read as one block: what today looks like, then the hour you're in */
+.today-blk>.answer{margin:0}
+.today-blk>.answer .verdict{border-radius:var(--r-card) var(--r-card) 0 0!important;border-bottom:0!important;margin:0!important}
+.today-blk>.answer+#nowCard{margin:0;border-radius:0 0 var(--r-card) var(--r-card)!important;border-top:1px solid var(--line)!important;box-shadow:none}
+.rn-src{font-size:12px}
 </style>
 </head>
 <body>

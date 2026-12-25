@@ -688,7 +688,7 @@ function render(){
       const head0 = wet? `Rain at ${fmtEl(e)}` : gale? `Windy ${who.toLowerCase()}` : daySky(C, d);
       // after 3pm the card is about tomorrow: say it in the headline ("Tomorrow · partly sunny"), not in small print
       const head = who === "Tomorrow" && !/tomorrow/i.test(head0)? `Tomorrow · ${head0.charAt(0).toLowerCase() + head0.slice(1)}` : head0;
-      const facts = [`best ${when}`, gale? `gusts to ${fmtWind(gust)} ${windU()}` : "", hi!=null? `high ${fmtT(hi)}` : ""].filter(Boolean);
+      const facts = [`likely best ${when}`, gale? `gusts to ${fmtWind(gust)} ${windU()}` : "", hi!=null? `high ${fmtT(hi)}` : ""].filter(Boolean);
       const why = facts.join(" · ");
       if(wet) callouts = callouts.filter(c => !c.includes('class="callout rain"'));   // the headline already says rain
       verdict = `<div class="verdict v-info"><a class="v-pic" id="vPic" hidden target="_blank" rel="noopener"></a><div class="v-main"><i></i><span><b>${esc(head)}</b><em>${why}</em></span></div><div id="ncStrip"></div>${S.mode!=="bc"? qStripHTML(C, SIM) : ""}${S.mode!=="bc"? `<div id="grLine"></div>` : ""}</div>`; }
@@ -738,12 +738,11 @@ function render(){
   </section>
   ${verdict? "" : `<div id="ncStrip"></div>`}
   <i id="stormMiniHome" hidden></i><div id="stormMini"></div>
-  ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card stake-top" id="stakeCard"></section>`:""}
-  ${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}
-  ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
-  <div class="today-blk">${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
+  <div class="today-blk">${verdict? `<div class="answer">${(()=>{ let nb = ""; try{ nb = nordicBriefHTML(C); }catch(err){} return nb? verdict.replace(/<\/div>$/, nb + "</div>") : verdict; })()}</div>` : ""}${(()=>{ const notes = (verdict? [] : callouts).slice(0,2).map(h=>{ const m = h.match(/^<div class="callout ?([a-z]*)">/); return m? `<div class="v-note ${m[1]}">`+h.slice(m[0].length).replace(/^\s*(\S+?)\s+/, '<span class="vn-i">$1</span>') : h; });
      return verdict? "" : callouts.slice(0,1).join(""); })()}<section class="card" id="nowCard"></section></div>
+  ${groomTop()? `<section class="card gr-top" id="groomCard" hidden></section>` : ""}
+  ${S.loc && RESORT_CAMS[S.loc.name]?.some(c=>c.id==="mtb-14")? `<section class="card stake-top" id="stakeCard"></section>`:""}
   <div id="rcptStrip"></div>
   ${a2hsHTML()}
   ${S.loc?.name==="Meissner Nordic (Bend), OR"? `<section class="card" id="mxCard"><div class="loading"><div class="spin"></div>Checking Meissner's weather stations…</div></section>` : ""}
@@ -1016,7 +1015,7 @@ function renderRightNow(C, SIM, e){
   const hr = +C.time[C.nowIdx].slice(11,13), sc = scoreOf(now);
   const t = todayStr(); const ts = daySummary(C,SIM,t) || daySummary(C,SIM,dateAdd(t,1)); const tsDay = daySummary(C,SIM,t)? "today" : "tomorrow";
   const lh = liftHold(c.RW, c.G); const W = !isAlp() ? wax(now, c) : null;
-  el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2></div>
+  el.innerHTML = `<div class="card-h" style="margin-bottom:8px"><h2>Right Now</h2><span class="muted rn-src">forecast for this hour</span></div>
     <div class="rn">
       <div class="rn-a">${wxIcon(c, hr, 34)}<div><div class="rn-t num">${fmtT(c.Te)}<small>${imp()?"F":"C"}</small></div><div class="muted">${SKY_TEXT[skyKind(c)]}</div><div class="muted">Feels like ${fmtT(now.feels)}</div></div></div>
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}</div></div>
@@ -1140,7 +1139,7 @@ function renderDayDetail(C, SIM, el){
     <div><div class="l">Quality</div><div class="v">${ratio? `${ratio>=15?"Light & fluffy":ratio>=11?"Average":"Heavy & dense"} <small class="muted">${Math.round(ratio)}:1</small>${tipI("ratio")}` : "—"}</div></div>
     <div><div class="l">Max gust</div><div class="v">${fmtWind(cd.gmax)} ${windU()}</div></div>
     ${S.mode==="alpine"? (closedOn(d)? "" : `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span></div></div>`) : S.mode==="bc"? `<div><div class="l">Snow level</div><div class="v">${fmtEl(c.sl)}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${w?speedColor(w.speed):""}">${w? w.speed : "—"}</div></div>`}
-    ${x? `<div class="full"><div class="l">Best window</div><div class="v"><b>${hl(x.best.from)}–${hl(x.best.to)}</b> · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
+    ${x? `<div class="full"><div class="l">Likely best window · forecast</div><div class="v"><b>${hl(x.best.from)}–${hl(x.best.to)}</b> · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
     ${(()=>{ const wet = (cd.day + cd.night) >= 0.1 || (cd.rain||0) >= 1, sp = wet && isNum(sl)? slPlaces(sl) : ""; return sp? `<div class="full"><div class="l">Snow level · ~${fmtEl(sl)}</div><div class="v">${sp}</div></div>` : ""; })()}
     ${(()=>{ const an=aspectNote(C,d); return an? `<div class="full"><div class="l">${byMode("Slope aspects","Sun vs. shade")}</div><div class="v">${an.line}</div></div>` : ""; })()}
     ${w? `<div class="full"><div class="l">Wax estimate, 9am</div><div class="v">Glide: ${w.glide}${S.mode==="classic"?`<br>Kick: ${w.kick}`:""}</div></div>`:""}
@@ -1290,7 +1289,7 @@ async function renderFavs(force){
 }
 
 function firstPowDay(C){
-  for(let k=0;k<Math.min(7,C.days.length);k++){ const fresh = C.consDays[k].night; if(fresh >= 4 && k+1<C.days.length) return byMode(`Best first chair: <b>${dow(C.days[k+1])} morning</b> (${fmtSnow(fresh)} overnight).`, `Fresh snow on the trails <b>${dow(C.days[k+1])} morning</b> (${fmtSnow(fresh)} overnight); best once it's groomed.`); }
+  for(let k=0;k<Math.min(7,C.days.length);k++){ const fresh = C.consDays[k].night; if(fresh >= 4 && k+1<C.days.length) return byMode(`Freshest snow: <b>${dow(C.days[k+1])} morning</b> (${fmtSnow(fresh)} overnight).`, `Fresh snow on the trails <b>${dow(C.days[k+1])} morning</b> (${fmtSnow(fresh)} overnight); best once it's groomed.`); }
   return "";
 }
 function powderScore(C,k){
@@ -1478,7 +1477,7 @@ function weekHTML(C, SIM){
   // The best day to go: the best 3-hour ski window in the next week, by the same score as the hourly chart
   let best = null;
   if(SIM) for(const x of day){ const ds = daySummary(C, SIM, x.d); if(ds?.best && (!best || ds.best.avg > best.b.avg + 0.2)) best = { x, b: ds.best }; }
-  const bestHTML = best ? `<div class="wk-best"><span class="wk-star">★</span><span><b>Best: ${best.x.d === todayStr()? "Today" : best.x.d === dateAdd(todayStr(),1)? "Tomorrow" : dow(best.x.d)} ${hl(best.b.from)}–${hl(best.b.to)}</b>${tipI("best")}</span></div>` : "";
+  const bestHTML = best ? `<div class="wk-best"><span class="wk-star">★</span><span><b>Forecast favors ${best.x.d === todayStr()? "today" : best.x.d === dateAdd(todayStr(),1)? "tomorrow" : dow(best.x.d)} ${hl(best.b.from)}–${hl(best.b.to)}</b>${tipI("best")}</span></div>` : "";
   // beyond the week: one honest line about the pattern
   const lrIdx = C.consDays.slice(N, 15).findIndex(d => d.n && d.day + d.night >= 1);
   const lr = C.consDays.slice(N, 15).reduce((a, d) => a + (d.n? d.day + d.night : 0), 0);
@@ -1731,8 +1730,8 @@ function renderHourly(C, SIM){
 
 /* ================= Ski surface model ================= */
 const SURF = {
-  rain:    {label:"Wet / raining",          icon:ico(ICONS.rain), a:1,   s:1,   c:1,   d:"Rain on snow: soaked and slow. Only go if it's snowing higher up.", sk:"Rain on the trails: wet, slow tracks and soft skate lanes. Only worth it if it's snowing higher up.", cl:"Rain on the trails: wet, slow tracks. Wet klister or skin skis if you go."},
-  slush:   {label:"Slush",                  icon:ico(ICONS.drop), a:3,   s:2,   c:2,   d:"Warm, saturated snow that's grabby and slow. Go early before it turns to mashed potatoes.", sk:"Saturated snow: slow and grabby. Ski early before the lanes break down; warm wax and coarse structure.", cl:"Saturated snow: slow and grabby, and the tracks break down fast. Universal or wet klister; ski early."},
+  rain:    {label:"Wet / raining",          icon:ico(ICONS.rain), a:1,   s:1,   c:1,   d:"Rain on snow: soaked and slow. Better if it's snowing higher up.", sk:"Rain on the trails: wet, slow tracks and soft skate lanes. Better if it's snowing higher up.", cl:"Rain on the trails: wet, slow tracks. Wet klister or skin skis if you go."},
+  slush:   {label:"Slush",                  icon:ico(ICONS.drop), a:3,   s:2,   c:2,   d:"Warm, saturated snow that's grabby and slow. Earlier is usually better before it turns to mashed potatoes.", sk:"Saturated snow: slow and grabby. Ski early before the lanes break down; warm wax and coarse structure.", cl:"Saturated snow: slow and grabby, and the tracks break down fast. Universal or wet klister; ski early."},
   corn:    {label:"Corn",                   icon:ico(ICONS.corn), a:7.5, s:5,   c:4,   d:"A melt-freeze surface softening in the sun. Smooth, edgeable spring snow, but the good window is short.", sk:"A softening crust: fast early, then slow and mushy. Ski it before late morning.", cl:"A softening crust: icy tracks early, mushy later. Klister for kick; best in the late morning window."},
   soft:    {label:"Soft / wet",             icon:ico(ICONS.drop), a:4,   s:4,   c:3,   d:"The surface is above freezing. Heavy and sticky, worst on sunny aspects.", sk:"Above freezing: soft, sticky lanes, slowest on sunny stretches. Warm glide wax.", cl:"Above freezing: soft, sticky tracks, slowest on sunny stretches. Klister for kick."},
   ice:     {label:"Ice / rain crust",       icon:ico(ICONS.ice), a:1.5, s:4.5, c:2.5, d:"Rain or meltwater refroze into a hard crust. Keep your edges sharp and stick to groomed runs.", sk:"Refrozen and icy: very fast but hard to hold an edge. Careful on downhill corners.", cl:"Refrozen, icy tracks: fast glide, hard kick. Blue (ice) klister and careful on the descents."},
@@ -1742,7 +1741,7 @@ const SURF = {
   fresh:   {label:"Fresh snow",             icon:ico(ICONS.cloudsnow), a:6.3,   s:5,   c:7,   d:"Medium-density new snow over the base. Skis well everywhere.", sk:"New snow over the base: soft lanes until they're groomed, then fast corduroy.", cl:"New snow over the base: classic tracks set nicely once groomed, with easy kick."},
   wind:    {label:"Wind-affected",          icon:ico(ICONS.wind), a:4.5, s:5.5, c:5,   d:"New snow moved by the wind: scoured, crusty or drifted. Look for sheltered trees and lee pockets.", sk:"Wind-blown new snow: drifts across open sections. Sheltered, tree-lined trails ski best.", cl:"Wind-blown new snow: drifted and filled-in tracks in the open. Sheltered trails ski best."},
   damp:    {label:"Heat-affected new snow", icon:ico(ICONS.partsun), a:5,   s:4.5, c:4,   d:"New snow that got warmed. Sticky on sunny aspects, still decent on shaded ones.", sk:"New snow that got warmed: sticky in the sun, better in the shade.", cl:"New snow that got warmed: sticky in the sun and an icing risk for kick wax. Better in the shade."},
-  packed:  {label:"Packed powder",          icon:ico(ICONS.ski), a:6, s:8,   c:8,   d:"Settled, dry snow. Great groomer conditions, fast and consistent.", sk:"Settled, dry snow: firm, fast and consistent. Ideal skating conditions.", cl:"Settled, dry snow: firm, consistent tracks with reliable kick. Ideal classic conditions."},
+  packed:  {label:"Packed powder",          icon:ico(ICONS.ski), a:6, s:8,   c:8,   d:"Settled, dry snow. Great groomer conditions, fast and consistent.", sk:"Settled, dry snow: firm, fast and consistent. Usually good for skating.", cl:"Settled, dry snow: firm, consistent tracks with reliable kick. Usually good for classic."},
   cold:    {label:"Cold packed",            icon:ico(ICONS.thermo), a:5.5, s:6,   c:7.5, d:"Very cold, dry snow. Squeaky and grippy, but glide is slow (dry friction).", sk:"Very cold, dry snow: squeaky and slow to glide (dry friction). Cold wax, fine structure.", cl:"Very cold, dry snow: great grip for kick but slow glide. Cold (green/polar) wax."},
   softpack:{label:"Soft packed",            icon:ico(ICONS.ski), a:6.2,   s:6.5, c:7.5, d:"A few inches of settled new snow over a firm base. Forgiving and fun.", sk:"A few inches of settled snow over a firm base: forgiving, a little slower than packed.", cl:"A few inches of settled snow over a firm base: good kick, slightly slower glide."},
 };
@@ -2440,7 +2439,7 @@ function renderStorm(C, SIM, e){
       ? `<b>Ski the storm:</b> about ${fmtSnow(dayTot)} falls during lift hours, ${ratio>=13?"light and deep":"heavier and supportive"}. Then hit the <b>morning after</b> on ${dow(after)}.`
       : `<b>Wait for the morning after:</b> most of it falls ${dayHrs? "outside lift hours" : "overnight"}${maxG>=70? " with strong winds" : ""}, so it's on the ground by ${dow(after)} morning.`)
     : (dayHrs>=3
-      ? `<b>Expect soft, slow trails while it snows</b> (about ${fmtSnow(dayTot)} during the day)${maxG>=60? ", with wind drifting the open sections" : ""}. The best ${S.mode==="skate"? "skating" : "classic skiing"} is <b>${dow(after)}</b>, once the trails are groomed.`
+      ? `<b>Expect soft, slow trails while it snows</b> (about ${fmtSnow(dayTot)} during the day)${maxG>=60? ", with wind drifting the open sections" : ""}. The forecast favors <b>${dow(after)}</b> for ${S.mode==="skate"? "skating" : "classic skiing"}, once the trails are groomed.`
       : `<b>Most of it falls overnight.</b> ${dow(after)} morning should bring fresh snow on the trails; it skis best once it's groomed${S.mode==="classic"? " and the tracks are set" : ""}.`);
   const rainNote = st.rainMm > 3 ? ` · <span style="color:${PT.rain}">some rain at this elevation</span>` : "";
   el.innerHTML = `<div class="card-h"><h2>Storm Timeline${tipI("storm")}</h2><span class="muted">${fmtEl(e)}</span></div>
@@ -3066,7 +3065,7 @@ function goodMorningHTML(C, SIM){
     else if(ob && isNum(ob.new24)) parts.push(ob.new24 >= 0.5? (ob.near? `about ${fmtSnow(ob.new24, 0)} overnight at a nearby station` : `<b>${fmtSnow(ob.new24, 0)}</b> overnight at ${/snow plot/i.test(ob.name)? "the plot" : "the sensor"}`) : ob.near? "little or no new snow at a nearby station" : "no new snow overnight");
     else if(isNum(C.past24) && C.past24 >= 0.5) parts.push(`about ${fmtSnow(C.past24, 0)} overnight (est.)`);
     if(c && isNum(c.Te)) parts.push(fmtT(c.Te));
-    const ds = SIM? daySummary(C, SIM, C.days[0]) : null; if(ds?.best) parts.push(`best ${hl(ds.best.from)}–${hl(ds.best.to)}`);   /* only worth saying when it's good */
+    const ds = SIM? daySummary(C, SIM, C.days[0]) : null; if(ds?.best) parts.push(`likely best ${hl(ds.best.from)}–${hl(ds.best.to)}`);   /* only worth saying when it's good */
     if(!parts.length) return "";
     return `<div class="gm" id="gm"><span class="gm-h">Good morning</span><span>${parts.join(" · ")}</span></div>`;
   }catch(e){ return ""; }
@@ -3720,11 +3719,11 @@ const tipI = k => `<button class="tipb" data-tip="${k}" aria-label="What this me
 const TIPS = {
   aspect: () => ["When each side softens", `<p>On a clear day after a hard overnight freeze, the snow softens side by side as the sun comes around: east-facing slopes first, then south, then west. North-facing slopes in winter often never get enough sun.</p><p>Snowline works this out from the sun's actual angle on a 30° slope facing each way, hour by hour for this spot and date, the forecast sunshine and clouds, and the air temperature. It's an <b>estimate</b> to plan around: wind, shade from trees and the exact slope all change it.</p>`],
   conf: () => ["Forecast confidence", `<p>Snowline runs several separate weather models and many variations of each. This is how closely they agree on this week's snow.</p><p><b>High:</b> they're telling a similar story, so the numbers are worth planning around.<br><b>Mixed:</b> they agree snow is coming but differ on how much. Plan on the middle of the range.<br><b>Low:</b> they disagree a lot. Expect the forecast to change, and check back.</p><p>Each day's line shows its own range. To see every model side by side, open <b>Forecasters &amp; accuracy</b> further down the page.</p>`],
-  best: () => ["Best window this week", `<p>The stretch of hours this week when the snow surface should be at its nicest for ${S.mode==="skate"? "skating" : S.mode==="classic"? "classic skiing" : S.mode==="bc"? "touring" : "skiing"}, and what it should feel like then (firm, packed, fresh, slush and so on).</p><p>It comes from the forecast temperatures, sun, wind and new snow, so it's an <b>estimate</b>, not a promise. Conditions are predictions, and plenty of other days can ski great too.</p>`],
+  best: () => ["Likely best window this week", `<p>The stretch of hours this week when the snow surface should be at its nicest for ${S.mode==="skate"? "skating" : S.mode==="classic"? "classic skiing" : S.mode==="bc"? "touring" : "skiing"}, and what it should feel like then (firm, packed, fresh, slush and so on).</p><p>It comes from the forecast temperatures, sun, wind and new snow, so it's an <b>estimate</b>, not a promise. Conditions are predictions, and plenty of other days can ski great too.</p>`],
   elevchart: () => ["Snow by height", `<p>How much snow falls at each height on the mountain over the days you pick. Up the side is elevation, across is snow.</p><p>The <b>line</b> is Snowline's forecast. The <b>shaded band</b> is the range between the lowest and highest weather model. <b>Base</b>, <b>Summit</b> and <b>You</b> (the elevation you picked) are marked.</p>`],
   hourly: () => ["Hourly forecast", `<p>Each column is one hour at the elevation shown. Top to bottom: <b>chance of rain or snow</b>, <b>temperature</b>, <b>new snow</b> that hour (blank means none), and <b>wind</b> (direction it's coming from, then speed).</p><p>Swipe sideways for later hours. Tap "Detailed hourly forecast" for gusts, snow level and more.</p>`],
   daily: () => ["Daily forecast", `<p>One row per day: the <b>high and low</b>, the <b>weather</b>, and the <b>snow range</b>, from a quiet case to a big one.</p><p>Tap a day to open its hour-by-hour details.</p>`],
-  forecaster: () => ["Snowline Forecaster", `<p>A written summary of what's coming, put together automatically from the weather models. Think of it as the short version a forecaster would tell you: when the next storm arrives, how much, and the best days to go.</p><p>The <b>Meteorologists' discussion</b> further down is the National Weather Service's own write-up.</p>`],
+  forecaster: () => ["Snowline Forecaster", `<p>A written summary of what's coming, put together automatically from the weather models. Think of it as the short version a forecaster would tell you: when the next storm arrives, how much, and which days the forecast favors.</p><p>The <b>Meteorologists' discussion</b> further down is the National Weather Service's own write-up.</p>`],
   storm: () => ["Storm timeline", `<p><b>When</b> the next storm starts and ends, and the <b>total</b> it should bring at this elevation.</p><p><b>Peak rate</b> is the heaviest hour of snowfall. <b>Quality</b> says how light the snow is, and <b>Wind</b> shows the strongest gusts during the storm (strong wind packs snow and can close lifts).</p>`],
   ratio: () => ["Snow quality", `<p>How much snow you get from the same amount of water. <b>15:1 or more</b> is light, fluffy powder. Around <b>10–12:1</b> is average. <b>Under 10:1</b> is heavy, wet snow that's great for the base but harder to ski.</p>`],
   byelev: () => ["Top, middle & base", `<p>The same forecast at three heights on the mountain, side by side for each day: how much <b>snow</b> falls at each height and the <b>high/low</b> there. Up high usually gets more snow and is colder; if the base shows little snow while the top shows a lot, the base is likely getting rain.</p><p><b>Summit ${ico(ICONS.cloud,14)}</b> means the top is likely inside the clouds around midday (flat light); ${ico(ICONS.sun,14)} means clear or above the clouds.</p>`],
@@ -3740,7 +3739,7 @@ const TIPS = {
     <p>The <b>white mark</b> is Snowline's forecast. The <b>blue band</b> is the likely range: where most of the models land.</p>
     <p><b>High:</b> the models are within about a third of each other. <b>Medium:</b> they differ by up to about two-thirds. <b>Low:</b> some models show a lot more or less than others, so the total could change a lot. <b>Dry:</b> less than half an inch expected.</p>
     <p class="muted">Low confidence is common 5+ days out and with storms that could track north or south of you. Check back as it gets closer.</p>`],
-  best: () => ["Best day", `<p>The day in the next 7 with the <b>highest ski quality score</b> for ${MODE_NAME[S.mode].toLowerCase()} skiing, and its best 3-hour window between 8am and 5pm.</p><p class="muted">The number is that window's 0–10 score. It's about the snow surface and weather only. Tap any score for how it works.</p>`],
+  best: () => ["Forecast-favored day", `<p>The day in the next 7 with the <b>highest ski quality score</b> for ${MODE_NAME[S.mode].toLowerCase()} skiing, and its best 3-hour window between 8am and 5pm.</p><p class="muted">The number is that window's 0–10 score. It's about the snow surface and weather only. Tap any score for how it works.</p>`],
   lifts: () => ["Lift wind", `<p>An estimate from the forecast wind at ridgetop and the gusts. It isn't the resort's lift status: check <a href="https://www.mtbachelor.com/the-mountain/lift-trail-report/" target="_blank" rel="noopener">Mt. Bachelor's lift report</a> for what's running.</p>
     <p><b>Wind below hold levels:</b> under about 30 mph. <b>Wind holds possible:</b> about 30–45 mph, when upper lifts often slow down or pause. <b>Wind holds likely:</b> over about 45 mph.</p>
     <p class="muted">An estimate from the weather, not the resort's lift status. Each resort decides lift by lift.</p>`],
@@ -3792,7 +3791,7 @@ function renderGroomTop(card, G){
     const age = D.latest? Date.now() - D.latest : null, fresh = age != null && age < 14*3600e3, old = age != null && age > 36*3600e3;
     const kinds = Object.entries(D.kinds||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n} ${esc(k.replace(/ And /g," & ").toLowerCase())}`).join(" · ");
     head = `<div class="gt-h"><div class="gt-n"><b class="num">${D.groomed}</b><span>of ${D.total} trails groomed</span></div>
-      ${D.latest? `<span class="gt-pill ${fresh? "ok" : old? "old" : ""}"><i></i>${old? "Not updated since " : ""}${grWhen(D.latest)}</span>` : ""}</div>
+      ${D.latest? `<span class="gt-pill ${fresh? "ok" : old? "old" : ""}"><i></i>${old? "Not updated since " : "Reported "}${grWhen(D.latest)}</span>` : ""}</div>
       ${kinds? `<div class="gt-k">${kinds}</div>` : ""}`;
     const T = (D.trails||[]), top = T.slice(0, 5);
     // groomed since your last visit: a dot (the previous visit is read once per session, so re-renders keep the dots)
@@ -4525,7 +4524,7 @@ function renderAfterWork(C, SIM){
       <div><div class="l">Sunset</div><div class="v num">${clock(st.set)}</div></div>
       <div><div class="l">Last light</div><div class="v num">${clock(st.dusk)}</div></div>
       <div><div class="l">Headlamp by</div><div class="v num" style="color:var(--warn)">${clock(headlamp)}</div></div>
-      ${best? `<div class="full"><div class="l">Best hour ${isToday? "left today" : "tomorrow"}</div><div class="v"><b>${hl(best.h)}–${hl(best.h+1)}</b> · ${fmtT(best.c.Te)}</div></div>`:""}
+      ${best? `<div class="full"><div class="l">Likely best hour ${isToday? "left today" : "tomorrow"}</div><div class="v"><b>${hl(best.h)}–${hl(best.h+1)}</b> · ${fmtT(best.c.Te)}</div></div>`:""}
       ${late?.sim? `<div class="full"><div class="l">At ${hl(Math.max(15,duskH-1))}</div><div class="v">${fmtT(late.c.Te)}, feels ${fmtT(late.sim.feels)}${late.c.Te < -0.5 && (late.sim.key==="firm")? " · back below freezing":""}</div></div>`:""}
     </div>`;
 }

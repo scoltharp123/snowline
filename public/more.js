@@ -406,7 +406,7 @@ async function drawSummaryCard(fmt = "post"){
   g.globalAlpha = 1;
   // the one line worth sharing
   let lx = 72; const ly = T + 612;
-  const lead = X.nordic? [X.wx? `Glide wax ${X.wx}` : "", X.win? `best ${X.win} today` : "", X.heavy && !(X.wx && X.win)? X.heavy : ""].filter(Boolean).join(" · ") : X.heavy;
+  const lead = X.nordic? [X.wx? `Glide wax ${X.wx}` : "", X.win? `likely best ${X.win} today` : "", X.heavy && !(X.wx && X.win)? X.heavy : ""].filter(Boolean).join(" · ") : X.heavy;
   X.heavy = lead;
   if(X.heavy){ const room = W - 144 - (X.bend? 210 : 0); let fs = 32; g.font = `600 ${fs}px ${FT_}`; while(g.measureText(X.heavy).width > room && fs > 22){ fs -= 2; g.font = `600 ${fs}px ${FT_}`; }
     g.fillStyle = "#e6edf7"; g.fillText(X.heavy, lx, ly, room); lx += Math.min(room, g.measureText(X.heavy).width) + 20; }
@@ -436,7 +436,7 @@ async function drawSummaryCard(fmt = "post"){
   return cv; }
 
 function summaryText(){ const L0 = S.loc, X = summaryFacts(), place = dispName(L0.name);
-  const parts = []; if(X.nordic){ if(X.wx) parts.push(`glide wax ${X.wx}`); if(X.win) parts.push(`best ${X.win} today`); }
+  const parts = []; if(X.nordic){ if(X.wx) parts.push(`glide wax ${X.wx}`); if(X.win) parts.push(`likely best ${X.win} today`); }
   if(isNum(X.l24) && X.l24 >= 0.5) parts.push(`${X.l24t} last 24 hrs`); parts.push(`${X.r5} next 5 days`);
   return `${place}: ${parts.join(", ")} · ${spotLink(L0)}`; }
 
