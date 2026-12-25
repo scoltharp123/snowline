@@ -592,7 +592,7 @@ function snowSummaryHTML(last24, vals, dates, o={}){
   if(dates?.length > 1 && dates[0] < todayStr()){ const sh = a => Array.isArray(a)? a.slice(1) : a;
     vals = vals.slice(1); dates = dates.slice(1); o = {...o, q: sh(o.q), mix: sh(o.mix), sun: sh(o.sun), ranges: undefined}; }
   const nowLbl = (()=>{ const d = new Date(o.measured && isNum(o.measAt)? o.measAt : Date.now()); const sd = spotDate(d); return DOW[new Date(sd+"T12:00:00Z").getUTCDay()]+" "+(+sd.slice(8,10))+" "+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(" ","").toLowerCase(); })();
-  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>${(n => n >= 1? `<span class="ss-since">+${fmtSnow(n,0)} since at the snow plot</span>` : "")(o.measAt && Date.now() - o.measAt > 2*3600e3? plotSince(o.measAt) : 0)}` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
+  return `<div class="ss"><div class="ss-l"><div class="ss-k">Last 24 Hours</div><div class="ss-big num">${isNum(last24)? (o.disagree? "~" : "") + fmtSnow(last24,0) : "—"}</div><div class="ss-t">${nowLbl}<br>${o.disagree? `<span class="u dis" title="The snow plot and the snow pillow disagree">Sensors disagree</span>` : o.reported? `<span class="u meas">Bachelor report</span>${(n => n >= 1? `<span class="ss-since">+${fmtSnow(n,0).replace('"',"″")} since, snow plot</span>` : "")(o.measAt && Date.now() - o.measAt > 2*3600e3? plotSince(o.measAt) : 0)}` : o.measured? `<span class="u meas">${o.confirmed? "Measured ✓✓" : "Measured"}</span>` : `<span class="u">Estimated</span>`}</div></div>
     <div class="ss-r">${snowBarsSVG(vals, dates, o)}</div></div>`;
 }
 
@@ -3117,7 +3117,7 @@ function sinceLine(){
   const out = [];
   const plot = /^Mt\. Bachelor/.test(name)? plotSince(P.t) : 0; if(plot >= 1) out.push(`<b>+${fmtSnow(plot,0).replace('"',"″")}</b> at the snow plot`);
   if(isNum(P.storm) && stNow && now - stNow.t < 3*3600e3){ const d = fxIn(stNow.v) - fxIn(P.storm); if(Math.abs(d) >= (imp()? 2 : 5)) out.push(`storm forecast <b>${d > 0? "up" : "down"} ${fmtSnow(Math.abs(stNow.v - P.storm),0).replace('"',"″")}</b>`); }
-  if(R?.updated && R.updated > P.t && /^Mt\. Bachelor/.test(name)){ const n = v => isNum(+v) && v !== "" && v != null? +v : -1, v = Math.max(n(R.h24), n(R.overnight)); out.push(`${esc(R.from || "Bachelor")} report posted${v >= 0? `: <b>${fmtSnow(v,0)}</b>` : ""}`); }
+  if(R?.updated && R.updated > P.t && /^Mt\. Bachelor/.test(name)){ const n = v => isNum(+v) && v !== "" && v != null? +v : -1, v = Math.max(n(R.h24), n(R.overnight)); if(v >= 1) out.push(`Bachelor reported <b>${fmtSnow(v,0).replace('"',"″")}</b>`); }
   const gr = (G?.nordic?.trails || G?.trails || []).filter(x => x.updated && +new Date(x.updated) > P.t).length; if(!isAlp() && gr) out.push(`<b>${gr}</b> trail${gr === 1? "" : "s"} groomed`);
   if(!out.length) return;
   const t = new Date(P.t), when = spotDate(t) === spotDate()? t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(":00","").replace(" ","").toLowerCase() : spotDate(t) === dateAdd(spotDate(), -1)? "yesterday" : t.toLocaleDateString([], {weekday:"short"});
@@ -3307,7 +3307,11 @@ function stormHeroHTML(C){
   const ttl = isPlot? "Snowpack up in 24 hours" : rO? "New snow in 24 hours · Bachelor report" : "New snow in 24 hours";
   const n = imp()? Math.round(v) : Math.round(v*2.54), u = imp()? "″" : " cm";
   const flakes = Array.from({length: 16}, (_, i) => `<i style="left:${(i*61)%100}%;animation-delay:${-(i*0.37)%5}s;animation-duration:${4 + (i%5)*0.8}s;--s:${0.6 + (i%3)*0.35}"></i>`).join("");
-  return `<div class="storm-h" data-n="${n}"><div class="sh-fx" aria-hidden="true">${flakes}</div><div class="sh-n"><b class="sh-v">${n}</b><span>${u.trim()}</span></div><div class="sh-t"><b>${ttl}</b><small>${src}</small></div></div>`;
+  // a measured 6″+ morning gets its moment: a "Powder morning" tag, and the first time you see it, a burst of snow
+  const pow = !!rO && v >= 6, bk = "boom:" + S.loc?.name + ":" + todayStr(), boom = pow && !store.get(bk, false) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(boom) store.set(bk, true);
+  const burst = boom? `<div class="sh-burst" aria-hidden="true">${Array.from({length: 34}, (_, i) => `<i style="left:${(i*37)%100}%;animation-delay:${(i%9)*0.07}s;--s:${0.7 + (i%4)*0.3};--x:${((i*53)%40) - 20}px"></i>`).join("")}</div>` : "";
+  return `<div class="storm-h${pow? " pow" : ""}${boom? " boom" : ""}" data-n="${n}"><div class="sh-fx" aria-hidden="true">${flakes}</div>${burst}<div class="sh-n"><b class="sh-v">${n}</b><span>${u.trim()}</span></div><div class="sh-t">${pow? `<span class="sh-pow">Powder morning</span>` : ""}<b>${ttl}</b><small>${src}</small></div></div>`;
 }
 function stormHeroAnim(){
   const el = $(".storm-h"); if(!el) return; const n = +el.dataset.n, v = el.querySelector(".sh-v"), k = "sh:" + S.loc.name + ":" + todayStr() + ":" + n;
@@ -4979,9 +4983,10 @@ function closedOn(d){ const od = openingAhead(extrasFor(S.loc)?.report?.resort);
 /* ---------- status pill: Open / Opening Dec 4 / Closed ---------- */
 function statusPill(rep){
   const R = rep?.resort; if(!R) return "";
-  if(R.status==="Open") return `<span class="st-pill st-open"><i></i>Open</span>`;
+  // only the news: "Opening Dec 4" before the season, and "Closed" when it's closed during a normal ski day
+  // (weather, power). "Open" by day and "Closed" every evening said what everyone knows, and cost a whole row.
   if(openingAhead(R)) return `<span class="st-pill st-soon"><i></i>Opening ${R.opening.replace(/ 0(\d)/," $1")}</span>`;
-  if(R.status==="Closed") return `<span class="st-pill st-closed"><i></i>Closed</span>`;
+  const h = spotHour(); if(R.status==="Closed" && h >= 9 && h < 15) return `<span class="st-pill st-closed"><i></i>Closed today</span>`;
   return "";
 }
 function renderStatus(){ const el = $("#ltStatus"); if(!el || !S.loc) return; el.innerHTML = statusPill(S.extras[S.loc.name]?.report); }

@@ -1546,6 +1546,14 @@ p,small,.wk li span,.dp-n>div,.dp-m,#sinceLine span,.sm-live small,.muted{text-w
 #ptr{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;z-index:60;transform:translate(-50%,-40px);opacity:0;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--surface-100);box-shadow:0 6px 20px rgba(0,0,0,.18);font:600 13px var(--font-text);color:var(--text);pointer-events:none;transition:opacity .2s}
 #ptr .ptr-f{color:var(--glacier);font-size:16px;display:inline-block}#ptr.busy .ptr-f{animation:ptrspin 1s linear infinite}@keyframes ptrspin{to{transform:rotate(360deg)}}
 #ptr:not(.on){transition:opacity .25s,transform .25s}#ptr .ptr-t:empty{display:none}
+
+.sh-pow{display:inline-block;align-self:flex-start;margin-bottom:6px;padding:3px 9px;border-radius:999px;font:800 10.5px var(--font-text);letter-spacing:.09em;text-transform:uppercase;color:#0b1b33;background:linear-gradient(90deg,#e9f4ff,#bfe0ff)}
+.sh-t{display:flex;flex-direction:column}
+.sh-burst{position:absolute;inset:0;pointer-events:none;overflow:hidden}.sh-burst i{position:absolute;top:-12px;width:7px;height:7px;border-radius:50%;background:#fff;opacity:0;transform:scale(var(--s));animation:shBurst 1.9s cubic-bezier(.3,.6,.4,1) forwards}
+@keyframes shBurst{0%{opacity:0;transform:translate(0,0) scale(var(--s))}12%{opacity:.95}100%{opacity:0;transform:translate(var(--x),190px) scale(var(--s))}}
+.storm-h.boom .sh-v{animation:shGlow 2.2s ease}@keyframes shGlow{0%,100%{text-shadow:none}30%{text-shadow:0 0 24px rgba(190,225,255,.9)}}
+@media (prefers-reduced-motion:reduce){.sh-burst{display:none}}
+#sinceLine{flex-wrap:nowrap;overflow:hidden;white-space:nowrap;font-size:12.5px;margin:4px 16px 0}#sinceLine>span:last-child{overflow:hidden;text-overflow:ellipsis}#ltStatus:empty{display:none}
 </style>
 </head>
 <body>
