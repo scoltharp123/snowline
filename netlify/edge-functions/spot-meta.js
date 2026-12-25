@@ -24,7 +24,7 @@ function describe(sp, snap) {
   const parts = sp.nordic
     ? [snap.wax ? `Glide wax: ${snap.wax}` : "", snap.win ? `best ${snap.win} today` : "", storm || snow]
     : [storm || snow, v[0] >= 0.5 ? `${inch(v[0])} today` : ""];
-  return parts.filter(Boolean).join(" · ") + " · estimates";
+  const t = parts.filter(Boolean).join(" · "); return t[0].toUpperCase() + t.slice(1) + " · forecast estimates";
 }
 
 export default async (req, context) => {
