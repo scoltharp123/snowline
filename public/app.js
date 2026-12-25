@@ -1381,6 +1381,19 @@ function roadRestr(L){
     }).catch(() => {}); }
   return S.roadR[k]?.v || null;
 }
+/* This week, one row per stretch: the amount leads (in snow blue), the rest of the line is quieter, and the details
+   (snow level, snow in Bend) sit on a small second line. Dry stretches fade back so the snowy ones stand out. */
+function wkRow(w, t){
+  const txt = String(t||"").trim(), up = txt? txt[0].toUpperCase() + txt.slice(1) : "";
+  const parts = up.split(/\.\s+/).map(x => x.replace(/\.$/, "").trim()).filter(Boolean), head = parts.shift() || "";
+  const dry = /^dry\b/i.test(head) || /^(mostly )?dry$/i.test(head);
+  const amt = /(~?\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?(?:″|"| cm))/g;
+  let bend = false;
+  const rest = parts.map(x => { if(/low enough for snow in Bend/i.test(x)){ bend = true; x = x.replace(/,?\s*low enough for snow in Bend/i, ""); }
+    return x.replace(/^Snow level down to /i, "Snow level "); }).filter(Boolean);
+  const h = esc(head).replace(amt, '<em class="wk-a">$1</em>');
+  return `<li class="wk-row${dry? " wk-dry" : ""}"><b>${w}</b><span><span class="wk-hd">${h}</span>${rest.length || bend? `<small class="wk-dt">${rest.map(esc).join(" · ")}${bend? `${rest.length? " " : ""}<i class="wk-bend">Snow in Bend</i>` : ""}</small>` : ""}</span></li>`;
+}
 function driveHTML(){
   const L = S.loc; if(!L || !OREGON(L.name) || !S.data) return "";
   const rr = roadRestr(L), rrH = rr? `<span class="wk-rr">${ico(ICONS.warn,14)} ${esc(rr.txt)}${rr.at? ` · ${esc(String(rr.at).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}` : ""}</span>` : "";
@@ -1483,7 +1496,7 @@ function weekHTML(C, SIM){
     const wide = (mx - mn) > Math.max(6, 1.5*Math.max(R7.v, 1)) || (R7.hi - R7.lo) > Math.max(4, R7.v);
     const [lv, cls, why] = tight? ["High", "hi", "models agree"] : wide? ["Low", "lo", "could change a lot"] : ["Mixed", "mx", "models differ on amounts"];
     return ""; })();   // the week sentence already says how sure ("models agree" / "models split")
-  return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => `<li><b>${w}</b><span>${t[0].toUpperCase() + t.slice(1)}.</span></li>`).join("")}</ul></div>`;   /* the NWS forecasters line lives in Details; the road line in Right Now */
+  return `<div class="wk"><div class="wk-h"><span>This week</span><a class="wk-gr" href="/accuracy.html">Graded daily ›</a></div>${agreeHTML7}<ul>${shown.map(([w, t]) => wkRow(w, t)).join("")}</ul></div>`;   /* the NWS forecasters line lives in Details; the road line in Right Now */
 }
 
 function renderDisc(C, e, winTot, lo, hi, modelTots, SIM){
