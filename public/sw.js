@@ -60,6 +60,9 @@ self.addEventListener("fetch", (e) => {
     if (u.pathname.startsWith("/tm/")) { e.respondWith(caches.open(TRAILMAPS).then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok && r.status === 200) c.put(req, r.clone()).catch(() => {}); return r; })))); return; }
     if (req.mode === "navigate" && (u.pathname === "/" || u.pathname === "/index.html")) { e.respondWith(appShell(e)); return; }
     if (u.pathname === "/app.js" || u.pathname === "/fx.js" || u.pathname === "/more.js") { e.respondWith(cacheFirst(req)); return; }   // fingerprinted: a new version has a new address
+    // short spot links (/nordic …): offline, open the saved app on that spot
+    const SHORT = { "/bachelor": "Mt. Bachelor, OR", "/nordic": "Mt. Bachelor Nordic Center, OR", "/meissner": "Meissner Nordic (Bend), OR", "/elk-lake": "Elk Lake Resort (Nordic), OR" };
+    if (req.mode === "navigate" && SHORT[u.pathname.replace(/\/$/, "")]) { e.respondWith(networkFirst(req, 2500).catch(() => Response.redirect("/?s=" + encodeURIComponent(SHORT[u.pathname.replace(/\/$/, "")]), 302))); return; }
     if (req.mode === "navigate") { e.respondWith(networkFirst(req, 2500).catch(() => caches.match("/"))); return; }
     e.respondWith(networkFirst(req, u.pathname.startsWith("/api/pistes") ? 20000 : u.pathname.startsWith("/api/") ? 12000 : 6000)); return;
   }

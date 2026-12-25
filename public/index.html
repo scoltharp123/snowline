@@ -1624,6 +1624,20 @@ main details[open]>:not(summary){animation:mac-in .28s cubic-bezier(.2,.8,.2,1)}
 /* keyboard focus: the macOS ring */
 :focus-visible{outline:3px solid color-mix(in srgb,var(--glacier) 55%,transparent)!important;outline-offset:2px;border-radius:8px}
 @media (prefers-reduced-motion: reduce){.skel,.np-ph{animation:none}.sheet-b{transition:none}main details[open]>:not(summary){animation:none}}
+/* ── Nordic audit ── */
+/* closed sheets leave the page: not read aloud, not tappable, no stray "Done Done" (hidden after the slide-out) */
+.sheet:not(.on){visibility:hidden;transition:opacity .28s ease,visibility 0s linear .46s}
+.sheet.on{visibility:visible;transition:opacity .28s ease,visibility 0s}
+.sheet-h h2:focus,.sheet-h h2:focus-visible{outline:none!important}
+/* cold-thumb tap targets */
+.sheet-h [data-close],.sheet-h button,.dp-x,.np-bar button{min-height:44px;min-width:44px;padding-left:10px;padding-right:10px}
+/* Nordic: alpine terrain layers stay out of the map list */
+body[data-mode="skate"] #mapLayers [data-l="lySlope"],body[data-mode="skate"] #mapLayers [data-l="lyAspect"],body[data-mode="skate"] #mapLayers [data-l="lyWind"],
+body[data-mode="classic"] #mapLayers [data-l="lySlope"],body[data-mode="classic"] #mapLayers [data-l="lyAspect"],body[data-mode="classic"] #mapLayers [data-l="lyWind"]{display:none}
+/* the hourly table's one-line reason */
+.hr-why{display:block;margin-top:2px;font-size:11px;line-height:1.25;color:var(--text-3);white-space:nowrap}
+/* bright snow glare: a touch more contrast for the quiet grays in light mode */
+[data-theme="light"]{--text-2:#3c4754;--text-3:#5a6575}
 </style>
 </head>
 <body>

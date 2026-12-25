@@ -52,20 +52,17 @@
   to = "https://www.fs.usda.gov/sites/nfs/files/legacy-media/:splat"
   status = 200
 
-# Short links to each main spot (snowline-forecast.netlify.app/nordic etc.)
-[[redirects]]
-  from = "/bachelor"
-  to = "/?s=Mt.%20Bachelor%2C%20OR"
-  status = 302
-[[redirects]]
-  from = "/nordic"
-  to = "/?s=Mt.%20Bachelor%20Nordic%20Center%2C%20OR"
-  status = 302
-[[redirects]]
-  from = "/meissner"
-  to = "/?s=Meissner%20Nordic%20(Bend)%2C%20OR"
-  status = 302
-[[redirects]]
-  from = "/elk-lake"
-  to = "/?s=Elk%20Lake%20Resort%20(Nordic)%2C%20OR"
-  status = 302
+# Short links to each main spot (snowline-forecast.netlify.app/nordic etc.): served by an edge function that gives each
+# its own title and link preview from the latest forecast, then opens the app on that spot.
+[[edge_functions]]
+  path = "/bachelor"
+  function = "spot-meta"
+[[edge_functions]]
+  path = "/nordic"
+  function = "spot-meta"
+[[edge_functions]]
+  path = "/meissner"
+  function = "spot-meta"
+[[edge_functions]]
+  path = "/elk-lake"
+  function = "spot-meta"

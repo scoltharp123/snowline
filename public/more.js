@@ -371,7 +371,11 @@ function summaryFacts(){
   for(let i = C.nowIdx; i < end; i++){ const c = C.cons[i]; if((c?.snow||0) >= 0.04 && isNum(c.sl)) slMin = Math.min(slMin, c.sl); }
   const bend = /Bachelor|Meissner|Elk Lake|Bend/.test(L0.name) && isFinite(slMin) && Math.round(slMin*FT/500)*500 <= 3600;
   const l24t = isNum(l24)? (approx && l24 >= 0.5? "~" : "") + pr(fmtSnow(l24 || 0, 0)) : "—";
-  return { daily, l24, l24t, l24src, approx, r5, r10, heavy, bend };
+  // Nordic: the morning decision first (glide wax band now, today's best window), both estimates like the app
+  let wx = "", win = ""; const nordic = !isAlp();
+  if(nordic){ try{ const i = C.nowIdx, w = wax(S.ctx.SIM[i], C.cons[i]); wx = String(w?.glide||"").replace(/\s*\(.*$/, "").replace(/\s*\/.*$/, "");
+    const ds = daySummary(C, S.ctx.SIM, C.days[0]); if(ds?.best) win = `${hl(ds.best.from)}–${hl(ds.best.to)}`; }catch(e){} }
+  return { daily, l24, l24t, l24src, approx, r5, r10, heavy, bend, nordic, wx, win };
 }
 async function drawSummaryCard(fmt = "post"){
   const {C, e} = S.ctx, L0 = S.loc, story = fmt === "story", W = 1080, H = story? 1920 : 1350, T = story? 240 : 0;
@@ -402,7 +406,10 @@ async function drawSummaryCard(fmt = "post"){
   g.globalAlpha = 1;
   // the one line worth sharing
   let lx = 72; const ly = T + 612;
-  if(X.heavy){ g.fillStyle = "#e6edf7"; g.font = `600 32px ${FT_}`; g.fillText(X.heavy, lx, ly); lx += g.measureText(X.heavy).width + 20; }
+  const lead = X.nordic? [X.wx? `Glide wax ${X.wx}` : "", X.win? `best ${X.win} today` : "", X.heavy && !(X.wx && X.win)? X.heavy : ""].filter(Boolean).join(" · ") : X.heavy;
+  X.heavy = lead;
+  if(X.heavy){ const room = W - 144 - (X.bend? 210 : 0); let fs = 32; g.font = `600 ${fs}px ${FT_}`; while(g.measureText(X.heavy).width > room && fs > 22){ fs -= 2; g.font = `600 ${fs}px ${FT_}`; }
+    g.fillStyle = "#e6edf7"; g.fillText(X.heavy, lx, ly, room); lx += Math.min(room, g.measureText(X.heavy).width) + 20; }
   if(X.bend){ const t = "Snow in Bend"; g.font = `700 26px ${FT_}`; const w = g.measureText(t).width + 36;
     g.fillStyle = "rgba(142,197,255,.16)"; g.beginPath(); g.roundRect(lx, ly - 32, w, 44, 22); g.fill(); g.fillStyle = "#8ec5ff"; g.fillText(t, lx + 18, ly - 1); }
   // ten daily bars, the app's colors, with the app's 1–5 / 6–10 brackets
@@ -429,7 +436,8 @@ async function drawSummaryCard(fmt = "post"){
   return cv; }
 
 function summaryText(){ const L0 = S.loc, X = summaryFacts(), place = dispName(L0.name);
-  const parts = []; if(isNum(X.l24) && X.l24 >= 0.5) parts.push(`${X.l24t} last 24 hrs`); parts.push(`${X.r5} next 5 days`);
+  const parts = []; if(X.nordic){ if(X.wx) parts.push(`glide wax ${X.wx}`); if(X.win) parts.push(`best ${X.win} today`); }
+  if(isNum(X.l24) && X.l24 >= 0.5) parts.push(`${X.l24t} last 24 hrs`); parts.push(`${X.r5} next 5 days`);
   return `${place}: ${parts.join(", ")} · ${spotLink(L0)}`; }
 
 async function shareSummary(btn){

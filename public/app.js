@@ -268,7 +268,7 @@ function bandFor(m){ return store.get("band_"+m, null) || ({skate:"base", classi
 if(!store.get("baseDefault1")){ store.set("baseDefault1", 1); ["band","band_alpine","band_skate","band_classic","alertBand"].forEach(k=>{ try{ localStorage.removeItem("snowline_"+k); }catch(e){} }); S.band = bandFor(S.mode); }
 function applyBand(){ S.band = bandFor(S.mode); store.set("band", S.band); }
 function openBandPicker(){
-  const L = S.loc; if(!L) return; const opts = [["base","Base",L.base],["mid","Mid-mountain",(L.base+L.top)/2],["summit","Summit",L.top]], def = ({skate:"base", classic:"base", alpine:"base", bc:"summit"})[S.mode];
+  const L = S.loc; if(!L) return; const opts = (S.mode === "skate" || S.mode === "classic")? [["base","Trailhead",L.base],["mid","Mid loop",(L.base+L.top)/2],["summit","High loop",L.top]] : [["base","Base",L.base],["mid","Mid-mountain",(L.base+L.top)/2],["summit","Summit",L.top]], def = ({skate:"base", classic:"base", alpine:"base", bc:"summit"})[S.mode];
   $("#tipTitle").textContent = "Forecast elevation";
   $("#tipBox").innerHTML = `<p class="muted" style="margin:0 0 12px">Snow and temperature change a lot with height. Snowline picks ${({base:"the base",mid:"mid-mountain",summit:"the summit"})[def]} for ${MODE_NAME[S.mode]}; choose another if you like.</p>
     <div class="list">${opts.map(([k,l,ft])=>`<button class="li" data-bp="${k}" style="width:100%;text-align:left"><span class="nm"><b>${l}${k===def? " · default" : ""}</b><small>${fmtEl(ft/FT)}</small></span>${S.band===k? '<span style="color:var(--ice);font-weight:600">✓</span>' : ""}</button>`).join("")}</div>`;
@@ -482,17 +482,18 @@ function confidence(vals){
 const VIEW_TITLE = {favs:"Favorites", finder:"Explore", maps:"Maps", alerts:"Alerts"};
 function updateTop(){
   const L = S.loc, v = S.view || "forecast";
-  document.body.dataset.view = v;
+  document.body.dataset.view = v; document.body.dataset.mode = S.mode || "";   // mode: lets the map hide alpine-only layers for Nordic skiing
   favRowRender();   // first, before anything below can bail out: the spot row never waits on a forecast
   if(v !== "forecast"){ $("#locName").textContent = VIEW_TITLE[v]||"Snowline"; $("#locSub").textContent = ""; return; }
   if(!L) return;
-  const bandName = {base:"Base", mid:"Mid", summit:"Summit"}[S.band];
+  const nordicBand = S.mode === "skate" || S.mode === "classic";   // Nordic: trail heights, not a resort's base/summit
+  const bandName = (nordicBand? {base:"Trailhead", mid:"Mid loop", summit:"High loop"} : {base:"Base", mid:"Mid", summit:"Summit"})[S.band];
   $("#locName").textContent = dispName(L.name); $("#ltName").textContent = dispName(L.name); $("#ltName").title = L.name;
   $("#locSub").textContent = `${bandName} · ${fmtEl(bandElev())}`;
   // Base · Mid · Summit as one quiet row: each shows its elevation, the sport's default is picked, a tap switches
   // One row for both choices: discipline (Alpine/Tour or Skate/Classic) and height. Only the chosen height shows its
   // elevation, so the row fits a phone and the snow shows sooner
-  const elv = [["base","Base",L.base],["mid","Mid",(L.base+L.top)/2],["summit","Top",L.top]];
+  const elv = nordicBand? [["base","Low",L.base],["mid","Mid",(L.base+L.top)/2],["summit","High",L.top]] : [["base","Base",L.base],["mid","Mid",(L.base+L.top)/2],["summit","Top",L.top]];
   S.modeEl ||= $("#modeSeg"); S.modeEl?.remove();   // lift the toggle out before redrawing the row, so it survives
   $("#ltSub").innerHTML = `<span id="modeSlot"></span><span class="elv" role="tablist" aria-label="Forecast elevation">${elv.map(([k,l,ft])=>`<button data-band="${k}" class="${S.band===k?"on":""}" role="tab" aria-selected="${S.band===k}" aria-label="${l} ${fmtEl(ft/FT)}"><b>${l}</b>${S.band===k? ` <span class="num">${fmtEl(ft/FT).replace(/ ?ft$/,"")}</span>` : ""}</button>`).join("")}</span><span class="elv-r">${dirURL(L)? `<a class="ic-l" href="${dirURL(L)}" target="_blank" rel="noopener" aria-label="Directions" title="Directions"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg></a>` : ""}${RESORT_SITE[L.name]? `<a class="ic-l" href="${RESORT_SITE[L.name]}" target="_blank" rel="noopener" aria-label="Area website" title="Area website"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></a>` : ""}</span>`;
   { const ms = S.modeEl; if(ms){ $("#modeSlot").appendChild(ms); ms.classList.add("sm", "mode-in"); } }
@@ -721,7 +722,7 @@ function render(){
   ${S.loc?.name === "Meissner Nordic (Bend), OR"? `<details class="card mx-rep" id="mxRep"><summary><span class="mx-ic">${ico(ICONS.snow || ICONS.spark, 18)}</span><span class="mx-t"><b>Meissner grooming report</b><small>Daily grooming notes · from Nordic Pulse</small></span></summary><div class="mx-b"></div></details>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><i class="skel" style="width:3.2em"></i></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
-      return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · saved ${t2}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
+      return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · updated ${(m => m < 60? `${m} min ago` : m < 24*60? `${Math.round(m/60)} hr ago` : t2)(Math.max(1, Math.round((Date.now() - at)/60e3)))}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
     ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), sun: bluebird(C), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, near: !!ob?.near, nearConf: !!ob?.confirmed, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span data-k="${barColor(7)}"><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span data-k="${barColor(13)}"><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mix</span>` : ""}${bluebird(C).slice(0,15).some(Boolean)? `<span><b class="qk-sun">☀\uFE0E</b>Sunny after</span>` : ""}</span>
     ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span data-kq="${l}"><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
@@ -1155,6 +1156,7 @@ function renderDetailedHourly(C, SIM, el){
   // nothing falling reads as a quiet dot, so the hours that do have snow jump out
   const cell = (i, txt) => { if(/^(0(\.0+)?%?|--|—)$/.test(String(txt))) return `<td class="z">·</td>`; const ty = ptype(C.cons[i]); return `<td style="color:${ty==="none"?"var(--text)":PT[ty]}">${txt}</td>`; };
   const ROWS = [
+    ["Why", i => hrWhy(C.cons[i], (C.cons[i].snow||0)*3, (C.cons[i].P||0)*3, true) || "—"],
     ["Precip chance", i=>{ const pp=C.pop.get(C.time[i]); return pp&&pp[1]? Math.round(100*pp[0]/pp[1])+"%" : "—"; }],
     [`Precipitation ${imp()?"in":"mm"}`, i=>{ const p=C.cons[i].P; return imp()? (p/25.4).toFixed(2) : p.toFixed(1); }],
     [`Snowfall ${imp()?"in":"cm"}`, i=>{ const v=C.cons[i].snow; return imp()? v.toFixed(2) : (v*2.54).toFixed(1); }],
@@ -1306,8 +1308,11 @@ function widgetPush(){ const L = S.loc; if(!L || !S.data || S.usedOld) return; c
   const Cb = cAt(L.base), v = [0,1,2].map(k => { const cd = Cb.consDays[k]; return cd?.n? Math.round((cd.day + cd.night)*10)/10 : 0; });
   let storm = ""; try{ const dv = k => { const cd = Cb.consDays[k]; return cd?.n? cd.day + cd.night : 0; }, s0 = [0,1,2,3,4,5,6].find(k => dv(k) >= 0.5);   // the next run of snowy days, same as "This week"
     if(s0 != null){ let e0 = s0; while(e0 < 6 && dv(e0+1) >= 0.5) e0++; const R = stormRange(Cb, Array.from({length: e0 - s0 + 1}, (_, j) => s0 + j)); if(R.v >= 1) storm = `${snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "")} ${s0 === 0? "today" : dow(Cb.days[s0])}${e0 > s0? "–" + dow(Cb.days[e0]) : ""}`; } }catch(e){}
+  // for link previews of the Nordic spots: the glide wax band right now and today's best window (both estimates, as in the app)
+  let wx = "", win = ""; try{ if(!isAlp() && S.ctx?.SIM){ const C0 = S.ctx.C, i = C0.nowIdx, w = wax(S.ctx.SIM[i], C0.cons[i]); wx = String(w?.glide||"").replace(/\s*\(.*$/, "").replace(/\s*\/.*$/, "");
+      const ds = daySummary(C0, S.ctx.SIM, C0.days[0]); if(ds?.best) win = `${hl(ds.best.from)}–${hl(ds.best.to)}`; } }catch(e){}
   store.set(key, Date.now());
-  fetch(API + "/widget", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({spot: L.name, d: Cb.days[0], v, storm, band: "base"})}).catch(()=>{}); }
+  fetch(API + "/widget", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({spot: L.name, d: Cb.days[0], v, storm, band: "base", wax: wx, win})}).catch(()=>{}); }
 function stormRange(C, ks){
   const ids = C.ids || [], q = (a,p) => { const m = a.filter(isNum).sort((x,y)=>x-y); if(!m.length) return null; const k = p*(m.length-1), i = Math.floor(k); return m[i] + ((m[i+1] ?? m[i]) - m[i])*(k-i); };
   const dv = k => { const cd = C.consDays[k]; return cd?.n? cd.day + cd.night : 0; }, rd = x => imp()? Math.round(x) : Math.round(x*2.54)/2.54;
@@ -1699,17 +1704,27 @@ function renderSL(C, cv = $("#cSL"), sayEl = $("#slSay"), days = S.slDays || 5, 
   ]}, options:o});
 }
 
+/* What's driving this 3-hour block, in weather words (not a score, not a surface call): falling snow and how cold it is,
+   rain, the freezing line, gusts. Quiet when nothing stands out. */
+function hrWhy(c, s3, P3, short){ const T = c.Te, w = [];
+  if(s3 >= 0.1) w.push(T <= -4? (short? "Cold snow" : "Fresh cold snow") : T > -1.5? (short? "Wet snow" : "Wet snow near freezing") : "Snowing");
+  else if(P3 >= 0.5 && T > 0.5) w.push("Rain");
+  else if(T > 2) w.push(short? "Thawing" : "Above freezing");
+  else if(T >= -1) w.push(short? "Near 32°" : "Near freezing");
+  else if(T <= -12) w.push("Very cold");
+  if(isNum(c.G) && c.G >= 50) w.push(short? "gusty" : `gusts ${fmtWind(c.G)}`);
+  const t = w.join(" · "); return t? t[0].toUpperCase() + t.slice(1) : ""; }
 function renderHourly(C, SIM){
   const alp = isAlp();
   let h = `<tr><th class="m">Time</th><th>Sky</th><th>Temp</th><th>Snow</th><th>Sky</th><th>Wind</th>${alp?"<th>Ridge</th>":""}</tr>`;
   const end = Math.min(C.time.length, C.nowIdx + 24*(S.hrDays||5)); let lastDay = "";
   for(let i=C.nowIdx;i<end;i+=3){
     let s=0, ok=false;
-    for(let j=i;j<i+3 && j<end;j++){ const c=C.cons[j]; if(!c) continue; ok=true; s+=c.snow; }
+    let P3 = 0; for(let j=i;j<i+3 && j<end;j++){ const c=C.cons[j]; if(!c) continue; ok=true; s+=c.snow; P3 += c.P || 0; }
     const c=C.cons[i], sim=SIM[i]; if(!ok || !c || !sim) continue;
     const t=C.time[i], d=t.slice(0,10), hr=+t.slice(11,13);
     if(d!==lastDay){ h += `<tr><td class="m" colspan="${alp?7:6}" style="color:var(--mute);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding-top:12px">${dayLabel(d)}</td></tr>`; lastDay=d; }
-    h += `<tr><td class="m">${hl(hr)}</td><td>${wxIcon(c, hr, 16)} ${SKY_TEXT[skyKind(c)]}</td><td>${fmtT(c.Te)}<span class="muted"> ${fmtT(sim.feels)}</span></td><td><span class="cell" style="background:${snowColor(s*2)}">${s<0.05?"–":fmtSnow(s,1)}</span></td><td>${sim.light.icon}</td><td>${fmtWind(c.W)}<span class="muted">/${fmtWind(c.G)}</span></td>${alp?`<td>${fmtWind(c.RW)}</td>`:""}</tr>`;
+    h += `<tr><td class="m">${hl(hr)}</td><td>${wxIcon(c, hr, 16)} ${SKY_TEXT[skyKind(c)]}${(w => w? `<small class="hr-why">${w}</small>` : "")(hrWhy(c, s, P3))}</td><td>${fmtT(c.Te)}<span class="muted"> ${fmtT(sim.feels)}</span></td><td><span class="cell" style="background:${snowColor(s*2)}">${s<0.05?"–":fmtSnow(s,1)}</span></td><td>${sim.light.icon}</td><td>${fmtWind(c.W)}<span class="muted">/${fmtWind(c.G)}</span></td>${alp?`<td>${fmtWind(c.RW)}</td>`:""}</tr>`;
   }
   $("#hTable").innerHTML = h;
 }
@@ -4278,7 +4293,7 @@ const openSL = () => openFX("sl");
 /* ================= Backcountry (Tour mode) =================
    Snowline only shows weather facts and the avalanche center's own forecast. It never rates avalanche danger,
    never calls a slope or a day safe, and never recommends where or whether to go. */
-const BC_WARN = `Avalanches kill people in Central Oregon. Snowline shows weather data and links the avalanche center's forecast. It does not assess avalanche danger, does not make recommendations, and cannot tell you whether any slope, route or day is safe. Weather models are often wrong in the mountains. You alone are responsible for your decisions in avalanche terrain.`;
+const BC_WARN = `Avalanches kill people in Central Oregon. Snowline shows weather estimates and passes the avalanche center's forecast through unchanged. It does not rate avalanche danger or say whether any slope, route or day is safe, and mountain forecasts are often wrong. Read the official avalanche forecast, carry a beacon, shovel and probe, get trained, and make your own call.`;
 function bcAcknowledge(force){
   if(!force && store.get("bcAck", 0) > Date.now() - 180*864e5) return;   // asked again every 6 months
   let sh = $("#bcAck"); if(!sh){ sh = document.createElement("div"); sh.id = "bcAck"; sh.className = "sheet"; document.body.appendChild(sh); }
@@ -5612,8 +5627,13 @@ document.addEventListener("click", e => { const b = e.target.closest?.("#ssShare
 
 
 /* ================= Sheets ================= */
-var openSheet = function(id){ $("#"+id).classList.add("on"); document.body.style.overflow="hidden"; if(id==="setSheet") renderSyncBox(); };
-var closeSheet = function(id){ $("#"+id).classList.remove("on"); if(!document.querySelector(".sheet.on")) document.body.style.overflow=""; };
+var openSheet = function(id){ const sh = $("#"+id); if(!sh) return; if(!sh.classList.contains("on")) sh._ret = document.activeElement;
+  sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); const h = sh.querySelector(".sheet-h h2"); if(h){ h.id = h.id || id + "-t"; sh.setAttribute("aria-labelledby", h.id); }
+  sh.classList.add("on"); document.body.style.overflow="hidden"; if(id==="setSheet") renderSyncBox();
+  // focus lands in the sheet (on its title, so nothing is pressed by accident), and goes back where it was on close
+  setTimeout(() => { if(!sh.classList.contains("on")) return; if(h){ h.tabIndex = -1; h.focus({preventScroll: true}); } }, 60); };
+var closeSheet = function(id){ const sh = $("#"+id); if(!sh) return; const was = sh.classList.contains("on"); sh.classList.remove("on"); if(!document.querySelector(".sheet.on")) document.body.style.overflow="";
+  if(was && sh._ret && document.contains(sh._ret)){ try{ sh._ret.focus({preventScroll: true}); }catch(e){} } sh._ret = null; };
 // Sheets join the history, so the phone's back button / gesture closes them instead of leaving the app.
 const _openSheet = openSheet, _closeSheet = closeSheet;
 openSheet = function(id){ const was = document.querySelector(".sheet.on"); _openSheet(id); if(!was && history.state?.sheet !== id) history.pushState({sheet:id}, "", location.href); };

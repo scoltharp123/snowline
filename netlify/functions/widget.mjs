@@ -30,7 +30,7 @@ export default async (req) => {
     const spot = String(b?.spot || ""); if (!SPOTS.includes(spot) && !/^[\w .,'()\-]{3,60}$/.test(spot)) return json({ error: "spot" }, { status: 400 });
     const v = Array.isArray(b?.v) ? b.v.slice(0, 3).map(x => Math.max(0, Math.min(80, +x || 0))) : null;
     if (!v || !/^\d{4}-\d\d-\d\d$/.test(String(b?.d))) return json({ error: "bad request" }, { status: 400 });
-    const snap = { spot, d: b.d, v: v.map(x => Math.round(x * 10) / 10), storm: String(b?.storm || "").slice(0, 60), band: ["base", "mid", "summit"].includes(b?.band) ? b.band : "base", at: Date.now() };
+    const snap = { spot, d: b.d, v: v.map(x => Math.round(x * 10) / 10), storm: String(b?.storm || "").slice(0, 60), band: ["base", "mid", "summit"].includes(b?.band) ? b.band : "base", wax: /^[A-Za-z \-]{0,24}$/.test(String(b?.wax || "")) ? String(b.wax || "") : "", win: /^[0-9apm:–\- ]{0,16}$/i.test(String(b?.win || "")) ? String(b.win || "") : "", at: Date.now() };
     try { await st().setJSON("s:" + spot, snap); } catch (e) {}
     return json({ ok: true });
   }
