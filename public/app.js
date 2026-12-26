@@ -614,7 +614,7 @@ function foldPreview(g){
     case "f-groom": { const x = t.match(/(\d+)\s*of (\d+) trails groomed/); return x? `${x[1]} of ${x[2]} groomed` : ""; }
     case "f-glide": return m(/(Fastest|Fast|Medium glide|Slow|Sticky)[^·]*?\d{1,2}[ap](–\d{1,2}[ap])?/).trim();
     case "f-mtn": { try{ const L = liftHolds(localToday()).filter(x=>x.p >= 0.35).sort((a,b)=>b.p-a.p); return !L.length? "No wind holds expected · est." : `${L[0].n}${L.length>1? ` +${L.length-1}` : ""}: hold ${L[0].p >= 0.65? "likely" : "possible"} · est.`; }catch(e){ return ""; } }
-    case "f-cams": { const n = g.querySelectorAll("#camCard img, #camCard [data-cam]").length; return n? `${n} live` : ""; }
+    case "f-cams": { const n = S.camN || 0; return n? `${n} cam${n === 1? "" : "s"}` : ""; }
     case "f-hour": { const C = S.ctx?.C; if(!C) return ""; const c = C.cons[C.nowIdx]; return isNum(c?.Te)? `${fmtT(c.Te)} now` : ""; }
     case "f-daily": return "15 days";
     case "f-mv": return "Watch it play out";
@@ -1452,7 +1452,7 @@ function weekHTML(C, SIM){
       const sl = Math.min(...xs.map(x => x.slMin)), slHi = Math.max(...xs.map(x => x.slMax));
       if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(round500(sl))}${/Bachelor|Meissner|Elk Lake|Bend/.test(S.loc?.name||"") && round500(sl) <= 3600? ", low enough for snow in Bend" : ""}` : "";   // the question every Bend local asks
       if(xs.some(x => x.kind === "mix") && isFinite(slHi) && slHi > L.base/FT) t += nordic? ". Some rain mixed in at times" : `. Rain at times below ${fmtEl(round500(slHi))}`;
-      if(split) t += ". Models split on this one";
+      if(split) t += ". Models split on this one, so it could come in higher or lower";
       else if(far) t += ". Still a few days out";
       lines.push([when(xs), t, xs.at(-1).k]);
     } else if(g === "rain"){
@@ -2765,7 +2765,7 @@ function renderSeasonCard(){
   const area = sr.some(r=>r[1]!=null)? `M0,${H} L${sr.map((r,i)=>`${X(i).toFixed(1)},${Y(r[1]??0).toFixed(1)}`).join(" L")} L${W},${H}Z` : "";
   const months = sr.map((r,i)=>[r[0],i]).filter(([d])=>d.slice(8)==="01").map(([d,i])=>`<span style="left:${(X(i)/W*100).toFixed(1)}%">${new Date(d+"T12:00:00Z").toLocaleString([], {month:"short", timeZone:"UTC"})}</span>`).join("");
   const unit = imp()? "″" : " cm", sw = v => v==null? "—" : imp()? v.toFixed(1)+"″" : Math.round(v*2.54)+" cm";
-  el.innerHTML = `<div class="card-h"><h2>Season so far${tipI("season")}</h2></div>
+  el.innerHTML = `<div class="card-h"><h2>Season so far${tipI("season")}</h2><span class="muted">water in the snowpack vs normal</span></div>
     ${seasonGaugeHTML(Z)}
     <div class="fr se-fr"><div><b class="num">${depth!=null? fmtSnow(depth,0) : "—"}</b><small>On the ground${depth!==N.depth? " · Bachelor snow plot" : ""}</small></div><div><b class="num">${fmtSnow(Z.fallen,0)}</b><small>Measured since Oct 1</small></div><div><b class="num">${sw(N.swe)}</b><small>Snow water${N.med!=null? ` · normal ${sw(N.med)}` : ""}</small></div></div>
     <svg viewBox="0 -4 ${W} ${H+4}" width="100%" height="120" preserveAspectRatio="none" class="se-ch"><defs><linearGradient id="seG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tk("quality-great")}" stop-opacity=".45"/><stop offset="1" stop-color="${tk("quality-great")}" stop-opacity="0"/></linearGradient></defs>
@@ -3206,7 +3206,7 @@ function dayPeekHTML(d){
   const cell = (k2, v, x="") => `<div class="dp-c"><span>${k2}</span><b class="num">${v}</b>${x? `<small>${x}</small>` : ""}</div>`;
   return `<div class="dp-h"><b>${k===0? "Today" : k===1? "Tomorrow" : dayLabel(d)}</b><span class="muted">${k<=1? md(d)+" · " : ""}6am–6am</span><button class="dp-x" aria-label="Close">✕</button></div>
     ${(i6 => i6 >= 0 && snow >= 0.2? hourStrip(C, i6, 24, {cls: "hst-day"}) : "")(C.time.indexOf(d + "T06:00"))}
-    <div class="dp-g">${cell("Snow", snowTxt, R.split && snow >= 0.5? "models split" : "")}${cell("Snow level", isFinite(slMin)? fmtEl(slMin) : "—", isFinite(slMin)? "lowest while wet" : "dry")}${cell("High / low", `${fmtT(hi)} / ${fmtT(lo)}`)}${cell("Gusts", cd.gmax? fmtWind(cd.gmax) + (imp()? " mph" : " km/h") : "—")}</div>
+    <div class="dp-g">${cell("Snow", snowTxt, R.split && snow >= 0.5? "models split · could be more or less" : "")}${cell("Snow level", isFinite(slMin)? fmtEl(slMin) : "—", isFinite(slMin)? "lowest while wet" : "dry")}${cell("High / low", `${fmtT(hi)} / ${fmtT(lo)}`)}${cell("Gusts", cd.gmax? fmtWind(cd.gmax) + (imp()? " mph" : " km/h") : "—")}</div>
     ${(() => { const i6 = C.time.indexOf(d + "T06:00"); if(i6 < 0) return ""; const n = [];
       const st = snowType(C, i6, 24); if(st) n.push(`${ico(ICONS.snow,14)} ${st.t} <span class="muted">· about ${st.q}:1</span>`);
       const ch = clearsAt(C, i6); if(ch != null && ch < 17) n.push(`${ico(ICONS.sun||ICONS.cloud,14)} Clears around ${hl(ch)}`);
@@ -3232,7 +3232,7 @@ function blockPeek(d1, d2){
   const cell = (k, v, x="") => `<div class="dp-c"><span>${k}</span><b class="num">${v}</b>${x? `<small>${x}</small>` : ""}</div>`;
   const nm = d => d === todayStr()? "Today" : dayLabel(d).split(" ")[0];
   box.innerHTML = `<div class="dp-h"><b>${nm(d1)}–${nm(d2)}</b><span class="muted">${ks.length} days</span><button class="dp-x" aria-label="Close">✕</button></div>
-    <div class="dp-g">${cell("Snow", R.v >= 0.5? snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "") : "Dry", R.split && R.v >= 0.5? "models split" : R.v >= 0.5? "models agree" : "")}${cell("Biggest day", dv(big) >= 0.5? fmtSnow(dv(big), 0) : "—", dv(big) >= 0.5? nm(C.days[big]) : "")}${cell("Snowy days", String(snowy), `of ${ks.length}`)}${cell("Snow level", isFinite(sl)? fmtEl(sl) : "—", isFinite(sl)? "lowest while wet" : "dry")}</div>
+    <div class="dp-g">${cell("Snow", R.v >= 0.5? snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "") : "Dry", R.split && R.v >= 0.5? "models split · could be more or less" : R.v >= 0.5? "models agree" : "")}${cell("Biggest day", dv(big) >= 0.5? fmtSnow(dv(big), 0) : "—", dv(big) >= 0.5? nm(C.days[big]) : "")}${cell("Snowy days", String(snowy), `of ${ks.length}`)}${cell("Snow level", isFinite(sl)? fmtEl(sl) : "—", isFinite(sl)? "lowest while wet" : "dry")}</div>
     ${hourStrip(C, Math.max(i0, C.nowIdx), Math.min(120, (i1 < 0? C.time.length : i1) - Math.max(i0, C.nowIdx)), {cls: "hst-day hst-blk"})}`;
   S.peek = key; box.classList.add("on"); card.querySelectorAll("[data-bd].bd-on").forEach(r => r.classList.remove("bd-on"));
 }
@@ -4004,7 +4004,7 @@ function renderStormLog(){
   const el = $("#logCard"); if(!el) return; const Z = S.extras[S.loc.name]?.verify?.resort?.plot?.season; if(!Z || !Z.storms?.length){ el.hidden = true; return; }
   const day = d => new Date(d + "T12:00:00Z").toLocaleDateString([], {month:"short", day:"numeric", timeZone:"UTC"}), span = x => x.start === x.end? day(x.start) : spanTxt(x.start, x.end);
   el.hidden = false;
-  el.innerHTML = `<div class="card-h"><h2>Storm log</h2><span class="muted">this season at the snow plot</span></div>
+  el.innerHTML = `<div class="card-h"><h2>Storm log</h2><span class="muted">new snow per storm · Bachelor snow plot</span></div>
     <div class="lg-top"><div><b class="num">${fmtSnow(Z.total, 0)}</b><small>since ${day(Z.since)}</small></div>${Z.biggest? `<div><b class="num">${fmtSnow(Z.biggest.v, 0)}</b><small>biggest day · ${day(Z.biggest.d)}</small></div>` : ""}<div><b class="num">${Z.storms.length}</b><small>storm${Z.storms.length > 1? "s" : ""}</small></div></div>
     <div class="lg-l">${Z.storms.map(x => `<div class="lg-r"><span>${span(x)}${x.ongoing? ` <i class="lg-on">ongoing</i>` : ""}</span><b class="num">${fmtSnow(x.measured, 0)}</b><small>${x.snowline != null? `Snowline said ${fmtSnow(x.snowline, 0)}` : "&nbsp;"}</small></div>`).join("")}</div>`;
 }
@@ -5229,7 +5229,7 @@ function wireCamStars(root, again){ root.querySelectorAll("[data-cam]").forEach(
 async function renderCamCard(){
   const card=$("#camCard"); if(!card || !S.loc) return; const L0=S.loc; const links = CAM_LINKS[L0.name]||[];
   const road = (await loadSpotCams(L0)).filter(c=>!ROAD_CAM_FILTER[L0.name] || ROAD_CAM_FILTER[L0.name].test(c.name)); if(S.loc!==L0) return;
-  const rc = RESORT_CAMS[L0.name] || []; const cams = [...rc, ...road];
+  const rc = RESORT_CAMS[L0.name] || []; const cams = [...rc, ...road]; S.camN = cams.length;   // one count for the header and the button
   if(!cams.length && !links.length){ card.remove(); return; }
   const view = store.get("camView","grid");
   const resort = rc.length? "" : links.map(([t,u])=>`<a class="cam-resort" href="${u}" target="_blank" rel="noopener"><span class="cam-ic">${ico(ICONS.camera,20)}</span><span><b>${t}</b><small>${/birkie/i.test(u)? "Live video along the trail, on birkie.com" : "Snow stake, summit and lift cams on the resort's site"}</small></span><span style="color:var(--ice)">↗</span></a>`).join("");
