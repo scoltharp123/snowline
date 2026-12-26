@@ -1142,7 +1142,7 @@ function renderDayDetail(C, SIM, el){
     <div><div class="l">Max gust</div><div class="v">${fmtWind(cd.gmax)} ${windU()}</div></div>
     ${S.mode==="alpine"? (closedOn(d)? "" : `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span></div></div>`) : S.mode==="bc"? `<div><div class="l">Snow level</div><div class="v">${fmtEl(c.sl)}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${w?speedColor(w.speed):""}">${w? w.speed : "—"}</div></div>`}
     ${x? `<div class="full"><div class="l">Likely best window · forecast</div><div class="v"><b>${hl(x.best.from)}–${hl(x.best.to)}</b> · ${x.best.sim.light.icon} ${x.best.sim.light.label}</div></div>`:""}
-    ${(()=>{ const wet = (cd.day + cd.night) >= 0.1 || (cd.rain||0) >= 1, sp = wet && isNum(sl)? slPlaces(sl) : ""; return sp? `<div class="full"><div class="l">Snow level · ~${fmtEl(sl)}</div><div class="v">${sp}</div></div>` : ""; })()}
+    ${(()=>{ const wet = (cd.day + cd.night) >= 0.1 || (cd.rain||0) >= 1, sp = wet && isNum(sl)? slPlaces(sl) : ""; return sp? `<div class="full"><div class="l">Snow level today · average ~${fmtEl(sl)}</div><div class="v">${sp}</div></div>` : ""; })()}
     ${(()=>{ const an=aspectNote(C,d); return an? `<div class="full"><div class="l">${byMode("Slope aspects","Sun vs. shade")}</div><div class="v">${an.line}</div></div>` : ""; })()}
     ${w? `<div class="full"><div class="l">Wax estimate, 9am</div><div class="v">Glide: ${w.glide}${S.mode==="classic"?`<br>Kick: ${w.kick}`:""}</div></div>`:""}
   </div>${hourlyChartHTML(C, SIM, d)}</div>`;
@@ -1396,7 +1396,7 @@ function wkRow(w, t){
   const amt = /(~?\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?(?:″|"| cm))/g;
   let bend = false;
   const rest = parts.map(x => { if(/low enough for snow in Bend/i.test(x)){ bend = true; x = x.replace(/,?\s*low enough for snow in Bend/i, ""); }
-    return x.replace(/^Snow level down to /i, "Snow level "); }).filter(Boolean);
+    return x.replace(/^Snow level down to /i, "Snow level as low as "); }).filter(Boolean);
   const h = esc(head).replace(amt, '<em class="wk-a">$1</em>');
   return `<li class="wk-row${dry? " wk-dry" : ""}"><b>${w}</b><span><span class="wk-hd">${h}</span>${rest.length || bend? `<small class="wk-dt">${rest.map(esc).join(" · ")}${bend? `${rest.length? " " : ""}<i class="wk-bend">Snow in Bend</i>` : ""}</small>` : ""}</span></li>`;
 }
@@ -1450,7 +1450,7 @@ function weekHTML(C, SIM){
       if(!nordic && spread){ const other = S.band === "summit"? cAt(L.base) : cAt(L.top), ov = xs.reduce((a, x) => { const cd = other.consDays[x.k]; return a + (cd?.n? cd.day + cd.night : 0); }, 0);
         if(Math.abs(ov - v) >= 1) t += `, ${amt(ov, ov*0.8, ov*1.2).replace(/^about /,"")} at the ${S.band === "summit"? "base" : "top"}`; }
       const sl = Math.min(...xs.map(x => x.slMin)), slHi = Math.max(...xs.map(x => x.slMax));
-      if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(round500(sl))}${/Bachelor|Meissner|Elk Lake|Bend/.test(S.loc?.name||"") && round500(sl) <= 3600? ", low enough for snow in Bend" : ""}` : "";   // the question every Bend local asks
+      if(isNum(sl) && isFinite(sl)) t += sl < L.base/FT - 150 ? `. Snow level down to ${fmtEl(Math.round(sl*FT/100)*100/FT)}${/Bachelor|Meissner|Elk Lake|Bend/.test(S.loc?.name||"") && round500(sl) <= 3600? ", low enough for snow in Bend" : ""}` : "";   // the question every Bend local asks
       if(xs.some(x => x.kind === "mix") && isFinite(slHi) && slHi > L.base/FT) t += nordic? ". Some rain mixed in at times" : `. Rain at times below ${fmtEl(round500(slHi))}`;
       if(split) t += ". Models split on this one, so it could come in higher or lower";
       else if(far) t += ". Still a few days out";
@@ -1839,7 +1839,7 @@ function smScrubWire(){
   let x0 = null, on = false, hideT;
   const show = cx => { const D = S.smScrub, C = S.ctx?.C; if(!D || !C) return; const r = cw.getBoundingClientRect(), fr = Math.min(1, Math.max(0, (cx - r.left)/r.width)), k = Math.round(fr*(D.T.length - 1)), t = D.T[k], i = idxOf(C).get(t), c = i != null? C.cons[i] : null;
     const day = t.slice(0,10) === todayStr()? "" : dow(t.slice(0,10)) + " ";
-    const bits = [`<b>${day}${hl(+t.slice(11,13))}</b>`, `${D.f(D.cum[k])} by then`];
+    const bits = [`<b>${day}${hl(+t.slice(11,13))}</b>`, D.live? `+${D.f(D.cum[k])} from now` : `${D.f(D.cum[k])} by then`];
     if(c && c.snow >= 0.05) bits.push(`${fmtSnow(c.snow, 1).replace('"', "″")}/hr`); if(c && isNum(c.Te)) bits.push(fmtT(c.Te)); if(c && c.P >= 0.1 && isNum(c.sl)) bits.push(`snow level ${fmtEl(c.sl)}`);
     rd.innerHTML = bits.join(" · "); cur.style.left = (fr*100) + "%"; cur.hidden = rd.hidden = false; };
   cw.addEventListener("pointerdown", e => { x0 = e.clientX; on = false; clearTimeout(hideT); });
@@ -3226,13 +3226,15 @@ function blockPeek(d1, d2){
   let box = $("#dayPeek"); if(!box){ box = document.createElement("div"); box.id = "dayPeek"; box.className = "dp"; card.querySelector(".ss")?.after(box); }
   const key = "bk:" + d1; if(S.peek === key && box.classList.contains("on")){ closePeek(); return; }
   const ks = []; for(let k = k1; k <= k2; k++) ks.push(k); const R = stormRange(C, ks), dv = k => { const cd = C.consDays[k]; return cd?.n? cd.day + cd.night : 0; };
-  const big = ks.reduce((a, k) => dv(k) > dv(a)? k : a, ks[0]), snowy = ks.filter(k => dv(k) >= 0.5).length;
+  const shown = k => { const d = snowNum(dv(k)); return d < 0.5? 0 : Math.round(d); }, disp = ks.reduce((a, k) => a + shown(k), 0);
+  const big = ks.reduce((a, k) => dv(k) > dv(a)? k : a, ks[0]), snowy = ks.filter(k => shown(k) >= 1).length;
+  const unit = imp()? "″" : " cm", rgTxt = R.v >= 0.5 && isNum(R.lo) && isNum(R.hi) && Math.round(snowNum(R.hi)) > Math.round(snowNum(R.lo))? `models ${Math.round(snowNum(R.lo))}–${Math.round(snowNum(R.hi))}${unit}` : "";
   let sl = Infinity, i0 = C.time.indexOf(d1 + "T06:00"); const i1 = C.time.indexOf(dateAdd(d2, 1) + "T06:00");
   for(let i = Math.max(i0, C.nowIdx); i >= 0 && i < (i1 < 0? C.time.length : i1); i++){ const c = C.cons[i]; if(c && c.P >= 0.2 && isNum(c.sl)) sl = Math.min(sl, c.sl); }
   const cell = (k, v, x="") => `<div class="dp-c"><span>${k}</span><b class="num">${v}</b>${x? `<small>${x}</small>` : ""}</div>`;
   const nm = d => d === todayStr()? "Today" : dayLabel(d).split(" ")[0];
   box.innerHTML = `<div class="dp-h"><b>${nm(d1)}–${nm(d2)}</b><span class="muted">${ks.length} days</span><button class="dp-x" aria-label="Close">✕</button></div>
-    <div class="dp-g">${cell("Snow", R.v >= 0.5? snowRangeTxt(R.v, R.lo, R.hi).replace(/^about /, "") : "Dry", R.split && R.v >= 0.5? "models split · could be more or less" : R.v >= 0.5? "models agree" : "")}${cell("Biggest day", dv(big) >= 0.5? fmtSnow(dv(big), 0) : "—", dv(big) >= 0.5? nm(C.days[big]) : "")}${cell("Snowy days", String(snowy), `of ${ks.length}`)}${cell("Snow level", isFinite(sl)? fmtEl(sl) : "—", isFinite(sl)? "lowest while wet" : "dry")}</div>
+    <div class="dp-g">${cell("Snow · sum of bars", disp >= 1? `${disp}${unit}` : "Dry", R.v < 0.5? "" : rgTxt? `${rgTxt}${R.split? " · split, could be more or less" : ""}` : R.split? "models split · could be more or less" : "models agree")}${cell("Biggest day", dv(big) >= 0.5? fmtSnow(dv(big), 0) : "—", dv(big) >= 0.5? nm(C.days[big]) : "")}${cell("Snowy days", String(snowy), `of ${ks.length}`)}${cell("Snow level", isFinite(sl)? fmtEl(sl) : "—", isFinite(sl)? "lowest while wet" : "dry")}</div>
     ${hourStrip(C, Math.max(i0, C.nowIdx), Math.min(120, (i1 < 0? C.time.length : i1) - Math.max(i0, C.nowIdx)), {cls: "hst-day hst-blk"})}`;
   S.peek = key; box.classList.add("on"); card.querySelectorAll("[data-bd].bd-on").forEach(r => r.classList.remove("bd-on"));
 }
@@ -3314,10 +3316,11 @@ try{ navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // cold start clea
   addEventListener("touchend", () => { if(!sh) return; const b = sh, id = b.closest(".sheet")?.id; sh = null; b.classList.remove("drag"); b.style.transform = "";
     if(dy > 90 && id){ try{ navigator.vibrate?.(5); }catch(_){} closeSheet(id); } });
 })();
-// the tab bar slims while you read down the forecast and comes back the moment you scroll up (or reach the end)
+// the tab bar hides while you read down the forecast and comes back the moment you scroll up (or reach the end)
 (()=>{ let last = scrollY, raf = 0; addEventListener("scroll", () => { if(raf) return; raf = requestAnimationFrame(() => { raf = 0; const tb = document.getElementById("tabs"); if(!tb) return;
   const y = scrollY, end = y + innerHeight >= document.documentElement.scrollHeight - 40;
-  if(y < 120 || end || y < last - 6) tb.classList.remove("mini"); else if(y > last + 6) tb.classList.add("mini"); last = y; }); }, {passive: true}); })();
+  // reading down: the bar steps out of the way entirely (nothing under it is ever covered); any scroll up, or the end, brings it back
+  if(y < 120 || end || y < last - 6) tb.classList.remove("mini", "away"); else if(y > last + 6) tb.classList.add("away"); last = y; }); }, {passive: true}); })();
 (()=>{ let hid = 0; document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState === "hidden"){ hid = Date.now(); return; }
   try{ if(!document.hidden) navigator.clearAppBadge?.().catch(()=>{}); }catch(e){}   // opened: the icon badge has done its job
@@ -3555,7 +3558,7 @@ function renderNowcast(){
     // Live storm tracker: what's measured so far (snow plot at Bachelor, the nearest snow sensor elsewhere, only when it's
     // near this elevation) + what's still coming + when it comes down hardest
     const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - S.ctx.e*FT) <= 1500)? ob0 : null;
-    const fell = !document.querySelector(".storm-h, .sm-live") && ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? (ob.near? `about ${fmtSnow(ob.new24, 0)} in 24 h nearby` : `<b>${fmtSnow(ob.new24, 0)}</b> in 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}`) : "";
+    const fell = !document.querySelector(".storm-h, .sm-live") && ob && !ob.disagree && isNum(ob.new24) && ob.new24 >= 0.5 ? (ob.near? `about ${fmtSnow(ob.new24, 0)} in 24 h nearby` : `<b>${fmtSnow(ob.new24, 0)}</b> in the last 24 h at ${esc(/snow plot/i.test(ob.name)? "the snow plot" : "the snow sensor")}`) : "";
     const more = n.totIn >= 0.3? `${fmtSnow(n.totIn, n.totIn<1?1:0)} more${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : hard(n.nowRate);
     const peak = n.peakRate >= 0.4 && n.peakMs > Date.now() + 30*60e3 ? `heaviest around ${ncClock(n.peakMs)}` : "";
     h = `<div class="nc nc-now nc-live"><div class="nc-i">${ico(ICONS.snow,20)}</div><div class="nc-t"><span class="nc-live-h"><span class="nc-dot"></span>Snowing now</span><span class="nc-x">${[fell, more, peak].filter(Boolean).join(" · ")}</span></div></div>`;
@@ -6011,7 +6014,8 @@ function daySky(C, d){ let sn = 0, cc = [], firstSnow = null;
   for(let h = 9; h <= 16; h++){ const i = C.time.indexOf(`${d}T${String(h).padStart(2,"0")}:00`); const c = C.cons[i]; if(!c) continue;
     sn += c.snow || 0; if((c.snow || 0) >= 0.05 && firstSnow == null) firstSnow = h; if(isNum(c.CC)) cc.push(c.CC); }
   const tm = d !== todayStr();   // after 3pm the card is about tomorrow: the headline has to say so too
-  if(sn >= 0.5) return firstSnow >= 12? `Snow ${tm? "tomorrow afternoon" : "this afternoon"} · about ${fmtSnow(sn, 0)}` : `Snow ${tm? "tomorrow" : "today"} · about ${fmtSnow(sn, 0)}`;
+  // the window is said out loud (9a–4p, ski hours), so it can't be mistaken for the 6am–6am day in Snow Summary
+  if(sn >= 0.5) return firstSnow >= 12? `Snow ${tm? "tomorrow afternoon" : "this afternoon"} · about ${fmtSnow(sn, 0)} by 4p` : `Snow ${tm? "tomorrow " : ""}9a–4p · about ${fmtSnow(sn, 0)}`;
   if(sn >= 0.1) return "Flurries";
   const a = cc.length? cc.reduce((p,q)=>p+q,0)/cc.length : 50; return a < 25? "Sunny" : a < 65? "Partly sunny" : "Cloudy"; }
 function qStripHTML(C, SIM){
@@ -6274,7 +6278,7 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up since ${tLabel(C, s0).replace(/^(\w+) /, (m, d) => C.time[s0].slice(0,10) === todayStr()? "" : d + " ")}<small>${[tot >= 0.5? `${f(tot)} more coming` : "winding down", (r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up since ${tLabel(C, s0).replace(/^(\w+) /, (m, d) => C.time[s0].slice(0,10) === todayStr()? "" : d + " ")}<small>${[(rem => rem >= 0.5? `${f(rem)} more by ${(t => (t.slice(0,10) === todayStr()? "" : dow(t.slice(0,10)) + " ") + hl(+t.slice(11,13)))(T[Math.min(b, T.length - 1)])}` : "winding down")(sTot(Math.min(b, T.length - 1))), (r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
@@ -6291,7 +6295,7 @@ ${flakes}
     // within a day of the first flakes (or once it's snowing) the storm is on radar: one tap to watch it come in
     // radar sits in the card's chip row, a quiet link of its own (the rest of the card opens the storm chart)
     const rb = $("#smRad"); if(rb){ const go = e => { e.stopPropagation(); e.preventDefault(); radarView(); }; rb.onclick = go; rb.onkeydown = e => { if(e.key === "Enter" || e.key === " ") go(e); }; }
-    S.smScrub = {T, cum: T.map((_, k) => sTot(k)), f};
+    S.smScrub = {T, cum: T.map((_, k) => sTot(k)), f, live: !!liveH};
     $("#smShare")?.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); openShareSheet(); });   // the storm, as a picture for the group text
     $("#smOpen").onclick = e => { if(S.smScrubbed){ S.smScrubbed = false; e.preventDefault(); return; } S.fxDays = 5; openFX("tot"); };
     smScrubWire();

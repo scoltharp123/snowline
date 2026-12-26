@@ -1675,6 +1675,19 @@ body.snap-old #app #snowCard .card-h h2::after{content:"Updating…";margin-left
 #view-favs .vh{justify-content:flex-end;min-height:0;margin-top:4px}
 #view-favs .vh:empty,#view-favs .vh:not(:has(button)){display:none}
 .mp-reset{display:flex!important;align-items:center;justify-content:center;width:34px;height:34px;background:var(--surface-100)!important;color:var(--text)!important;margin-top:8px!important}
+/* tab bar: out of the way while reading down, and while any sheet or the day popover is open */
+#tabs{transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .25s ease}
+#tabs.away,body:has(.sheet.on) #tabs,body:has(#dayPeek.on) #tabs{transform:translateY(calc(100% + 24px + var(--sab)))!important;opacity:0;pointer-events:none}
+@media (min-width:700px){#tabs.away,body:has(.sheet.on) #tabs,body:has(#dayPeek.on) #tabs{transform:translate(-50%,calc(100% + 24px + var(--sab)))!important}}
+/* ── macOS utility pass ── */
+/* numbers never shift sideways as they update or scrub */
+.num,svg text,.sm-rdo,.kv .v,td,.b3-s,.ss-big,.wk-a,.dp-c b,.gt-n b,#upd,.upd-at{font-variant-numeric:tabular-nums}
+/* snappy, restrained motion: 150–220ms ease-out on switches and disclosures */
+.seg button,.elv button,.lt-sub button{transition:background-color .18s ease-out,color .18s ease-out,box-shadow .18s ease-out}
+main details[open]>:not(summary){animation-duration:.2s!important}
+.sm-cur{transition:left .06s linear}
+.sm-rdo{transition:opacity .15s ease-out}
+.dp{animation:mac-in .2s ease-out}
 </style>
 </head>
 <body>

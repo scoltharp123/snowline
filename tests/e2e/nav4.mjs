@@ -31,6 +31,7 @@ await p.evaluate(()=>{ const el=document.body; const mk=(x)=>new Touch({identifi
 console.log('edge swipe closes sheet:', await p.evaluate(()=>!document.querySelector('#dhSheet.on')));
 // 4) scroll memory across views
 await p.evaluate(()=>scrollTo(0,900)); await p.waitForTimeout(200);
+await p.evaluate(()=>scrollTo(0,880)); await p.waitForTimeout(450);   // a little scroll up brings the tab bar back
 await p.click('#tabs a[data-v="favs"]'); await p.waitForTimeout(600);
 await p.click('#tabs a[data-v="forecast"]'); await p.waitForTimeout(900);
 console.log('scroll restored:', await p.evaluate(()=>Math.round(scrollY)));
