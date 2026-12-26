@@ -1727,6 +1727,12 @@ main details[open]>:not(summary){animation-duration:.2s!important}
 .mh-n{font-size:62px;line-height:56px}.mh-n .mh-t{font-size:32px}.mh-n .mh-u{font-size:30px}
 .mh-c{font-size:13px;line-height:17px;padding-bottom:2px}
 .mh-f b{font-size:17px}.mh-chip{height:28px}
+/* phones: the Last 24 Hours line stays tidy: time and source tag on one line, the snow plot since-note under them */
+@media (max-width:599px){
+  #snowCard .ss-t{flex-wrap:wrap;justify-content:flex-end;row-gap:3px;column-gap:8px;min-width:0}
+  #snowCard .ss-t .ss-at,#snowCard .ss-t .u{white-space:nowrap}
+  #snowCard .ss-since{flex-basis:100%;text-align:right;font-size:11px;white-space:nowrap;color:var(--text-3)}
+}
 </style>
 </head>
 <body>
