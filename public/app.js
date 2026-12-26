@@ -723,7 +723,7 @@ function render(){
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><i class="skel" style="width:3.2em"></i></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · updated ${(m => m < 60? `${m} min ago` : m < 24*60? `${Math.round(m/60)} hr ago` : t2)(Math.max(1, Math.round((Date.now() - at)/60e3)))}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
-    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), sun: bluebird(C), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, near: !!ob?.near, nearConf: !!ob?.confirmed, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
+    ${(()=>{ const ob0 = resortObs() || plotObs() || nearObs(), ob = ob0 && (!isNum(ob0.elevFt) || Math.abs(ob0.elevFt - e*FT) <= 1500)? ob0 : null; return snowSummaryHTML(ob && isNum(ob.new24)? ob.new24 : C.past24, C.consDays.map(d=>d.n? d.day+d.night : null), C.days, {cw: innerWidth < 600? Math.max(26, Math.min(40, Math.floor((innerWidth - 40)/10))) : 26, past: pastDaysSnow(C), labels:true, q:quality, mix: C.consDays.map(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4), sun: bluebird(C), measured: ob && isNum(ob.new24)? ob.name : null, measAt: ob?.at, reported: !!ob?.reported, near: !!ob?.near, nearConf: !!ob?.confirmed, disagree: !!ob?.disagree, confirmed: !!ob?.confirmed}); })()}
     <div class="qkey"><span class="qk-t">Daily snow</span><span class="qk-i"><span><i class="qk-b" style="background:${barColor(3)}"></i>Snow</span><span data-k="${barColor(7)}"><i class="qk-b" style="background:${barColor(7)}"></i>6″+</span><span data-k="${barColor(13)}"><i class="qk-b" style="background:${barColor(13)}"></i>12″+</span>${C.consDays.slice(0,15).some(d => d.pTot >= 2 && d.pRain/d.pTot >= 0.4 && d.day + d.night >= 0.05)? `<span><i class="qk-b qk-mix" style="background:repeating-linear-gradient(45deg,${barColor(3)} 0 2px,var(--surface-100) 2px 4px)"></i>Rain mix</span>` : ""}${bluebird(C).slice(0,15).some(Boolean)? `<span><b class="qk-sun">☀\uFE0E</b>Sunny after</span>` : ""}</span>
     ${S.mode==="bc"? "" : `<span class="qk-t">How it skis</span><span class="qk-i">${[["Epic",8.6],["Great",7],["Good",5.5]].map(([l,v])=>`<span data-kq="${l}"><i style="background:${dashColor(v)}"></i>${l}</span>`).join("")}</span>`}</div>
     <div id="lapseHero"></div>
@@ -1021,7 +1021,7 @@ function renderRightNow(C, SIM, e){
       <div class="rn-b"><div class="rn-w num"><span class="arr" style="transform:rotate(${(c.WD||0)+180}deg)">↑</span>${fmtWind(c.W)} <small>${windU()}</small></div><div class="muted">${compass(c.WD)} gusts to ${fmtWind(c.G)}</div></div>
     </div>
     <div class="kv kv-now">
-      ${W? `<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide.replace(/\s*\((.*)\)$/, '<small class="wx-r">$1</small>')}</div></div>${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
+      ${W? `${S.mode==="classic"? `<div><div class="l">Kick wax · estimate</div><div class="v">${W.kick}</div></div>` : ""}<div><div class="l">Glide wax · estimate</div><div class="v">${W.glide.replace(/\s*\((.*)\)$/, '<small class="wx-r">$1</small>')}</div></div>${S.mode==="classic"? "" : `<div><div class="l">Tracks</div><div class="v" style="color:${speedColor(W.speed)}">${W.speed}</div></div>`}` : ""}
       ${S.mode==="alpine" && isBach()? "" : S.mode==="alpine"? `<div><div class="l">Lift wind · estimate${tipI("lifts")}</div><div class="v"><span class="badge b-${lh.k}">${lh.label}</span> <span class="muted" style="white-space:nowrap">ridge ${fmtWind(c.RW)} ${windU()}</span></div></div>` : S.mode==="bc"? `<div><div class="l">Ridgetop wind</div><div class="v">${fmtWind(c.RW)} ${windU()} ${compass(c.WD)}</div></div>` : ""}
 
     </div>
@@ -3144,10 +3144,10 @@ function sinceLine(){
   const stNow = (store.get("stTrack:" + name, []) || []).at(-1), R = extrasFor(S.loc).groom?.report, G = extrasFor(S.loc).groom;
   store.set(k, {t: now, storm: stNow && now - stNow.t < 3*3600e3? stNow.v : null});
   const P = S.lookPrev[name]; el.hidden = true; el.innerHTML = ""; if(!P || now - P.t < 3600e3 || now - P.t > 4*86400e3) return;
-  const out = [];
-  const plot = /^Mt\. Bachelor/.test(name)? plotSince(P.t) : 0; if(plot >= 1) out.push(`<b>+${fmtSnow(plot,0).replace('"',"″")}</b> at the snow plot`);
+  const out = [], hero = !!document.querySelector(".storm-h");   // the big snow headline already says what fell: don't say it again here
+  const plot = /^Mt\. Bachelor/.test(name) && !hero? plotSince(P.t) : 0; if(plot >= 1) out.push(`<b>+${fmtSnow(plot,0).replace('"',"″")}</b> at the snow plot`);
   if(isNum(P.storm) && stNow && now - stNow.t < 3*3600e3){ const d = fxIn(stNow.v) - fxIn(P.storm); if(Math.abs(d) >= (imp()? 2 : 5)) out.push(`storm forecast <b>${d > 0? "up" : "down"} ${fmtSnow(Math.abs(stNow.v - P.storm),0).replace('"',"″")}</b>`); }
-  if(R?.updated && R.updated > P.t && /^Mt\. Bachelor/.test(name)){ const n = v => isNum(+v) && v !== "" && v != null? +v : -1, v = Math.max(n(R.h24), n(R.overnight)); if(v >= 1) out.push(`Bachelor reported <b>${fmtSnow(v,0).replace('"',"″")}</b>`); }
+  if(!hero && R?.updated && R.updated > P.t && /^Mt\. Bachelor/.test(name)){ const n = v => isNum(+v) && v !== "" && v != null? +v : -1, v = Math.max(n(R.h24), n(R.overnight)); if(v >= 1) out.push(`Bachelor reported <b>${fmtSnow(v,0).replace('"',"″")}</b>`); }
   const gr = (G?.nordic?.trails || G?.trails || []).filter(x => x.updated && +new Date(x.updated) > P.t).length; if(!isAlp() && gr) out.push(`<b>${gr}</b> trail${gr === 1? "" : "s"} groomed`);
   if(!out.length) return;
   const t = new Date(P.t), when = spotDate(t) === spotDate()? t.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).replace(":00","").replace(" ","").toLowerCase() : spotDate(t) === dateAdd(spotDate(), -1)? "yesterday" : t.toLocaleDateString([], {weekday:"short"});
@@ -3790,7 +3790,9 @@ function renderGroomTop(card, G){
   if(bach && D && D.groomed){
     const age = D.latest? Date.now() - D.latest : null, fresh = age != null && age < 14*3600e3, old = age != null && age > 36*3600e3;
     const kinds = Object.entries(D.kinds||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n} ${esc(k.replace(/ And /g," & ").toLowerCase())}`).join(" · ");
-    head = `<div class="gt-h"><div class="gt-n"><b class="num">${D.groomed}</b><span>of ${D.total} trails groomed</span></div>
+    // classic skiers look for set tracks: from the same report, the trails groomed for classic
+    const clN = Object.entries(D.kinds||{}).filter(([k]) => /classic/i.test(k)).reduce((a, [, n]) => a + n, 0), cl = S.mode === "classic" && clN > 0;
+    head = `<div class="gt-h"><div class="gt-n"><b class="num">${cl? clN : D.groomed}</b><span>of ${D.total} trails ${cl? "set for classic" : "groomed"}</span></div>
       ${D.latest? `<span class="gt-pill ${fresh? "ok" : old? "old" : ""}"><i></i>${old? "Not updated since " : "Reported "}${grWhen(D.latest)}</span>` : ""}</div>
       ${kinds? `<div class="gt-k">${kinds}</div>` : ""}`;
     const T = (D.trails||[]), top = T.slice(0, 5);

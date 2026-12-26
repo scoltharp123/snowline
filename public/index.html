@@ -1644,6 +1644,20 @@ body[data-mode="classic"] #mapLayers [data-l="lySlope"],body[data-mode="classic"
 .today-blk>.answer .verdict{border-radius:var(--r-card) var(--r-card) 0 0!important;border-bottom:0!important;margin:0!important}
 .today-blk>.answer+#nowCard{margin:0;border-radius:0 0 var(--r-card) var(--r-card)!important;border-top:1px solid var(--line)!important;box-shadow:none}
 .rn-src{font-size:12px}
+/* ── Mobile refinement ── */
+/* phones: Last 24 hours becomes one line above the chart, so the chart gets the full width and all ten days fit */
+@media (max-width:599px){
+  #snowCard .ss{flex-direction:column}
+  #snowCard .ss-l{flex:none;flex-direction:row;align-items:baseline;gap:10px;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line);background:none}
+  #snowCard .ss-k{font-size:13px;white-space:nowrap}
+  #snowCard .ss-big{font-size:30px;margin:0;padding:0;background:none;line-height:1;letter-spacing:-.02em}
+  #snowCard .ss-t{display:flex!important;align-items:center;gap:8px;margin-left:auto;font-size:12px;text-align:right;color:var(--text-3)}
+  #snowCard .ss-t br{display:none}
+  #snowCard .ss-t .u{margin-top:0}
+  #snowCard .ss-r{padding:10px 4px 4px}
+}
+/* the floating tab bar never covers the end of the page */
+#app,main{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
 </style>
 </head>
 <body>
