@@ -720,7 +720,6 @@ function render(){
   <div id="nwsAlerts"></div>
   ${(()=>{ try{ return mHeroHTML(C, SIM, quality); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
-  ${S.loc?.name === "Meissner Nordic (Bend), OR"? `<details class="card mx-rep" id="mxRep"><summary><span class="mx-ic">${ico(ICONS.snow || ICONS.spark, 18)}</span><span class="mx-t"><b>Meissner grooming report</b><small>Daily grooming notes · from Nordic Pulse</small></span></summary><div class="mx-b"></div></details>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><i class="shim" style="width:3.2em"></i></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
       return `<span class="ss-hr">${old? `<span class="muted upd-at old">${navigator.onLine === false? "No signal" : "Couldn't refresh"} · updated ${(m => m < 60? `${m} min ago` : m < 24*60? `${Math.round(m/60)} hr ago` : t2)(Math.max(1, Math.round((Date.now() - at)/60e3)))}</span>` : `<span class="muted upd-at">${t2}</span>`}</span>`; })()}<button class="ss-sh" id="ssShare" type="button" aria-label="Share this snow summary as a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
@@ -738,6 +737,7 @@ function render(){
     </details>
   </section>
   <section class="card m-alerts" id="mAlerts" hidden aria-label="Road and lifts"></section>
+  ${S.loc?.name === "Meissner Nordic (Bend), OR"? `<details class="card mx-rep" id="mxRep"><summary><span class="mx-ic">${ico(ICONS.snow || ICONS.spark, 18)}</span><span class="mx-t"><b>Meissner grooming report</b><small>Daily grooming notes · from Nordic Pulse</small></span></summary><div class="mx-b"></div></details>` : ""}
   ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${verdict? "" : `<div id="ncStrip"></div>`}
   <i id="stormMiniHome" hidden></i><div id="stormMini"></div>
@@ -3360,7 +3360,7 @@ function mHeroHTML(C, SIM, quality){
   const unit = v => `${fmtSnow(v, v < 1? 1 : 0).replace('"', "")}<span class="mh-u">″</span>`;
   let big, cap;
   if(rest >= 0.5){ big = `<span class="mh-t">~</span>${unit(rest)}`; cap = `more today<br>by ${endH === 16? "4p" : "midnight"} · forecast`; }
-  else { let k = -1; for(let j = late? 1 : 0; j < Math.min(5, C.consDays.length); j++){ const d = C.consDays[j]; if(d?.n && d.day + d.night >= 1){ k = j; break; } }
+  else { let k = -1; for(let j = 1; j < Math.min(5, C.consDays.length); j++){   /* today's rest is already counted above: look from tomorrow */ const d = C.consDays[j]; if(d?.n && d.day + d.night >= 1){ k = j; break; } }
     if(k >= 0){ const d = C.consDays[k], v = d.day + d.night, nm = k === 0? "today" : k === 1? "tomorrow" : dow(C.days[k]);
       big = `<span class="mh-t">~</span>${unit(v)}`; cap = `${nm}<br>forecast`; }
     else { big = `Dry`; cap = `next 5 days<br>forecast`; } }
