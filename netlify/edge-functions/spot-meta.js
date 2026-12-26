@@ -47,7 +47,7 @@ export default async (req, context) => {
 
   const title = `${sp.short} snow forecast · Snowline`;
   const desc = describe(sp, snap) || (sp.nordic
-    ? `Free Nordic forecast for ${sp.short}: glide wax, best window, grooming and snow by the day.`
+    ? `Free Nordic forecast for ${sp.short}: glide wax, likely best window, grooming and snow by the day.`
     : `Free snow forecast for ${sp.short}: snow by elevation, the resort report and the week ahead.`);
   const canon = `${url.origin}${url.pathname}`;
   const set = (h, re, val) => re.test(h) ? h.replace(re, val) : h;
