@@ -3596,11 +3596,14 @@ async function loadNowcast(){
 function renderNowcast(){
   const el = $("#ncStrip"); if(!el || !S.ctx) return; const c = S.nc?.[S.loc.name+"|"+Math.round(S.ctx.e)]; if(!c){ el.innerHTML = ""; return; }
   const n = ncAnalyze(c.m, c.off); const hard = r => r >= 1? "heavy" : r >= 0.4? "steady" : "light";
+  // the top of the page says the same thing as this line: the 15-minute nowcast beats the hourly model for "is it snowing right now"
+  { const hs = $(".m-hero .mh-s"); if(hs && n){ if(n.state === "soon") hs.innerHTML = `<b>Snow in <span class="num">${ncIn(n.startMs)}</span></b><span>· nowcast</span>`;
+      else if(n.state === "now") hs.innerHTML = `<span class="mh-live"></span><b>Snowing now</b><span>· ${fmtSnow(Math.max(n.nowRate, 0.05), 1).replace('"', "″")}/hr</span>`; } }
   let h = "";
   const line = (cls, ic, t, x) => `<div class="nc ${cls}"><div class="nc-i">${ic}</div><div class="nc-t">${t}${x? `<span class="nc-x"> · ${x}</span>` : ""}</div></div>`;
   if(n?.state==="soon" && (n.totIn >= 0.3)){   // when it starts (a countdown inside 90 min, the clock time after), when it's heaviest, how much by when
     const far = n.startMs - Date.now() > 90*60e3, pk = n.peakRate >= 0.4 && n.peakMs > n.startMs + 30*60e3? `heaviest around ${ncClock(n.peakMs)}` : "";
-    const amt = n.totIn >= 0.5? `about ${fmtSnow(n.totIn, n.totIn<1?1:0)}${n.endMs? ` by ${ncClock(n.endMs)}` : ""}` : "";
+    const amt = n.totIn >= 0.5? `about ${fmtSnow(n.totIn, n.totIn<1?1:0)}${n.endMs? ` by ${ncClock(n.endMs)}` : " in the next 7 h"}` : "";
     h = line("nc-soon", ico(ICONS.snow,20), far? `Snow starts around <b class="num">${ncClock(n.startMs)}</b>` : `Snow in <b class="num" data-nc="${n.startMs}">${ncIn(n.startMs)}</b>`, [pk, amt].filter(Boolean).join(" · ")); }
   else if(n?.state==="now"){
     // Live storm tracker: what's measured so far (snow plot at Bachelor, the nearest snow sensor elsewhere, only when it's
