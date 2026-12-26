@@ -720,7 +720,6 @@ function render(){
   <div id="nwsAlerts"></div>
   ${(()=>{ try{ return mHeroHTML(C, SIM, quality); }catch(err){ return ""; } })()}
   ${S.mode==="bc"? `<section class="card bc-card" id="bcCard"></section>`:""}
-  ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${S.loc?.name === "Meissner Nordic (Bend), OR"? `<details class="card mx-rep" id="mxRep"><summary><span class="mx-ic">${ico(ICONS.snow || ICONS.spark, 18)}</span><span class="mx-t"><b>Meissner grooming report</b><small>Daily grooming notes · from Nordic Pulse</small></span></summary><div class="mx-b"></div></details>` : ""}
   <section class="card" id="snowCard">
     <div class="card-h"><h2>Snow Summary${tipI("quality")}</h2>${D.ensPending? `<span class="muted pend" title="Loading the ensemble runs"><i class="shim" style="width:3.2em"></i></span>` : (()=>{ const old = S.usedOld && Date.now()-S.usedOld > 30*60e3, at = old? S.usedOld : +D.fetched, t2 = new Date(at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
@@ -739,6 +738,7 @@ function render(){
     </details>
   </section>
   <section class="card m-alerts" id="mAlerts" hidden aria-label="Road and lifts"></section>
+  ${/^Mt\. Bachelor/.test(S.loc?.name||"")? `<section class="card news" id="newsCard" hidden></section>` : ""}
   ${verdict? "" : `<div id="ncStrip"></div>`}
   <i id="stormMiniHome" hidden></i><div id="stormMini"></div>
   ${(()=>{ try{ return tourStripHTML(C); }catch(err){ return ""; } })()}
@@ -3375,7 +3375,7 @@ function mHeroHTML(C, SIM, quality){
   let chip = "";
   if(S.mode !== "bc"){ const k = late? 1 : 0, q = quality?.[k], d = C.days[k]; let win = "";
     try{ const ds = daySummary(C, SIM, d); if(ds?.best) win = `${hl(ds.best.from)}–${hl(ds.best.to)}`; }catch(e){}
-    if(isNum(q)){ const w = qWord(q), n = {Epic:4, Great:3, Good:2, Fair:1, Poor:0}[w], col = dashColor(q);
+    if(isNum(q)){ const w = qWord(q), n = {Epic:4, Great:3, Good:2, Fair:1, Poor:0}[w], col = tk({Epic:"quality-epic", Great:"quality-great", Good:"quality-good", Fair:"quality-fair", Poor:"quality-poor"}[w]) || dashColor(q);
       chip = `<div class="mh-q"><span class="mh-chip" style="--qc:${col}"><b>${w}</b><span class="mh-d" aria-hidden="true">${[0,1,2,3].map(j => `<i${j < n? "" : ' class="off"'}></i>`).join("")}</span></span>${win? `<span class="mh-w">${late? "Tomorrow · " : ""}Likely best <b class="num">${win}</b></span>` : ""}</div>`; } }
   const status = snowing? `<span class="mh-live"></span><b>Snowing now</b><span>· ${fmtSnow(rate, 1).replace('"', "″")}/hr</span>`
     : `<b>${esc(SKY_TEXT[skyKind(c)] || "Now")}</b><span>· ${fmtT(c.Te ?? c.T)}</span>`;
@@ -6326,12 +6326,12 @@ function renderStormMini(){ document.body.classList.remove("sm-on");
         const was = preOk && Math.abs(fxIn(pre.v) - fxIn(pace)) >= (imp()? 1 : 2.5)? ` · forecast was ${f(fxIn(pre.v))}` : "";
         liveH = so < 0.5
           ? `<div class="sm-h sm-live"><b class="num">${f(tot)}</b><span>on the way<small>snow plot hasn't risen yet${was}</small></span></div>`
-          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up since ${tLabel(C, s0).replace(/^(\w+) /, (m, d) => C.time[s0].slice(0,10) === todayStr()? "" : d + " ")}<small>${[(rem => rem >= 0.5? `${f(rem)} more by ${(t => (t.slice(0,10) === todayStr()? "" : dow(t.slice(0,10)) + " ") + hl(+t.slice(11,13)))(T[Math.min(b, T.length - 1)])}` : "winding down")(sTot(Math.min(b, T.length - 1))), (r => r && r.new24 > so + 0.5? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
+          : `<div class="sm-h sm-live"><b class="num">${f(so)}</b><span>snowpack up since ${tLabel(C, s0).replace(/^(\w+) /, (m, d) => C.time[s0].slice(0,10) === todayStr()? "" : d + " ")}<small>${[(rem => rem >= 0.5? `${f(rem)} more by ${(t => (t.slice(0,10) === todayStr()? "" : dow(t.slice(0,10)) + " ") + hl(+t.slice(11,13)))(T[Math.min(b, T.length - 1)])}` : "winding down")(sTot(Math.min(b, T.length - 1))), (r => r && r.new24 > so + 0.5 && !document.querySelector("[data-l24]")? `Bachelor report ${f(r.new24)}` : st.peak?.v > 0 && st.peak.i > C.nowIdx? `heaviest ${C.time[st.peak.i].slice(0,10) === todayStr()? tLabel(C, st.peak.i).replace(/^\w+ /, "") : tLabel(C, st.peak.i)}` : "")(resortObs())].filter(Boolean).join(" · ")}</small></span></div>`;
       }
     }
     // while it's snowing, Storm Live is the first thing on the page (right above Snow Summary); otherwise it sits in its usual place
     { const sc = $("#snowCard"), home = $("#stormMiniHome");
-      if(liveH && sc && el.nextElementSibling !== sc) sc.before(el); else if(!liveH && home && home.nextElementSibling !== el) home.after(el); }
+      if(liveH && sc && !$(".m-hero") && el.nextElementSibling !== sc) sc.before(el); /* with the morning read on top, Snow Summary stays first */ else if(!liveH && home && home.nextElementSibling !== el) home.after(el); }
     document.body.classList.toggle("sm-on", !!liveH);   // Storm Live already leads with the snow plot number: the big hero would say it twice
     el.innerHTML = `<button class="card sm-st${near? " near" : ""}${cd? "" : " live"}" id="smOpen" type="button" aria-label="Open the snow chart"><div class="sm-k"><span class="sm-tag">${cd? "Next storm" : liveH? "Storm live" : "Storm"}</span>${cd? `<span class="sm-cd">Arrives in <b class="num" id="smCD">${cd}</b></span>` : `<span class="sm-cd now"><i class="np-live"></i>Snowing now</span>`}<span class="sm-sh" id="smShare" role="button" tabindex="0" aria-label="Share this storm">${ico('<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',16)}</span></div>
       ${liveH || `<div class="sm-h"><b class="num">${f(tot)}</b><span>${startsTxt}${by}<small>whole storm · ${rng}</small></span><span class="sm-tr" id="smTrend"></span></div>`}
