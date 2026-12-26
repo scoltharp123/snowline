@@ -1616,14 +1616,14 @@ main details[open]>:not(summary){animation:mac-in .28s cubic-bezier(.2,.8,.2,1)}
 #app .qkey{flex-direction:row!important;flex-wrap:wrap;justify-content:center;gap:4px 14px}
 #app .qkey .qk-i{gap:10px!important}
 /* skeletons instead of words and spinners while things load */
-.skel{display:inline-block;height:.9em;width:4.2em;border-radius:6px;vertical-align:-1px;background:linear-gradient(90deg,color-mix(in srgb,var(--text) 7%,transparent) 0%,color-mix(in srgb,var(--text) 14%,transparent) 50%,color-mix(in srgb,var(--text) 7%,transparent) 100%);background-size:200% 100%;animation:skel 1.3s ease-in-out infinite}
-.skel.lg{height:1.25em;width:2.2em;margin-right:6px}
+.shim{display:inline-block;height:.9em;width:4.2em;border-radius:6px;vertical-align:-1px;background:linear-gradient(90deg,color-mix(in srgb,var(--text) 7%,transparent) 0%,color-mix(in srgb,var(--text) 14%,transparent) 50%,color-mix(in srgb,var(--text) 7%,transparent) 100%);background-size:200% 100%;animation:skel 1.3s ease-in-out infinite}
+.shim.lg{height:1.25em;width:2.2em;margin-right:6px}
 @keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
 .np-ph{background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--text) 5%,transparent) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.6s ease-in-out infinite}
 .np-ph .spin{display:none}
 /* keyboard focus: the macOS ring */
 :focus-visible{outline:3px solid color-mix(in srgb,var(--glacier) 55%,transparent)!important;outline-offset:2px;border-radius:8px}
-@media (prefers-reduced-motion: reduce){.skel,.np-ph{animation:none}.sheet-b{transition:none}main details[open]>:not(summary){animation:none}}
+@media (prefers-reduced-motion: reduce){.shim,.np-ph{animation:none}.sheet-b{transition:none}main details[open]>:not(summary){animation:none}}
 /* ── Nordic audit ── */
 /* closed sheets leave the page: not read aloud, not tappable, no stray "Done Done" (hidden after the slide-out) */
 .sheet:not(.on){visibility:hidden;transition:opacity .28s ease,visibility 0s linear .46s}
@@ -1658,6 +1658,23 @@ body[data-mode="classic"] #mapLayers [data-l="lySlope"],body[data-mode="classic"
 }
 /* the floating tab bar never covers the end of the page */
 #app,main{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}
+/* ── Recording fixes ── */
+/* 1. the page drawn from last visit while the new forecast loads: numbers dimmed and marked, so a jump never reads as fact */
+body.snap-old #app .num,body.snap-old #app svg.bars,body.snap-old #app .storm-h,body.snap-old #app .wk-a,body.snap-old .b3-s{opacity:.38;transition:opacity .35s ease}
+body.snap-old #app #snowCard .card-h h2::after{content:"Updating…";margin-left:10px;font-size:12px;font-weight:600;letter-spacing:0;color:var(--text-3);vertical-align:3px}
+#app .num,#app svg.bars,#app .storm-h,.b3-s{transition:opacity .35s ease}
+/* 2. the snow headline opens in place */
+.storm-h.sh-in{animation:sh-in .5s cubic-bezier(.32,.72,0,1) both}
+@keyframes sh-in{from{opacity:0;max-height:0;margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}to{opacity:1;max-height:160px}}
+@media (prefers-reduced-motion: reduce){.storm-h.sh-in{animation:none}}
+/* 8. the "Updated" pill sits under the title bar, off the charts */
+#upd{top:calc(env(safe-area-inset-top) + 62px)!important;bottom:auto!important;transform:translate(-50%,-8px)!important;box-shadow:0 6px 20px -8px rgba(0,0,0,.35)}
+#upd.on{transform:translate(-50%,0)!important}
+/* 9. Favorites: the title bar already says Favorites */
+#view-favs .vh h1,#view-maps .vh h1,#view-alerts .vh h1{display:none}
+#view-favs .vh{justify-content:flex-end;min-height:0;margin-top:4px}
+#view-favs .vh:empty,#view-favs .vh:not(:has(button)){display:none}
+.mp-reset{display:flex!important;align-items:center;justify-content:center;width:34px;height:34px;background:var(--surface-100)!important;color:var(--text)!important;margin-top:8px!important}
 </style>
 </head>
 <body>
