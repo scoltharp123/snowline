@@ -1688,6 +1688,40 @@ main details[open]>:not(summary){animation-duration:.2s!important}
 .sm-cur{transition:left .06s linear}
 .sm-rdo{transition:opacity .15s ease-out}
 .dp{animation:mac-in .2s ease-out}
+/* ── Morning read hero (design concept) ── */
+.m-hero{position:relative;overflow:hidden;border-radius:var(--r-card,20px);margin:0 0 14px;background:#0d1a2e;color:#f4f8fc;min-height:200px;isolation:isolate}
+.m-hero .mh-art{position:absolute;left:0;right:0;bottom:0;width:100%;height:100%;z-index:-1}
+.m-hero .r1{fill:#14243a}.m-hero .r2{fill:#0e1828}
+.m-hero .mh-fl{fill:rgba(255,255,255,.7)}
+.m-hero .mh-fl circle{animation:mh-fall 9s linear infinite}.m-hero .mh-fl circle.b{animation-duration:13s}
+@keyframes mh-fall{from{transform:translateY(-20px)}to{transform:translateY(300px)}}
+.mh-in{position:relative;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.mh-s{display:flex;align-items:center;gap:8px;font-size:13px}.mh-s b{font-weight:600;letter-spacing:.01em}.mh-s span:not(.mh-live){color:rgba(226,236,247,.78)}
+.mh-live{width:8px;height:8px;border-radius:4px;background:#a9d4ff;animation:mh-pulse 2s ease-in-out infinite}
+@keyframes mh-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.mh-big{display:flex;align-items:flex-end;gap:10px}
+.mh-n{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-size:76px;line-height:68px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.mh-n .mh-t{font-size:42px;color:rgba(226,236,247,.72)}.mh-n .mh-u{font-size:36px;color:rgba(226,236,247,.72)}
+.mh-c{font-size:14px;line-height:19px;padding-bottom:4px;color:rgba(226,236,247,.8)}
+.mh-f{display:flex;gap:22px;flex-wrap:wrap}.mh-f div{display:flex;flex-direction:column;gap:1px}
+.mh-f b{font-family:"Space Grotesk",Inter,sans-serif;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.mh-f small{font-size:12px;color:rgba(226,236,247,.75)}
+.mh-q{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
+.mh-chip{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.1)}
+.mh-chip b{font-size:13px;font-weight:600;color:var(--qc)}.mh-d{display:inline-flex;gap:3px}.mh-d i{width:10px;height:4px;border-radius:2px;background:var(--qc)}.mh-d i.off{background:rgba(238,242,247,.22)}
+.mh-w{font-size:14px}.mh-w b{font-weight:600}
+[data-theme="light"] .m-hero{background:#cfe1f2;color:#0c1117}
+[data-theme="light"] .m-hero .r1{fill:#b4c9df}[data-theme="light"] .m-hero .r2{fill:#c6d7e8}
+[data-theme="light"] .m-hero .mh-fl{fill:rgba(255,255,255,.95)}
+[data-theme="light"] .mh-s span:not(.mh-live),[data-theme="light"] .mh-c,[data-theme="light"] .mh-f small{color:rgba(12,17,23,.7)}
+[data-theme="light"] .mh-n .mh-t,[data-theme="light"] .mh-n .mh-u{color:rgba(12,17,23,.55)}
+[data-theme="light"] .mh-live{background:#0a63cc}[data-theme="light"] .mh-chip{background:rgba(255,255,255,.7)}[data-theme="light"] .mh-d i.off{background:rgba(12,17,23,.14)}
+@media (prefers-reduced-motion: reduce){.m-hero .mh-fl circle,.mh-live{animation:none}}
+/* banners under Snow Summary */
+.m-alerts{padding:0!important;overflow:hidden}
+.m-alerts .ma-r+.ma-r{border-top:1px solid var(--line)}
+.m-alerts .wk-drive{margin:0!important;padding:12px 16px!important;border:0!important}
+.ma-b{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.ma-i{color:var(--warn);display:flex}.ma-t{flex:1;display:flex;flex-direction:column;gap:1px}.ma-t b{font-size:14px;font-weight:600}.ma-t small{font-size:12px;color:var(--text-3)}.ma-x{color:var(--text-3);font-size:18px}
 </style>
 </head>
 <body>
